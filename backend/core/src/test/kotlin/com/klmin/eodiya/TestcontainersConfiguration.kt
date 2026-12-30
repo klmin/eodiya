@@ -21,7 +21,7 @@ class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    fun kafkaContainer() = KafkaContainer(DockerImageName.parse("apache/kafka:4.3.0"))
+    fun kafkaContainer() = KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"))
 
     @Bean
     @ServiceConnection(name = "redis")

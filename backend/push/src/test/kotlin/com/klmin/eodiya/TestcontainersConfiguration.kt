@@ -16,5 +16,5 @@ class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    fun kafkaContainer() = KafkaContainer(DockerImageName.parse("apache/kafka:4.3.0")).withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "true")
+    fun kafkaContainer() = KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0")).withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "true")
 }
