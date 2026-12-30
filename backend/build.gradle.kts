@@ -1,10 +1,10 @@
 plugins {
     // 버전은 Spring Boot 가 관리하는 kotlin.version 과 맞춘다
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     // @Component, @Service, @Transactional, @Configuration 등이 붙은 클래스를 open 으로 만든다 (코틀린 클래스는 기본 final -> 프록시 불가)
-    kotlin("plugin.spring") version "2.4.21"
+    kotlin("plugin.spring") version "2.5.0"
     // @Entity 등에 기본 생성자를 만들어 준다 (JPA 가 리플렉션으로 생성할 때 필요)
-    kotlin("plugin.jpa") version "2.4.21"
+    kotlin("plugin.jpa") version "2.5.0"
     id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     // 코드 포맷/린트 (ktlint). ./gradlew build 의 check 에 spotlessCheck 가 포함된다. 고치기: ./gradlew spotlessApply
