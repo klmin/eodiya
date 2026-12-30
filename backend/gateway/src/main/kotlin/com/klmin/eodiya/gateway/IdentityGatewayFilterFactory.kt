@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.cloud.gateway.filter.GatewayFilter
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.ResponseEntity
 import org.springframework.http.client.reactive.ReactorClientHttpConnector
 import org.springframework.http.server.reactive.ServerHttpRequest
@@ -34,8 +35,8 @@ class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.cor
         }
     }
 
-    // 원래 요청과 같은 메서드로 물어, 바꾸는 요청이면 CSRF 토큰도 core 가 확인하게 한다
-    private fun identify(request: ServerHttpRequest): Mono<ResponseEntity<String>> = core.method(request.method)
+    // 원래 요청과 같은 메서드로 물어, 바꾸는 요청이면 CSRF 토큰도 core 가 확인하게 한다. HEAD 는 답에 본문(신원)이 없어 GET 으로 묻는다
+    private fun identify(request: ServerHttpRequest): Mono<ResponseEntity<String>> = core.method(request.method.takeUnless { it == HttpMethod.HEAD } ?: HttpMethod.GET)
         .uri("/internal/identity")
         .headers { headers -> CREDENTIALS.forEach { name -> request.headers[name]?.let { headers.addAll(name, it) } } }
         .exchangeToMono { it.toEntity<String>() }

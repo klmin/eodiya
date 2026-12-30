@@ -74,6 +74,11 @@ class GatewayTests {
     }
 
     @Test
+    fun answersHeadRequestsOfOtherServices() {
+        assertThat(raw("HEAD /api/push/echo HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc")).startsWith("HTTP/1.1 200")
+    }
+
+    @Test
     fun answersForTheServiceWhenThereIsNoLogin() {
         val response = get("/api/push/echo")
 
@@ -167,8 +172,9 @@ class GatewayTests {
         }
 
         private fun HttpExchange.answer(status: Int, body: String) {
-            sendResponseHeaders(status, body.toByteArray().size.toLong())
-            responseBody.use { it.write(body.toByteArray()) }
+            val head = requestMethod == "HEAD"
+            sendResponseHeaders(status, if (head) -1 else body.toByteArray().size.toLong())
+            if (!head) responseBody.use { it.write(body.toByteArray()) }
         }
 
         private fun HttpExchange.headerLines() = requestHeaders.map { (name, values) -> "${name.lowercase()}=${values.joinToString(",")}" }
