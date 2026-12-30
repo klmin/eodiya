@@ -12,9 +12,8 @@ import java.util.UUID
 internal class PushSubscriptionPersistenceAdapter(private val jdbcClient: JdbcClient) : PushSubscriptionPort {
 
     override fun save(loginId: String, memberId: UUID, subscription: PushSubscription, expiresAt: Instant) {
-        jdbcClient.sql("delete from push_subscriptions where endpoint = ? and login_id <> ?").params(subscription.endpoint, loginId).update()
-        // 끝난 로그인(endpoint 가 빈 줄)이면 아무것도 바꾸지 않는다
-        jdbcClient.sql(
+        // 끝난 로그인(endpoint 가 빈 줄)이면 아무것도 바꾸지 않는다. 같은 브라우저로 새로 로그인한 사람의 구독도 건드리지 않는다
+        val saved = jdbcClient.sql(
             """
             insert into push_subscriptions (login_id, member_id, endpoint, p256dh, auth, expires_at) values (?, ?, ?, ?, ?, ?)
             on conflict (login_id) do update
@@ -22,6 +21,7 @@ internal class PushSubscriptionPersistenceAdapter(private val jdbcClient: JdbcCl
             where push_subscriptions.endpoint is not null
             """,
         ).params(loginId, memberId, subscription.endpoint, subscription.p256dh, subscription.auth, Timestamp.from(expiresAt)).update()
+        if (saved > 0) jdbcClient.sql("delete from push_subscriptions where endpoint = ? and login_id <> ?").params(subscription.endpoint, loginId).update()
     }
 
     override fun close(loginId: String, memberId: UUID, rememberUntil: Instant) {

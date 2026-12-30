@@ -61,6 +61,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 좌표는 이벤트에 싣지 않는다
 - 떼어낸 서비스는 세션을 모른다. gateway 의 `Identity` 필터가 넣은 신원(JWT)만 믿는다. 새 경로를 열 때 이 필터를 빠뜨리지 않는다
 - 로그인에 딸린 것을 두는 서비스는 `login-ended` 이벤트로 지운다. 세션을 닫는 곳은 `LoginSession` 하나다
+- 놓치면 지워야 할 것이 남는 이벤트는 `KafkaConfig.UNTIL_DONE` 으로 받아 될 때까지 다시 한다
 
 ## 채팅 규칙
 

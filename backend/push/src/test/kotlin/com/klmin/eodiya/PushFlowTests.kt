@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.time.Duration
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
@@ -128,6 +129,37 @@ class PushFlowTests {
         assertThat(fakePush.next()?.second?.body).isEqualTo("방장: 다음 사람에게")
     }
 
+    // 앞사람의 로그아웃과 엇갈려 늦게 온 등록이, 새로 로그인한 사람의 알림을 없애면 안 된다
+    @Test
+    fun lateSubscriptionOfAnEndedLoginLeavesTheNewOneAlone() {
+        val other = Identity(UUID.randomUUID(), UUID.randomUUID().toString())
+        subscribe(phone, "handed-over")
+        loginEnded(phone)
+        await().until { endpointOf(phone) == null }
+        subscribe(other, "handed-over")
+
+        subscribe(phone, "handed-over")
+
+        messageSent(other.principal, "새로 로그인한 사람에게")
+        assertThat(fakePush.next()?.first).isEqualTo("handed-over")
+    }
+
+    // 구독을 저장한 곳이 오래 멈춰도 로그아웃을 놓치지 않는다
+    @Test
+    fun keepsTryingUntilTheLoginEnds() {
+        jdbcClient.sql("alter table push_subscriptions rename to push_subscriptions_away").update()
+        try {
+            loginEnded(phone)
+            Thread.sleep(OUTAGE.toMillis())
+        } finally {
+            jdbcClient.sql("alter table push_subscriptions_away rename to push_subscriptions").update()
+        }
+
+        await().atMost(Duration.ofSeconds(20)).until {
+            jdbcClient.sql("select count(*) from push_subscriptions where login_id = ?").param(phone.loginId).query(Int::class.java).single() == 1
+        }
+    }
+
     @Test
     fun forgetsSubscriptionsThePushServiceNoLongerKnows() {
         subscribe(phone, "phone")
@@ -200,5 +232,10 @@ class PushFlowTests {
             contentType = MediaType.APPLICATION_JSON
             content = """{"endpoint":"https://$host/fcm/send/$device","p256dh":"${bytes(65)}","auth":"${bytes(16)}"}"""
         }.andExpect { status { isEqualTo(expected) } }
+    }
+
+    private companion object {
+        /** 다른 이벤트를 포기하는 1분보다 길게 */
+        val OUTAGE: Duration = Duration.ofSeconds(75)
     }
 }
