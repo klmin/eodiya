@@ -105,6 +105,7 @@ tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
     dependsOn(copyOtelAgent)
     // .env, compose.yaml, logs/ 는 서비스들이 같이 쓰므로 backend/ 에서 실행한다
     workingDir = rootDir
+    environment("OTEL_SERVICE_NAME", project.name)
     // backend/.env 는 Spring만 읽고 에이전트는 읽지 않는다. 거기 적은 OTEL_* 값은 환경변수로 넘긴다 (OS 환경변수가 우선)
     val dotenv = rootProject.file(".env")
     if (dotenv.isFile) {

@@ -17,8 +17,7 @@ services:
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
     environment:
-      APP_METRICS_TARGET: ${APP_METRICS_TARGET:-host.docker.internal:8081}
-      APP_NAME: ${APP_NAME:-backend}
+      APP_HOST: ${APP_HOST:-host.docker.internal}
       APP_ENV: ${APP_ENV:-local}
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
@@ -76,7 +75,6 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      APP_NAME: ${APP_NAME:-backend}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana

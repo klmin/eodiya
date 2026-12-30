@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: gateway
+  config:
+    import: optional:file:.env[.properties][encoding=utf-8]
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 30s
+          # 내부망(nginx)에서 온 X-Forwarded-* 만 믿고, 적힌 그대로 넘긴다. 그 밖에서 온 값은 버린다
+          trusted-proxies: 127\..*|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..*|0:0:0:0:0:0:0:1|::1
+          # 여기서 더 적지 않는다. for 를 켜면 신뢰 목록에 없는 주소, 곧 접속한 사람의 주소를 지워 횟수 제한에서 모두가 한 주소가 된다.
+          # 나머지는 nginx 가 본 프로토콜과 포트를 덮어써 WebSocket 의 Origin 비교가 어긋난다
+          x-forwarded:
+            for-enabled: false
+            host-enabled: false
+            port-enabled: false
+            proto-enabled: false
+            prefix-enabled: false
+          forwarded:
+            enabled: false
+          websocket:
+            # Origin 은 원래 주소를 아는 core 가 확인한다. 여기서는 HTTPS 를 푼 뒤의 http 주소와 비교하게 되어 정상 연결도 막는다
+            allowed-origin-patterns: "*"
+          default-filters:
+            - PreserveHostHeader
+          routes:
+            # 아직 나누지 않은 기능 모두. 서비스를 떼어낼 때마다 이 위에 더한다
+            - id: core
+              uri: ${CORE_URL:http://localhost:8090}
+              predicates:
+                - Path=/api/**
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# 모니터링 설정은 core 와 같다 (infra/observability)
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.cloud.gateway.requests: true
+
+logging:
+  pattern:
+    correlation: "%correlationId"
+  file:
+    name: ${LOG_FILE:}
+  structured:
+    format:
+      file: logstash
+      console: ${LOG_CONSOLE_FORMAT:}

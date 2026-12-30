@@ -2,7 +2,7 @@
 # 서비스마다 같은 Dockerfile 을 쓰고 SERVICE 로 고른다
 #   ./gradlew bootJar
 #   docker build --build-arg SERVICE=core -t eodiya-core .
-#   docker run -p 8080:8080 -e SPRING_DATASOURCE_URL=... eodiya-core
+#   docker run -p 8090:8090 -e SPRING_DATASOURCE_URL=... eodiya-core
 
 FROM eclipse-temurin:25-jre-alpine AS extract
 ARG SERVICE
@@ -22,6 +22,6 @@ COPY --from=extract /app/extracted/application/ ./
 COPY ${SERVICE}/build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
 # 비워 두어, 메일 서비스를 고르지 않으면 시작하지 않게 한다 (기본값 mailpit 은 로컬 전용)
 ENV MAIL_PROVIDER=""
+ENV OTEL_SERVICE_NAME=${SERVICE}
 USER app
-EXPOSE 8080 8081
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-javaagent:/app/otel/opentelemetry-javaagent.jar", "-Dotel.javaagent.configuration-file=/app/otel/otel-agent.properties", "org.springframework.boot.loader.launch.JarLauncher"]

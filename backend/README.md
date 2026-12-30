@@ -10,6 +10,7 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 
 | 폴더 | 내용 |
 |---|---|
+| `gateway/` | 밖에서 들어온 `/api` 요청을 서비스로 나눠 보낸다. Spring Cloud Gateway. DB 가 없다 |
 | `core/` | 아직 나누지 않은 기능 모두 |
 | `buildSrc/` | 공통 빌드 규칙(`eodiya.service`)과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
 
@@ -44,7 +45,8 @@ com.klmin.eodiya
 ## 실행 / 빌드
 
 ```bash
-./gradlew :core:bootRun # compose.yaml의 PostgreSQL, Redis, Kafka, Debezium 자동 기동 (Docker 필요)
+./gradlew bootRun --parallel # 서비스를 모두 띄운다. http://localhost:8080 (gateway)
+                             # core 가 compose.yaml의 PostgreSQL, Redis, Kafka, Debezium 을 띄운다 (Docker 필요)
 ./gradlew :core:bootTestRun # Testcontainers로 DB 띄워서 실행
 ./gradlew build         # 테스트 + ArchUnit + ktlint 포맷 검사
 ./gradlew spotlessApply # ktlint 포맷 자동 수정 (규칙은 루트 .editorconfig)
@@ -118,7 +120,7 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 ## 모니터링
 
-- 메트릭: Micrometer. 관리 포트(기본 8081)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
+- 메트릭: Micrometer. 관리 포트(gateway 8081, core 8091)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
 - 트레이스: OpenTelemetry Java 에이전트(`-javaagent`)가 HTTP, JDBC, Hibernate, Spring Data 구간을 코드 수정 없이 span으로 만든다.
   `bootRun`과 Docker 이미지에 붙어 있고 설정은 `otel-agent.properties`. `OTEL_TRACES_EXPORTER=otlp`면 OTLP로 전송.
   메트릭 exemplar에는 `OpenTelemetrySpanContext`가 에이전트의 트레이스 id를 넣는다. 에이전트 메트릭, 로그 전송은 꺼 두었다(Micrometer와 중복)
@@ -134,8 +136,8 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 ## API 문서
 
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- 스펙: http://localhost:8080/v3/api-docs (운영에서 끄려면 `API_DOCS_ENABLED=false`)
+- Swagger UI: http://localhost:8090/swagger-ui.html (core 에 바로 붙는다. gateway 는 `/api` 만 넘긴다)
+- 스펙: http://localhost:8090/v3/api-docs (운영에서 끄려면 `API_DOCS_ENABLED=false`)
 
 `openapi/openapi.json`(저장소 루트)은 프론트 타입 생성에 쓰는 API 계약 파일이다.
 API를 바꾸면 `./gradlew updateOpenApi`로 갱신해서 같이 커밋한다. 갱신하지 않으면 `OpenApiSpecTests`가 실패한다.
@@ -147,7 +149,7 @@ jOOQ 코드 생성에 Docker가 필요해서 jar는 이미지 밖에서 만든�
 ```bash
 ./gradlew bootJar
 docker build --build-arg SERVICE=core -t eodiya-core .
-docker run -p 8080:8080 \
+docker run -p 8090:8090 \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<db> \
   -e SPRING_DATASOURCE_USERNAME=<user> \
   -e SPRING_DATASOURCE_PASSWORD=<password> \

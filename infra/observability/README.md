@@ -3,8 +3,8 @@
 로컬 모니터링 스택. Alloy가 수집해서 Prometheus(메트릭), Loki(로그), Tempo(트레이스)에 넣고 Grafana로 본다.
 
 ```
-backend
- ├ /actuator/prometheus (관리 포트 8081)  <- Alloy가 15초마다 가져감 -> Prometheus
+백엔드 서비스마다 (gateway, core)
+ ├ /actuator/prometheus (관리 포트)  <- Alloy가 15초마다 가져감 -> Prometheus
  ├ OTLP 트레이스 (OTel Java 에이전트)       -> Alloy :4318 -> Tempo  (/actuator 요청 트레이스는 Alloy에서 버림)
  └ JSON 로그 파일 (LOG_FILE)               <- Alloy가 읽음 -> Loki
 ```
@@ -21,6 +21,7 @@ docker compose up -d
 ```
 
 - Grafana: http://localhost:3300 (admin / admin), 대시보드 App > App 개요
+  - 맨 위에서 서비스(application)를 고른다
   - HTTP: 요청 수, 응답 시간 p95(점을 누르면 트레이스), 5xx 비율, WARN·ERROR 로그 건수
   - JVM: CPU, 힙(영역별), GC 후 Old 사용률(누수 확인), GC 멈춤 시간, 메모리 할당/승격 속도, Non-heap(Metaspace), 스레드 수와 상태
   - DB 커넥션(Hikari): active/idle/pending/max, 커넥션 얻는 시간과 타임아웃
@@ -42,17 +43,17 @@ docker compose up -d
 
 ```bash
 cd backend
-OTEL_TRACES_EXPORTER=otlp LOG_FILE=logs/backend.log ./gradlew :core:bootRun
+OTEL_TRACES_EXPORTER=otlp LOG_FILE='logs/${spring.application.name}.log' ./gradlew bootRun --parallel
 ```
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `MANAGEMENT_PORT` | 8081 | Actuator 관리 포트. 외부에 열지 않는다 |
+| `MANAGEMENT_PORT` | gateway 8081, core 8091 | Actuator 관리 포트. 외부에 열지 않는다 |
 | `OTEL_TRACES_EXPORTER` | none | `otlp`면 트레이스를 Alloy로 보낸다 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | http://localhost:4318 | Alloy OTLP HTTP 주소 |
 | `OTEL_TRACES_SAMPLER_ARG` | 1.0 | 트레이스를 만들 요청 비율 |
 | `OTEL_RESOURCE_ATTRIBUTES` | deployment.environment=local | 트레이스에 붙는 속성 |
-| `LOG_FILE` | (없음) | 지정하면 JSON(logstash) 형식으로 파일에 남긴다 |
+| `LOG_FILE` | (없음) | 파일 이름이 서비스 이름이 되게 `logs/${spring.application.name}.log` 로 준다. 지정하면 JSON(logstash) 형식으로 파일에 남긴다 |
 
 로그에는 `traceId`, `spanId`가 들어가서 Grafana에서 로그와 트레이스를 오갈 수 있다. 에이전트가 MDC에 이 이름으로 넣는다.
 지표 그래프의 exemplar(점)를 누르면 그 요청의 트레이스로 간다 (`OpenTelemetrySpanContext`).

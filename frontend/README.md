@@ -127,7 +127,7 @@ npx shadcn@latest add dialog   # 필요한 컴포넌트만 추가
 
 ```bash
 docker build -t frontend .
-docker run -p 3000:3000 -e BACKEND_URL=http://<backend>:8080 frontend
+docker run -p 3000:3000 -e BACKEND_URL=http://<gateway>:8080 frontend
 ```
 
 - 이미지는 `nginxinc/nginx-unprivileged`(루트 아님)이고 설정은 `nginx/default.conf.template`
