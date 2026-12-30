@@ -39,6 +39,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `RESEND_API_KEY` | (없음) | - | `resend` 면 **필수 (비밀)** | |
 | `AWS_REGION` | (없음) | - | `ses` 면 필요할 수 있음 | SES 리전. 권한은 키 대신 EC2 인스턴스의 IAM 역할(`ses:SendEmail`)로 준다. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
 | `MAILPIT_URL` | http://localhost:8025 | - | - | `mailpit` 일 때만 |
+| `KAKAO_REST_API_KEY` | (없음) | 장소를 볼 때 | 권장 (비밀) | 중간 지점 주변의 맛집·카페·지하철역(카카오 로컬 API). 없으면 날씨만 나온다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입·위치·메시지 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8080 | - | 선택 | API 포트 |
 | `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
@@ -74,6 +75,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | `BACKEND_PORT` | 8080 | 호스트에 여는 백엔드 포트 |
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
 | `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
+| `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL |
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |

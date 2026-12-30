@@ -427,6 +427,41 @@
         }
       }
     },
+    "/api/rooms/{roomId}/nearby" : {
+      "get" : {
+        "tags" : [ "nearby-controller" ],
+        "operationId" : "nearby",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "FOOD", "CAFE", "SUBWAY" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NearbyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/live" : {
       "get" : {
         "tags" : [ "location-controller" ],
@@ -897,6 +932,90 @@
           }
         },
         "required" : [ "id", "name", "participantCount", "unreadCount" ]
+      },
+      "NearbyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "peopleCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "가운데를 구하는 데 쓴 사람 수. 1이면 내 주변이다"
+          },
+          "weather" : {
+            "$ref" : "#/components/schemas/WeatherResponse",
+            "description" : "지금 가져올 수 없으면 없다"
+          },
+          "places" : {
+            "type" : "array",
+            "description" : "지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaceResponse"
+            }
+          }
+        },
+        "required" : [ "latitude", "longitude", "peopleCount" ]
+      },
+      "PlaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "distance" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "미터"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "category", "distance", "latitude", "longitude", "name", "url" ]
+      },
+      "WeatherResponse" : {
+        "type" : "object",
+        "properties" : {
+          "condition" : {
+            "type" : "string",
+            "enum" : [ "CLEAR", "CLOUDY", "FOG", "RAIN", "SNOW", "THUNDERSTORM" ]
+          },
+          "temperature" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "feelsLike" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "rainChance" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "3시간 안에 비나 눈이 올 확률(%)"
+          }
+        },
+        "required" : [ "condition", "feelsLike", "rainChance", "temperature" ]
       },
       "MessageListResponse" : {
         "type" : "object",

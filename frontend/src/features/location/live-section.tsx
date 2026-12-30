@@ -1,15 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, type ReactNode, Suspense, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 
+import { SharedMap } from "@/features/nearby/shared-map";
 import type { LiveParticipant, LiveRoom } from "@/lib/api/live";
 import { type Room, roomKeys } from "@/lib/api/rooms";
 
 import type { MapPerson } from "./room-map";
 import { SharingControl } from "./sharing-control";
 import { useNow } from "./use-now";
-
-// 지도 라이브러리가 커서 위치를 볼 때만 받는다
-const RoomMap = lazy(() => import("./room-map"));
 
 export function LiveSection({
   room,
@@ -45,11 +43,7 @@ export function LiveSection({
   return (
     <>
       <SharingControl roomId={room.id} sharing={sharing} expiresAt={live?.sharingExpiresAt} />
-      {sharing && (
-        <Suspense fallback={<div className="h-80 rounded-lg border" />}>
-          <RoomMap people={people} />
-        </Suspense>
-      )}
+      {sharing && <SharedMap roomId={room.id} myId={myId} people={people} />}
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">참여자 {room.participants.length}명</h2>
         {!connected && (

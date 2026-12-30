@@ -64,8 +64,13 @@ test("서로 켠 동안에만 위치가 보인다", async ({ browser }) => {
   await owner.getByRole("button", { name: "1시간" }).click();
   await expect(friendRow).toContainText("방금 위치 확인");
 
+  // 날씨와 장소는 밖의 서비스라 확인하지 않는다
+  await owner.getByRole("button", { name: "중간 지점 찾기" }).click();
+  await expect(owner.getByRole("heading", { name: "2명의 중간 지점" })).toBeVisible();
+
   await friend.getByRole("button", { name: "모두 끄기" }).click();
   await expect(friendRow).toContainText("공유 꺼짐");
+  await expect(owner.getByRole("heading", { name: "2명의 중간 지점" })).toBeHidden();
   await expect(owner.getByRole("region", { name: "지도" })).toBeVisible();
   expect(workerErrors).toEqual([]);
   await ownerContext.close();
