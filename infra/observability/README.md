@@ -42,7 +42,7 @@ docker compose up -d
 
 ```bash
 cd backend
-OTEL_TRACES_EXPORTER=otlp LOG_FILE=logs/backend.log ./gradlew bootRun
+OTEL_TRACES_EXPORTER=otlp LOG_FILE=logs/backend.log ./gradlew :core:bootRun
 ```
 
 | 변수 | 기본값 | 설명 |

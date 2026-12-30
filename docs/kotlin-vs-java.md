@@ -49,7 +49,7 @@ import com.klmin.eodiya.item.application.port.`in`.CreateItemUseCase
 - `allOpen { annotation("jakarta.persistence.Entity") }`: JPA 엔티티를 open으로 (plugin.spring은 엔티티를 열지 않는다)
 - `kotlin("plugin.jpa")`: 엔티티에 인자 없는 생성자를 만든다
 
-설정은 `backend/build.gradle.kts`.
+설정은 `backend/buildSrc/`.
 
 ### 3. 어노테이션 대상 (`@field:`)
 
