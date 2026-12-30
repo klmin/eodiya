@@ -1,15 +1,10 @@
 package com.klmin.eodiya
 
-import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
-import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.push.application.port.out.SendPushPort
 import com.klmin.eodiya.push.domain.PushMessage
 import com.klmin.eodiya.push.domain.PushSubscription
-import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
-import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
-import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
-import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import jakarta.servlet.http.Cookie
+import org.apache.kafka.clients.producer.ProducerRecord
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,7 +15,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
@@ -70,64 +65,52 @@ class PushFlowTests {
     private lateinit var testMembers: TestMembers
 
     @Autowired
-    private lateinit var openRoomUseCase: OpenRoomUseCase
+    private lateinit var kafkaTemplate: KafkaTemplate<String, String>
 
-    @Autowired
-    private lateinit var joinRoomUseCase: JoinRoomUseCase
-
-    @Autowired
-    private lateinit var leaveRoomUseCase: LeaveRoomUseCase
-
-    @Autowired
-    private lateinit var sendMessageUseCase: SendMessageUseCase
-
-    @Autowired
-    private lateinit var taskExecutor: ThreadPoolTaskExecutor
-
+    private val roomId = UUID.randomUUID()
     private val friendEmail = "${UUID.randomUUID()}@example.com"
 
     @Test
-    fun notifiesOtherParticipantsUntilTheDeviceLogsOut() {
-        val owner = testMembers.signUp("방장")
+    fun notifiesRecipientsUntilTheDeviceLogsOut() {
         val friend = testMembers.signUp("친구", friendEmail)
-        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
-        joinRoomUseCase.join(room.inviteCode.value, friend)
         val phone = login().also { subscribe(it, "phone") }
         val laptop = login().also { subscribe(it, "laptop") }
 
-        send(room.id, owner, "어디야?")
+        messageSent(friend, "어디야?")
         val received = listOf(fakePush.next()!!, fakePush.next()!!)
         assertThat(received.map { it.first }).containsExactlyInAnyOrder("phone", "laptop")
-        assertThat(received.first().second).isEqualTo(PushMessage(room.id, "가족", "방장: 어디야?"))
-        // 내가 보낸 것은 내 기기에 오지 않는다. 뒤의 확인에서 섞여 나오지 않는 것으로 안다
-        send(room.id, friend, "가는 중")
+        assertThat(received.first().second).isEqualTo(PushMessage(roomId, "가족", "방장: 어디야?"))
+        // 받을 사람이 아니면 오지 않는다. 뒤의 확인에서 섞여 나오지 않는 것으로 안다
+        messageSent(UUID.randomUUID(), "다른 사람에게")
 
         mockMvc.delete("/api/session") {
             cookie(phone)
             with(csrf())
         }.andExpect { status { isNoContent() } }
         fakePush.gone = true
-        send(room.id, owner, "로그아웃 뒤")
-        assertThat(fakePush.next()).isEqualTo("laptop" to PushMessage(room.id, "가족", "방장: 로그아웃 뒤"))
+        messageSent(friend, "로그아웃 뒤")
+        assertThat(fakePush.next()).isEqualTo("laptop" to PushMessage(roomId, "가족", "방장: 로그아웃 뒤"))
         fakePush.gone = false
 
         // 푸시 서비스가 없어진 구독이라고 하면 지운다. 다시 켜면 온다
         Thread.sleep(200)
-        send(room.id, owner, "구독 없음")
+        messageSent(friend, "구독 없음")
         subscribe(laptop, "laptop-2")
-        send(room.id, owner, "다시 켬")
+        messageSent(friend, "다시 켬")
         assertThat(generateSequence { fakePush.sent.poll(2, TimeUnit.SECONDS) }.map { it.first }.toSet()).containsExactly("laptop-2")
-
-        leaveRoomUseCase.leave(room.id, friend)
-        send(room.id, owner, "나간 뒤")
-        assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
     }
 
-    // 끝없이 늘어나면 밀린 알림을 버리지 못하고 서버 전체가 느려진다
+    // 읽지 못하는 이벤트 하나가 뒤의 알림을 모두 막으면 안 된다
     @Test
-    fun dropsNotificationsInsteadOfGrowingWithoutLimit() {
-        assertThat(taskExecutor.maxPoolSize).isEqualTo(taskExecutor.corePoolSize)
-        assertThat(taskExecutor.queueCapacity).isEqualTo(1_000)
+    fun skipsEventsItCannotRead() {
+        val friend = testMembers.signUp("친구", friendEmail)
+        subscribe(login(), "phone")
+
+        publish("message-sent.v1", """{"roomId":"아님"}""")
+        publish("message-edited.v1", "{}")
+        messageSent(friend, "읽을 수 있는 것")
+
+        assertThat(fakePush.next()).isEqualTo("phone" to PushMessage(roomId, "가족", "방장: 읽을 수 있는 것"))
     }
 
     @Test
@@ -139,7 +122,16 @@ class PushFlowTests {
         subscribe(session, "a", host = "169.254.169.254", expected = 400)
     }
 
-    private fun send(roomId: UUID, sender: UUID, text: String) = sendMessageUseCase.send(SendMessageCommand(roomId, sender, text))
+    private fun messageSent(recipient: UUID, preview: String) = publish(
+        "message-sent.v1",
+        EventExamples.messageSent(roomId, sender = UUID.randomUUID(), recipients = listOf(recipient), preview = preview),
+    )
+
+    private fun publish(type: String, payload: String) {
+        val record = ProducerRecord("eodiya.chat", roomId.toString(), payload)
+        record.headers().add("eventType", type.toByteArray())
+        kafkaTemplate.send(record).get()
+    }
 
     private fun login(): Cookie = checkNotNull(
         mockMvc.post("/api/session") {

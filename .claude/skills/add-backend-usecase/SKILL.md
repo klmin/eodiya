@@ -41,13 +41,19 @@ description: 백엔드에 새 기능(유스케이스)을 기능별 패키지 + �
 - 생성은 `201 Created` + `Location`.
 - 테스트: `@WebMvcTest(컨트롤러::class)` + `@MockkBean`, MockMvc 코틀린 DSL. 성공, 검증 실패(400, `errors`), 없음(404) 확인.
 
-## 6. 검증
+## 6. 다른 서비스에 알리기 (필요할 때)
+- `events/<이름>.v1.json` 에 예시를 만들고 `events/README.md` 표에 더한다. 좌표는 싣지 않는다.
+- 보내기: `port.out` + `adapter/out/event/` 에서 `Outbox.append`. 토픽은 `NewTopic` Bean 으로 만들고 보관 기간을 정한다 (`chat` 참고).
+- 받기: `adapter/in/kafka/` 의 `@KafkaListener`. 읽지 못하는 이벤트는 내용 없이 로그만 남기고 넘어간다 (`push` 참고).
+- 테스트: 보내는 쪽은 `MessageEventTests`, 받는 쪽은 `PushFlowTests` 처럼 같은 예시로.
+
+## 7. 검증
 ```bash
 cd backend && ./gradlew build
 ```
 `HexagonalArchitectureTest`가 실패하면 의존 방향을 고친다. 테스트를 바꿔서 통과시키지 않는다.
 
-## 7. 마무리
+## 8. 마무리
 - API를 추가하거나 바꿨으면 `./gradlew updateOpenApi` 후 `frontend`에서 `npm run api:types`. 두 생성 파일을 같이 커밋한다.
 - `backend/README.md`의 샘플 API 목록을 갱신한다.
 - 화면이 필요하면 `add-frontend-feature`로 이어서 진행.

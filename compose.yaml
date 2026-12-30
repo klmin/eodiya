@@ -1,4 +1,4 @@
-# 전체 스택(PostgreSQL + Redis + backend + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
+# 전체 스택(PostgreSQL + Redis + Kafka + Debezium + backend + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
 # 포트와 DB 계정은 루트 .env 로 바꿀 수 있다 (.env.example 참고).
 #
 #   (cd backend && ./gradlew bootJar)
@@ -10,6 +10,8 @@ name: eodiya
 services:
   postgres:
     image: postgres:18-alpine
+    # Debezium 이 outbox 를 WAL 에서 읽는다. Debezium 이 멈춰 있어도 디스크를 채우지 않게 상한을 둔다
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_USER: ${POSTGRES_USER:-app}
@@ -30,6 +32,25 @@ services:
       timeout: 3s
       retries: 30
 
+  kafka:
+    extends: {file: infra/events/compose.yaml, service: kafka}
+
+  debezium:
+    extends: {file: infra/events/compose.yaml, service: debezium}
+    environment:
+      OUTBOX_DB_NAME: ${POSTGRES_DB:-app}
+      OUTBOX_DB_USER: ${POSTGRES_USER:-app}
+      OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      backend:
+        condition: service_healthy
+    # 처음 붙기 전에 생긴 이벤트는 읽지 못하므로, 붙은 뒤에 E2E 를 시작하게 한다
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS localhost:8080/q/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   # 메일을 밖으로 보내지 않고 모아 둔다. E2E 가 여기서 인증 코드를 읽는다
   mailpit:
     image: axllent/mailpit:v1.35
@@ -43,6 +64,7 @@ services:
         SERVICE: core
     environment:
       SPRING_DATA_REDIS_HOST: redis
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       MAIL_PROVIDER: mailpit
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -62,6 +84,8 @@ services:
       redis:
         condition: service_healthy
       mailpit:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]

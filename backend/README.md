@@ -44,7 +44,7 @@ com.klmin.eodiya
 ## 실행 / 빌드
 
 ```bash
-./gradlew :core:bootRun # compose.yaml의 PostgreSQL 자동 기동 (Docker 필요)
+./gradlew :core:bootRun # compose.yaml의 PostgreSQL, Redis, Kafka, Debezium 자동 기동 (Docker 필요)
 ./gradlew :core:bootTestRun # Testcontainers로 DB 띄워서 실행
 ./gradlew build         # 테스트 + ArchUnit + ktlint 포맷 검사
 ./gradlew spotlessApply # ktlint 포맷 자동 수정 (규칙은 루트 .editorconfig)
@@ -56,7 +56,7 @@ jOOQ 코드가 이미 생성돼 있으면 Docker가 꺼져 있어도 빌드되�
 ## DB 설정
 
 로컬에서는 `application.yml`에 datasource 설정이 없다.
-`spring-boot-docker-compose`가 `compose.yaml`의 PostgreSQL을 띄우고 접속 정보를 자동으로 넣어 준다.
+`spring-boot-docker-compose`가 `compose.yaml`의 컨테이너를 띄우고 접속 정보를 자동으로 넣어 준다.
 이 의존성은 `developmentOnly`라서 빌드된 jar에는 포함되지 않는다.
 
 로컬에서 기본값을 바꾸려면 `backend/.env`를 만든다 (`.env.example` 참고). 없으면 무시한다.

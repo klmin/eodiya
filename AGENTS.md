@@ -15,6 +15,8 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
   - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
 - `openapi/openapi.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
+- `events/` - 서비스끼리 Kafka 로 주고받는 이벤트의 형식과 예시 ([README](events/README.md)). 이벤트를 더하거나 바꾸면 여기부터 고친다
+- `infra/events/` - outbox 를 읽어 Kafka 로 보내는 Debezium 설정
 - `docs/configuration.md` - 설정값 목록. 환경변수를 추가하거나 바꾸면 이 문서와 해당 `.env.example`도 같이 고친다
 - `docs/authentication.md` - 인증 코드를 무엇을 어디에 두는지
 - `.claude/`, `.githooks/` - 작업 하네스: 훅(머지된 마이그레이션 수정·attribution 차단, 프론트 lint), 스킬, 서브에이전트 `privacy-reviewer`, push 전 빠른 검사(`git config core.hooksPath .githooks`)
@@ -50,6 +52,8 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 
 - 새 기능은 나중에 떼어낼 수 있게 만든다. 다른 기능의 표를 조인하거나 외래 키로 가리키지 않는다. 이미 있는 것은 떼어낼 때 없앤다
 - 다른 기능에 일어난 일을 알릴 때는 직접 부르지 않고 이벤트를 내보낸다. 지금 답이 필요한 확인만 `port.in` 으로 부른다
+- 다른 서비스가 될 기능으로 가는 이벤트는 `Outbox.append`(데이터를 바꾸는 트랜잭션 안) → Kafka 로 보내고 `adapter/in/kafka` 에서 받는다. 토픽은 보내는 쪽이 보관 기간을 정해 만든다
+- 받는 쪽은 보내는 쪽의 클래스를 쓰지 않고 필요한 필드만 읽는다. 양쪽 테스트가 `events/` 의 같은 예시를 쓴다
 - 좌표는 이벤트에 싣지 않는다
 
 ## 채팅 규칙
@@ -70,10 +74,13 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 <feature>/application/service/       유스케이스 구현. @Transactional은 여기
 <feature>/application/               기능 예외 (예: RoomNotFoundException)
 <feature>/adapter/in/web/            컨트롤러, Request/Response DTO
+<feature>/adapter/in/kafka/          다른 서비스의 이벤트 받기
+<feature>/adapter/out/event/         이벤트 보내기 (outbox)
 <feature>/adapter/out/persistence/   JPA 엔티티/리포지토리, jOOQ 조회, 포트 구현
 common/error/                        공통 예외 (DomainValidationException, NotFoundException)
 common/web/                          전역 예외 처리 (Problem Details)
 common/config/                       공통 Bean
+common/outbox/                       이벤트를 데이터와 같은 트랜잭션에 남기기
 common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커밋 X)
 ```
 

@@ -6,6 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'openapi/**'
+      - 'events/**'
       - '.editorconfig'
       - '.github/workflows/backend.yml'
   # PR 은 ci.yml 이 바뀐 경로를 보고 부른다 (경로는 ci.yml 의 changes 와 같게)

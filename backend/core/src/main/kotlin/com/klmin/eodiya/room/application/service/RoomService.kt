@@ -11,6 +11,7 @@ import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
+import com.klmin.eodiya.room.application.port.`in`.NextMessageResult
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
@@ -129,11 +130,11 @@ class RoomService(
     override fun getJoinedSeq(roomId: UUID, memberId: UUID): Long = loadRoomPort.findById(roomId).visibleTo(memberId).participants.first { it.memberId == memberId }.joinedSeq
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun nextSeq(roomId: UUID, memberId: UUID): Long {
+    override fun next(roomId: UUID, memberId: UUID): NextMessageResult {
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
         saveRoomPort.update(room)
         saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
-        return room.lastMessageSeq
+        return NextMessageResult(room.lastMessageSeq, room.name, room.participants.map { it.memberId } - memberId)
     }
 
     @Transactional

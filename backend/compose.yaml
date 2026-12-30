@@ -2,6 +2,8 @@
 services:
   postgres:
     image: 'postgres:18-alpine'
+    # Debezium 이 outbox 를 WAL 에서 읽는다. Debezium 이 멈춰 있어도 디스크를 채우지 않게 상한을 둔다
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
     environment:
       - 'POSTGRES_DB=eodiya'
       - 'POSTGRES_USER=eodiya'
@@ -12,6 +14,16 @@ services:
     image: 'redis:8-alpine'
     ports:
       - '6379'
+  kafka:
+    extends: {file: ../infra/events/compose.yaml, service: kafka}
+    ports:
+      - '9092:9092'
+  debezium:
+    extends: {file: ../infra/events/compose.yaml, service: debezium}
+    environment:
+      OUTBOX_DB_NAME: eodiya
+      OUTBOX_DB_USER: eodiya
+      OUTBOX_DB_PASSWORD: eodiya
   # 메일을 밖으로 보내지 않고 모아 보여 준다. http://localhost:8025
   mailpit:
     image: 'axllent/mailpit:v1.35'

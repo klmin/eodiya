@@ -10,7 +10,7 @@
 
 ## 구성
 
-- `backend/` - 서비스마다 폴더 하나(지금은 `core`). Spring Boot 4.2, Kotlin 2.4 (JDK 25), 헥사고날, PostgreSQL, Flyway, JPA + jOOQ, Redis(세션, 현재 위치), WebSocket
+- `backend/` - 서비스마다 폴더 하나(지금은 `core`). Spring Boot 4.2, Kotlin 2.4 (JDK 25), 헥사고날, PostgreSQL, Flyway, JPA + jOOQ, Redis(세션, 현재 위치), WebSocket, Kafka + Debezium(이벤트)
 - `frontend/` - React 19 + Vite SPA, TanStack Query, TypeScript, Tailwind 4, MapLibre. nginx가 정적 파일을 서빙하고 `/api`를 백엔드로 넘긴다
 - `compose.yaml` - 전체 스택을 이미지로 실행 (E2E, 로컬 확인)
 - `openapi/` - API 스펙 (백엔드에서 생성, 프론트 타입 생성에 사용)
@@ -29,7 +29,7 @@
 IntelliJ에서는 `.run/`의 실행 설정(backend bootRun, frontend dev 등)을 바로 쓸 수 있다.
 
 ```bash
-# 백엔드 (compose.yaml의 PostgreSQL이 같이 뜸)
+# 백엔드 (compose.yaml의 PostgreSQL, Redis, Kafka 등이 같이 뜸)
 cd backend
 ./gradlew :core:bootRun
 
