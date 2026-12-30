@@ -127,6 +127,21 @@ class LiveLocationFlowTests {
     }
 
     @Test
+    fun removedParticipantLosesLocationAndConnection() {
+        val (owner, friend, roomId) = roomOfTwo()
+        friend.startSharing(roomId)
+        friend.sendLocation(LAT)
+        val socket = friend.connect(roomId)
+        socket.await { it["sharing"].asBoolean() }
+
+        assertThat(owner.call("DELETE", "/api/rooms/$roomId/participants/${friend.id}").statusCode()).isEqualTo(200)
+
+        assertThat(socket.closeCode()).isEqualTo(POLICY_VIOLATION)
+        assertThat(friend.storedLocationTtl()).isEqualTo(NO_KEY)
+        assertThat(friend.call("GET", "/api/rooms/$roomId/live").statusCode()).isEqualTo(404)
+    }
+
+    @Test
     fun deletingTheRoomTurnsEveryoneOff() {
         val (owner, friend, roomId) = roomOfTwo()
         friend.startSharing(roomId)

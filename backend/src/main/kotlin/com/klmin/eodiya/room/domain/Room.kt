@@ -42,6 +42,16 @@ class Room private constructor(
         return with(ownerId = nextOwner.memberId, participants = remaining)
     }
 
+    /** 방장이 내보낸다. 예전 링크로 바로 돌아오지 못하게 초대 링크도 새로 만든다. */
+    fun remove(memberId: UUID, requesterId: UUID): Room {
+        requireOwner(requesterId)
+        if (memberId == ownerId) throw DomainValidationException("방장은 자신을 내보낼 수 없습니다.")
+        return with(
+            inviteCode = InviteCode.generate(),
+            participants = participants.filterNot { it.memberId == memberId },
+        )
+    }
+
     /** 초대 링크를 새로 만든다. 예전 링크로는 더 들어올 수 없다. */
     fun renewInviteCode(requesterId: UUID): Room {
         requireOwner(requesterId)

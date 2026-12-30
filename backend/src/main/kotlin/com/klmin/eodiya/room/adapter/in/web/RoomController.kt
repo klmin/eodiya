@@ -58,6 +58,14 @@ class RoomController(
     @PostMapping("/{id}/invite-code")
     fun renewInviteCode(@CurrentMemberId memberId: UUID, @PathVariable id: UUID): RoomResponse = RoomResponse.from(manageRoomUseCase.renewInviteCode(id, memberId))
 
+    /** 초대 링크가 바뀌므로 바뀐 방을 돌려준다. */
+    @DeleteMapping("/{id}/participants/{participantId}")
+    fun removeParticipant(
+        @CurrentMemberId memberId: UUID,
+        @PathVariable id: UUID,
+        @PathVariable participantId: UUID,
+    ): RoomResponse = RoomResponse.from(manageRoomUseCase.removeParticipant(id, participantId, memberId))
+
     @DeleteMapping("/{id}/participants/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun leave(@CurrentMemberId memberId: UUID, @PathVariable id: UUID) {

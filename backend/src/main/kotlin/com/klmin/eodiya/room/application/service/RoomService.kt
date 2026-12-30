@@ -96,6 +96,15 @@ class RoomService(
     }
 
     @Transactional
+    override fun removeParticipant(roomId: UUID, memberId: UUID, requesterId: UUID): RoomDetailResult {
+        val removed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).remove(memberId, requesterId)
+        saveRoomPort.update(removed)
+        events.publishEvent(RoomLeft(roomId, listOf(memberId)))
+        log.info("participant removed: roomId={}", roomId)
+        return removed.toDetail()
+    }
+
+    @Transactional
     override fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult {
         val renewed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).renewInviteCode(requesterId)
         saveRoomPort.update(renewed)

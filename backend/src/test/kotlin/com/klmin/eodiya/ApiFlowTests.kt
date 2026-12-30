@@ -170,6 +170,36 @@ class ApiFlowTests {
     }
 
     @Test
+    fun onlyOwnerRemovesParticipantsAndTheOldLinkDies() {
+        val owner = member()
+        val friend = member()
+        val other = member()
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "귀가")).room
+        val code = room.inviteCode.value
+        joinRoomUseCase.join(code, friend)
+        joinRoomUseCase.join(code, other)
+        fun remove(target: UUID, requester: UUID) = mockMvc.delete("/api/rooms/${room.id}/participants/$target") {
+            with(login(requester))
+            with(csrf())
+        }
+
+        remove(other, friend).andExpect { status { isForbidden() } }
+        remove(owner, member()).andExpect { status { isNotFound() } }
+        remove(owner, owner).andExpect { status { isBadRequest() } }
+        val removed = body(remove(friend, owner).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
+
+        assertThat(removed["participants"].toList().map { it["memberId"].asString() }).containsExactly("$owner", "$other")
+        mockMvc.get("/api/rooms/${room.id}") { with(login(friend)) }.andExpect { status { isNotFound() } }
+        mockMvc.post("/api/invitations/$code/participants") {
+            with(login(friend))
+            with(csrf())
+        }.andExpect { status { isNotFound() } }
+        // 그 사이 스스로 나간 사람이어도 예전 링크는 막는다
+        val again = body(remove(friend, owner).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
+        assertThat(again["inviteCode"]).isNotEqualTo(removed["inviteCode"])
+    }
+
+    @Test
     fun ownerLeavingHandsOverAndLastLeaverRemovesTheRoom() {
         val owner = member()
         val friend = member()
