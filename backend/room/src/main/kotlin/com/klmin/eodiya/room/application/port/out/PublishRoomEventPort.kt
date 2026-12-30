@@ -10,4 +10,7 @@ interface PublishRoomEventPort {
 
     /** participants 는 이 방에서 빠진 사람. 방이 없어지면 모두가 들어간다. */
     fun left(roomId: UUID, participants: List<Participant>)
+
+    /** 참여자는 그대로인데 서로 볼 수 있는 것이 바뀌었다. */
+    fun visibilityChanged(roomId: UUID)
 }

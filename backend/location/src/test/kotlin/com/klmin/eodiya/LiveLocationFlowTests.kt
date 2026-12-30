@@ -201,7 +201,7 @@ class LiveLocationFlowTests {
                 Callable {
                     var leaked = 0
                     while (!done.get()) {
-                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), latestMessageSeq = 0, now).viewedBy(last)!!
+                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), emptyList(), latestMessageSeq = 0, now).viewedBy(last)!!
                         if (view.participants.first().location != null) leaked++
                     }
                     leaked
@@ -325,6 +325,22 @@ class LiveLocationFlowTests {
 
         friend.leave(roomId)
         assertThat(socket.closeCode()).isEqualTo(POLICY_VIOLATION)
+    }
+
+    // 차단한 순간, 상대의 열린 화면에 있던 위치도 사라진다
+    @Test
+    fun blockingClearsTheLocationFromOpenScreens() {
+        val (owner, friend, roomId) = roomOfTwo()
+        listOf(owner, friend).forEach { it.startSharing(roomId) }
+        owner.sendLocation(LAT)
+        val socket = friend.connect(roomId)
+        socket.await { it.participant(owner).location() != null }
+
+        roomService.rooms.getValue(UUID.fromString(roomId)).blocks += owner.id to friend.id
+        publish("eodiya.room", "visibility-changed.v1", EventExamples.visibilityChanged(UUID.fromString(roomId)))
+
+        socket.await { it.participant(owner).location() == null }
+        assertThat(owner.locationOf(friend, roomId)).isNull()
     }
 
     @Test

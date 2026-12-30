@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.application.port.`in`
 
+import com.klmin.eodiya.block.domain.Block
 import com.klmin.eodiya.room.domain.Participant
 import java.util.UUID
 
@@ -8,4 +9,5 @@ interface GetPresenceUseCase {
     fun getPresence(roomId: UUID): PresenceResult
 }
 
-data class PresenceResult(val participants: List<Participant>, val latestMessageSeq: Long)
+/** blocks 는 참여자끼리의 차단. */
+data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val latestMessageSeq: Long)

@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
 class FakeRoomService {
     class Room {
         val participants = ConcurrentHashMap<UUID, Instant>()
+        val blocks = CopyOnWriteArrayList<Pair<UUID, UUID>>()
         val messages = CopyOnWriteArrayList<String>()
     }
 
@@ -44,7 +45,8 @@ class FakeRoomService {
 
             what == "presence" -> {
                 val participants = room.participants.entries.sortedBy { it.value }.joinToString { (id, joinedAt) -> """{"memberId":"$id","joinedAt":"$joinedAt"}""" }
-                exchange.answer(200, """{"participants":[$participants],"latestMessageSeq":${room.messages.size}}""")
+                val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
+                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"latestMessageSeq":${room.messages.size}}""")
             }
 
             else -> {

@@ -45,6 +45,19 @@ class LiveRoomTest {
     }
 
     @Test
+    fun blockingHidesLocationsBothWaysAndOnlyBetweenTheTwo() {
+        val other = UUID.randomUUID()
+        val everyone = listOf(me, friend, other).map { participant(it, sharing = true) }
+        fun seenBy(viewer: UUID, block: Block) = LiveRoom(everyone, listOf(block), latestMessageSeq = 0, now).viewedBy(viewer)!!.participants.filter { it.location != null }.map { it.memberId }
+
+        listOf(Block(me, friend), Block(friend, me)).forEach { block ->
+            assertThat(seenBy(me, block)).containsExactly(me, other)
+            assertThat(seenBy(friend, block)).containsExactly(friend, other)
+            assertThat(seenBy(other, block)).containsExactly(me, friend, other)
+        }
+    }
+
+    @Test
     fun outsiderSeesNothing() {
         assertThat(room(participant(me, sharing = true)).viewedBy(UUID.randomUUID())).isNull()
     }
@@ -88,7 +101,7 @@ class LiveRoomTest {
 
     private fun friendLocation(meSharing: Boolean, friendSharing: Boolean) = room(participant(me, meSharing), participant(friend, friendSharing)).viewedBy(me)!!.participants.last().location
 
-    private fun room(vararg participants: LiveParticipant) = LiveRoom(participants.toList(), latestMessageSeq = 0, now)
+    private fun room(vararg participants: LiveParticipant) = LiveRoom(participants.toList(), emptyList(), latestMessageSeq = 0, now)
 
     private fun participant(id: UUID, sharing: Boolean, sharingUntil: Instant? = null, receivedAt: Instant = now, joinedAt: Instant = this.joinedAt) = LiveParticipant(
         Participant(id, joinedAt),
