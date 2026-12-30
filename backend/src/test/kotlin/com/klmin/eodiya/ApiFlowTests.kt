@@ -194,9 +194,9 @@ class ApiFlowTests {
             with(login(friend))
             with(csrf())
         }.andExpect { status { isNotFound() } }
-        // 이미 나간 사람을 다시 내보내도 새 링크는 그대로다
+        // 그 사이 스스로 나간 사람이어도 예전 링크는 막는다
         val again = body(remove(friend, owner).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
-        assertThat(again["inviteCode"]).isEqualTo(removed["inviteCode"])
+        assertThat(again["inviteCode"]).isNotEqualTo(removed["inviteCode"])
     }
 
     @Test
