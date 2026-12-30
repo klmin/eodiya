@@ -33,7 +33,7 @@ export function PushToggle({ memberId }: { memberId: string }) {
 
   const hint = HINTS[data.status];
   return (
-    <section aria-label="새 메시지 알림" className="flex flex-col gap-2 rounded-lg border p-4">
+    <section aria-label="기기 알림" className="flex flex-col gap-2 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-4 text-sm">
         <span>🔔 이 기기에서 새 메시지 알림 받기</span>
         {!hint && (
