@@ -42,7 +42,7 @@ class ObservabilityTests {
         assertThat(metrics)
             .contains("http_server_requests_seconds_bucket")
             .contains("uri=\"/v3/api-docs\"")
-            .contains("application=\"backend\"")
+            .contains("application=\"core\"")
             .contains("hikaricp_connections_active")
     }
 

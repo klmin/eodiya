@@ -1,10 +1,10 @@
-# 전체 스택(PostgreSQL + Redis + Kafka + Debezium + backend + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
+# 전체 스택(PostgreSQL + Redis + Kafka + Debezium + 백엔드 서비스들 + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
 # 포트와 DB 계정은 루트 .env 로 바꿀 수 있다 (.env.example 참고).
 #
 #   (cd backend && ./gradlew bootJar)
 #   docker compose up -d --build --wait
 #
-# http://localhost:3000 (frontend: nginx 가 정적 파일을 서빙하고 /api 를 backend 로 넘긴다), http://localhost:8080 (backend)
+# http://localhost:3000 (frontend: nginx 가 정적 파일을 서빙하고 /api 를 gateway 로 넘긴다), http://localhost:8080 (gateway)
 name: eodiya
 
 services:
@@ -42,7 +42,7 @@ services:
       OUTBOX_DB_USER: ${POSTGRES_USER:-app}
       OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      backend:
+      core:
         condition: service_healthy
     # 처음 붙기 전에 생긴 이벤트는 읽지 못하므로, 붙은 뒤에 E2E 를 시작하게 한다
     healthcheck:
@@ -57,7 +57,26 @@ services:
     ports:
       - "${MAILPIT_PORT:-8025}:8025"
 
-  backend:
+  # 밖에서 들어온 /api 요청을 서비스로 나눠 보낸다
+  gateway:
+    build:
+      context: ./backend
+      args:
+        SERVICE: gateway
+    environment:
+      CORE_URL: http://core:8090
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  core:
     build:
       context: ./backend
       args:
@@ -76,8 +95,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-app}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
-    ports:
-      - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,7 +105,7 @@ services:
       kafka:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8091/actuator/health | grep -q UP"]
       interval: 3s
       timeout: 3s
       retries: 40
@@ -97,11 +114,11 @@ services:
     build: ./frontend
     environment:
       # nginx 가 /api 를 넘길 주소 (브라우저에는 드러나지 않음)
-      BACKEND_URL: http://backend:8080
+      BACKEND_URL: http://gateway:8080
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
-      backend:
+      gateway:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000 > /dev/null"]

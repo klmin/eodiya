@@ -50,4 +50,4 @@ React + Vite SPA(CSR)다. 서버 코드가 없고, 브라우저가 같은 오리
 ```bash
 cd frontend && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
 ```
-가능하면 `npm run dev`(백엔드는 `bootRun`)로 띄워 실제 백엔드와 함께 생성, 조회, 오류 표시를 확인한다. 새 경로는 주소창에 바로 넣고 새로고침해도 나오는지 본다.
+가능하면 `npm run dev`(백엔드는 `./gradlew bootRun --parallel`)로 띄워 실제 백엔드와 함께 생성, 조회, 오류 표시를 확인한다. 새 경로는 주소창에 바로 넣고 새로고침해도 나오는지 본다.

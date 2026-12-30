@@ -22,10 +22,20 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 - 아래 표의 대문자 변수(`MANAGEMENT_PORT` 등)는 그대로 쓴다.
 - Spring 표준 설정은 **점 표기**로 쓴다. 예: `spring.datasource.url=...`
   `SPRING_DATASOURCE_URL` 같은 대문자 형식은 OS 환경변수에서만 동작하고 `.env` 파일에서는 동작하지 않는다.
-- 작업 디렉터리가 `backend/`일 때 읽는다. `./gradlew :core:bootRun`, IntelliJ 실행 설정(`.run/`)은 모두 `backend/`에서 돈다.
+- 작업 디렉터리가 `backend/`일 때 읽는다. `./gradlew bootRun`, IntelliJ 실행 설정(`.run/`)은 모두 `backend/`에서 돈다.
 - Docker 이미지 안에는 `.env`가 없으니 영향이 없다.
 
-## backend
+## gateway
+
+| 변수 | 기본값 | 로컬 | 운영 | 설명 |
+|---|---|---|---|---|
+| `CORE_URL` | http://localhost:8090 | - | **필수** | `/api` 요청을 넘길 core 의 주소. 경로 없이 `http://host:port` |
+| `SERVER_PORT` | 8080 | - | 선택 | nginx 가 붙는 포트. nginx 는 내부망에서 붙어야 한다(접속 주소를 믿는 기준) |
+| `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator. 외부에 열지 않는다 |
+
+`OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 아래 core 와 같다.
+
+## core
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
@@ -44,15 +54,16 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | (없음) | 알림을 볼 때 | 권장 (개인키는 **비밀**) | 새 메시지 푸시 알림의 서버 키. `npx web-push generate-vapid-keys` 로 한 번 만든다. 없으면 알림을 끈다. 바꾸면 모두 다시 켜야 한다 |
 | `VAPID_SUBJECT` | (없음) | 위와 같음 | 키가 있으면 **필수** | 푸시 서비스가 연락할 곳. `mailto:` 나 `https://` 로 시작한다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입·위치·메시지 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
-| `SERVER_PORT` | 8080 | - | 선택 | API 포트 |
-| `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
+| `SERVER_PORT` | 8090 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
+| `MANAGEMENT_PORT` | 8091 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
 | `API_DOCS_ENABLED` | true | - | **false 권장** | Swagger UI, `/v3/api-docs` |
+| `OTEL_SERVICE_NAME` | 서비스 이름 | - | - | 트레이스에 붙는 이름. `bootRun` 과 이미지가 넣어 준다 |
 | `OTEL_TRACES_EXPORTER` | none | 모니터링 쓸 때 `otlp` | 수집기가 있으면 `otlp` | 에이전트의 트레이스 전송 여부 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | http://localhost:4318 | - | 수집기 주소 | OTLP HTTP. 경로(`/v1/traces`) 없이 |
 | `OTEL_TRACES_SAMPLER_ARG` | 1.0 | - | 선택 (예: 0.1) | 트레이스를 만들 요청 비율 |
 | `OTEL_RESOURCE_ATTRIBUTES` | deployment.environment=local | - | 권장 (예: `deployment.environment=prod`) | 트레이스에 붙는 속성 |
 | `LOG_CONSOLE_FORMAT` | (없음) | - | 수집기가 컨테이너 로그를 읽으면 `logstash` | 콘솔 로그 형식. 비우면 텍스트, `logstash`/`ecs`면 한 줄 JSON (traceId 포함) |
-| `LOG_FILE` | (없음) | 모니터링 쓸 때 `logs/backend.log` | 보통 불필요 | 지정하면 JSON 로그 파일. 앱이 호스트에서 돌 때 Alloy가 파일을 읽는 방식 |
+| `LOG_FILE` | (없음) | 모니터링 쓸 때 `logs/${spring.application.name}.log` | 보통 불필요 | 지정하면 JSON 로그 파일. 앱이 호스트에서 돌 때 Alloy가 파일을 읽는 방식 |
 | `JAVA_TOOL_OPTIONS` | (없음) | - | 선택 | JVM 옵션. 이미지에는 `-XX:MaxRAMPercentage=75`가 들어 있다 |
 
 헬스체크: `http://<host>:<MANAGEMENT_PORT>/actuator/health` (liveness, readiness 그룹 포함)
@@ -78,7 +89,7 @@ PostgreSQL 은 `wal_level=logical` 로 띄우고 `max_slot_wal_keep_size` 로 �
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
 | `DEV_BACKEND_URL` | http://localhost:8080 | 백엔드 포트가 다를 때만 (`.env.local`) | - | 개발 서버(`npm run dev`), `vite preview`가 `/api`를 넘길 주소. `vite.config.ts`에서만 읽는다 |
-| `BACKEND_URL` | http://backend:8080 | - | **필수** | Docker 이미지(nginx)가 `/api`를 넘길 주소. 경로 없이 `http://host:port`. k8s에서는 FQDN(`backend.<ns>.svc.cluster.local`). 컨테이너 시작 때 읽으므로 이미지를 다시 빌드할 필요 없음 |
+| `BACKEND_URL` | http://gateway:8080 | - | **필수** | Docker 이미지(nginx)가 `/api`를 넘길 gateway 주소. 경로 없이 `http://host:port`. k8s에서는 FQDN(`backend.<ns>.svc.cluster.local`). 컨테이너 시작 때 읽으므로 이미지를 다시 빌드할 필요 없음 |
 
 프론트는 정적 파일이라 브라우저 코드에서 읽는 값(`VITE_` 접두사)은 빌드할 때 고정된다. 누구나 볼 수 있으므로 비밀값은 넣지 않는다.
 Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`).
@@ -87,7 +98,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `BACKEND_PORT` | 8080 | 호스트에 여는 백엔드 포트 |
+| `BACKEND_PORT` | 8080 | 호스트에 여는 gateway 포트 |
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
 | `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
 | `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
@@ -107,18 +118,18 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 ## 모니터링 스택 (infra/observability)
 
 변수와 사용법은 [infra/observability/README.md](../infra/observability/README.md) 참고.
-앱 쪽에서 켤 것: `OTEL_TRACES_EXPORTER=otlp`, `LOG_FILE=logs/backend.log`.
+앱 쪽에서 켤 것: `OTEL_TRACES_EXPORTER=otlp`, `LOG_FILE=logs/${spring.application.name}.log`.
 
 ## 환경별 요약
 
-| | backend | frontend |
+| | 백엔드 서비스 | frontend |
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | `SPRING_DATASOURCE_*`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | gateway: `CORE_URL`. core: `SPRING_DATASOURCE_*`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 
-- 앱은 항상 콘솔(표준출력)에 로그를 쓴다. Docker는 이걸 그대로 모으므로 `docker compose logs backend`로 볼 수 있다.
+- 앱은 항상 콘솔(표준출력)에 로그를 쓴다. Docker는 이걸 그대로 모으므로 `docker compose logs core`로 볼 수 있다.
 - 로그 수집기(Loki 등)로 보낼 때는 콘솔을 JSON으로 바꾼다: `LOG_CONSOLE_FORMAT=logstash`. Docker, k8s 모두 이 방식이 일반적이다.
 - `LOG_FILE`은 앱을 호스트에서 직접 띄우고 `infra/observability`의 Alloy가 파일을 읽는 로컬 구성용이다.

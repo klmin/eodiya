@@ -1,6 +1,6 @@
 spring:
   application:
-    name: backend
+    name: core
   # backend/.env 가 있으면 읽는다 (없으면 무시). 셸/OS 환경변수가 .env 보다 우선한다
   config:
     import: optional:file:.env[.properties][encoding=utf-8]
@@ -31,6 +31,7 @@ spring:
         flush-mode: immediate
 
 server:
+  port: ${SERVER_PORT:8090} # 8080 은 gateway
   # nginx 가 넘긴 X-Forwarded-Proto 로 원래 요청이 https 였는지 안다. 백엔드 포트는 밖에 열지 않는다
   forward-headers-strategy: native
   servlet:
@@ -52,7 +53,7 @@ server:
 #        traceId/spanId 는 에이전트가 MDC에 넣는다
 management:
   server:
-    port: ${MANAGEMENT_PORT:8081}
+    port: ${MANAGEMENT_PORT:8091}
   endpoints:
     web:
       exposure:
