@@ -12,6 +12,7 @@
 | 4-1 | Android·iOS 앱(Capacitor, 백그라운드 위치) | Android 빌드 확인. 실기기 확인, iOS 빌드, 앱 푸시(FCM·APNs), 스토어 등록이 남음 |
 | 5 | 중간 지점, 주변 맛집·카페·지하철역, 날씨, 길찾기 연결 | 완료 (장소는 카카오 키 필요) |
 | 6 | 서비스 분리: ~~모듈 나누기~~ → ~~이벤트(outbox, Debezium, Kafka)~~ → ~~gateway~~ → ~~push~~ → ~~location~~ → ~~member·room~~ (ADR 0012) | 완료 |
+| 6-1 | 차단 (ADR 0013) | 완료. 신고는 누가 받아 처리할지 정한 뒤 |
 | 7 | EC2 배포(HTTPS) | |
 
 ## 공개 전에 확인할 것

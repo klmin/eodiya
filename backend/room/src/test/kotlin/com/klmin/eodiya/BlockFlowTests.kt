@@ -103,7 +103,7 @@ class BlockFlowTests {
         sendMessageUseCase.send(SendMessageCommand(roomId, friend, "안녕"))
         sendMessageUseCase.send(SendMessageCommand(roomId, me, "안녕"))
 
-        assertThat(wal.take("message-sent.v1").map { event -> event["recipientIds"].map { it.asString() }.toSet() })
+        assertThat(wal.take("message-sent.v1").map { event -> event["recipientIds"].toList().map { it.asString() }.toSet() })
             .containsExactly(setOf(other.toString()), setOf(friend.toString(), other.toString()))
     }
 
@@ -131,9 +131,9 @@ class BlockFlowTests {
         val first = json(HttpMethod.GET, "/api/me/blocks?size=2", me)
         val second = json(HttpMethod.GET, "/api/me/blocks?size=2&cursor=${first["nextCursor"].asString()}", me)
 
-        assertThat((first["members"] + second["members"]).map { it["memberId"].asString() }).containsExactlyInAnyOrderElementsOf(blocked.map(UUID::toString))
+        assertThat((first["members"].toList() + second["members"].toList()).map { it["memberId"].asString() }).containsExactlyInAnyOrderElementsOf(blocked.map(UUID::toString))
         assertThat(second["nextCursor"].isNull).isTrue()
-        assertThat(json(HttpMethod.GET, "/api/me/blocks", blocked.first())["members"]).isEmpty()
+        assertThat(json(HttpMethod.GET, "/api/me/blocks", blocked.first())["members"].toList()).isEmpty()
     }
 
     @Test
@@ -166,7 +166,7 @@ class BlockFlowTests {
 
     private fun messages(roomId: UUID, member: UUID) = json(HttpMethod.GET, "/api/rooms/$roomId/messages", member)["messages"].toList()
 
-    private fun blockedInRoom(roomId: UUID, member: UUID) = json(HttpMethod.GET, "/api/rooms/$roomId", member)["participants"].filter { it["blocked"].asBoolean() }.map { it["memberId"].asString() }
+    private fun blockedInRoom(roomId: UUID, member: UUID) = json(HttpMethod.GET, "/api/rooms/$roomId", member)["participants"].toList().filter { it["blocked"].asBoolean() }.map { it["memberId"].asString() }
 
     private fun json(method: HttpMethod, path: String, member: UUID): JsonNode = jsonMapper.readTree(call(method, path, member).second)
 

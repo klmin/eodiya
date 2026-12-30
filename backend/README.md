@@ -168,6 +168,7 @@ docker run -p 8090:8090 \
 - `POST /api/rooms`, `GET /api/rooms?cursor=&size=20`, `GET /api/rooms/{id}` - 방 만들기, 내 방 목록, 조회 (참여자가 아니면 404)
 - `DELETE /api/rooms/{id}`, `POST /api/rooms/{id}/invite-code` - 방 없애기, 초대 링크 새로 만들기 (방장만)
 - `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)
+- `GET /api/me/blocks?cursor=&size=20`, `PUT`·`DELETE /api/me/blocks/{memberId}` - 차단한 사람 목록, 차단하기·풀기
 - `GET /api/rooms/{id}/live`, `PUT`·`DELETE /api/rooms/{id}/sharing` - 방의 현재 상태, 이 방에서 위치 공유 켜기·끄기
 - `GET /api/me/sharings`, `PUT /api/me/location` - 켜 둔 공유 목록, 위치 보내기 (켠 방이 없으면 409)
 - `/api/ws/rooms/{id}` - 방의 현재 상태를 받는 WebSocket

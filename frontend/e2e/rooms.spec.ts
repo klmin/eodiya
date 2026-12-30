@@ -161,3 +161,34 @@ test("방장이 내보내면 바로 방에서 빠지고 예전 링크로 돌아�
   await expect(page.getByText(/\/join\//)).not.toHaveText(link);
   await friendContext.close();
 });
+
+test("차단하면 메시지가 가려지고, 계정 화면에서 풀 수 있다", async ({ page, browser }) => {
+  await page.goto("/");
+  await signUp(page, "방장");
+  await page.getByLabel("새 방 이름").fill("동호회");
+  await page.getByRole("button", { name: "만들기" }).click();
+  const friendContext = await browser.newContext();
+  const friend = await friendContext.newPage();
+  await friend.goto(await page.getByText(/\/join\//).innerText());
+  await signUp(friend, "친구");
+  await friend.getByRole("button", { name: "들어가기" }).click();
+  await friend.getByLabel("메시지").fill("안녕하세요");
+  await friend.getByLabel("메시지").press("Enter");
+  const log = page.getByRole("log");
+  await expect(log).toContainText("안녕하세요");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "친구 차단" }).click();
+  await expect(log).toContainText("차단한 사람의 메시지예요.");
+  await expect(log).not.toContainText("안녕하세요");
+  await friend.reload();
+  await expect(friend.getByRole("log")).toContainText("안녕하세요");
+  await expect(friend.getByText("차단함")).toHaveCount(0);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "친구 차단 풀기" }).click();
+  await expect(page.getByText("차단한 사람이 없어요.")).toBeVisible();
+  await page.goBack();
+  await expect(log).toContainText("안녕하세요");
+  await friendContext.close();
+});

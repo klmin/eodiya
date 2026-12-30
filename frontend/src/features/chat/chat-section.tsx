@@ -86,9 +86,9 @@ function MessageItem({ message, isMine }: { message: Message; isMine: boolean })
       <p
         className={`max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
           isMine ? "bg-primary text-primary-foreground" : "bg-muted"
-        }`}
+        } ${message.blocked ? "text-muted-foreground italic" : ""}`}
       >
-        {message.text}
+        {message.blocked ? "차단한 사람의 메시지예요." : message.text}
       </p>
     </li>
   );

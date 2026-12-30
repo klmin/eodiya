@@ -12,6 +12,7 @@ const page = (seqs: number[], nextCursor: number | null = null): MessagePage => 
     seq,
     senderId: "a",
     senderNickname: "민",
+    blocked: false,
     text: `${seq}`,
     sentAt: "2026-12-30T00:00:00Z",
   })),

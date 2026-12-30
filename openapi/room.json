@@ -38,6 +38,44 @@
         }
       }
     },
+    "/api/me/blocks/{blockedId}" : {
+      "put" : {
+        "tags" : [ "block-controller" ],
+        "operationId" : "block",
+        "parameters" : [ {
+          "name" : "blockedId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "block-controller" ],
+        "operationId" : "unblock",
+        "parameters" : [ {
+          "name" : "blockedId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms" : {
       "get" : {
         "tags" : [ "room-controller" ],
@@ -289,6 +327,44 @@
         }
       }
     },
+    "/api/me/blocks" : {
+      "get" : {
+        "tags" : [ "block-controller" ],
+        "operationId" : "listBlocked",
+        "parameters" : [ {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlockedListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invitations/{code}" : {
       "get" : {
         "tags" : [ "invitation-controller" ],
@@ -404,9 +480,13 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단했는지"
           }
         },
-        "required" : [ "memberId", "nickname" ]
+        "required" : [ "blocked", "memberId", "nickname" ]
       },
       "RoomResponse" : {
         "type" : "object",
@@ -463,12 +543,16 @@
           "text" : {
             "type" : "string"
           },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
+          },
           "sentAt" : {
             "type" : "string",
             "format" : "date-time"
           }
         },
-        "required" : [ "senderId", "senderNickname", "sentAt", "seq", "text" ]
+        "required" : [ "blocked", "senderId", "senderNickname", "sentAt", "seq", "text" ]
       },
       "RoomListResponse" : {
         "type" : "object",
@@ -524,6 +608,35 @@
           }
         },
         "required" : [ "messages" ]
+      },
+      "BlockedListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlockedMemberResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "members" ]
+      },
+      "BlockedMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "memberId", "nickname" ]
       },
       "InvitationResponse" : {
         "type" : "object",

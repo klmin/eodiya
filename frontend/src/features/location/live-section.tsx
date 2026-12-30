@@ -68,7 +68,7 @@ export function LiveSection({
                 )}
               </span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                {statusText(states.get(p.memberId), sharing, now)}
+                {p.blocked ? "차단함" : statusText(states.get(p.memberId), sharing, now)}
                 {renderAction?.(p)}
               </span>
             </li>
