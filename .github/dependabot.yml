@@ -13,7 +13,10 @@ updates:
     ignore:
       # CodeQL 이 Kotlin 2.4.30 미만만 분석한다. 더 높은 버전을 지원하면 지운다.
       # 그때 LiveRoomSocketHandler 의 runCatching 결과를 `val _ =` 로 버려야 빌드된다(2.5 의 새 경고)
-      - dependency-name: 'org.jetbrains.kotlin*'
+      # Dependabot 은 kotlin("jvm") 을 org.jetbrains.kotlin.jvm 이 아니라 jvm 으로 부른다
+      - dependency-name: jvm
+        versions: ['>=2.4.30']
+      - dependency-name: plugin.*
         versions: ['>=2.4.30']
 
   - package-ecosystem: npm
