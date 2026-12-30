@@ -44,7 +44,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 
 ## 채팅 규칙
 
-- 메시지는 그 방의 참여자에게만, 들어온 시각 뒤의 것만 보낸다. 서버가 조회할 때마다 확인한다
+- 메시지는 그 방의 참여자에게만, 들어온 뒤의 것(`seq > joined_seq`)만 보낸다. 서버가 조회할 때마다 확인한다
 - 메시지 내용을 로그·예외 메시지·WebSocket 신호에 싣지 않는다
 - `seq` 는 방 행을 잠근 뒤에만 매긴다. 잠그지 않으면 이어 읽는 쪽이 메시지를 건너뛴다
 

@@ -18,6 +18,7 @@ class Room private constructor(
     val ownerId: UUID,
     val inviteCode: InviteCode,
     val participants: List<Participant>,
+    val lastMessageSeq: Long,
     val createdAt: Instant,
 ) {
     fun hasParticipant(memberId: UUID): Boolean = participants.any { it.memberId == memberId }
@@ -28,8 +29,11 @@ class Room private constructor(
         if (participants.size >= MAX_PARTICIPANTS) {
             throw ConflictException("방이 가득 찼습니다. (최대 ${MAX_PARTICIPANTS}명)")
         }
-        return with(participants = participants + Participant(memberId, now))
+        return with(participants = participants + Participant(memberId, now, lastMessageSeq))
     }
+
+    /** 다음 메시지의 번호를 매긴다. 번호는 바뀐 방의 lastMessageSeq 다. */
+    fun nextMessage(): Room = with(lastMessageSeq = lastMessageSeq + 1)
 
     /** 방장이 나가면 가장 먼저 들어온 사람이 방장이 된다. 아무도 남지 않으면 null 이고, 방은 없어진다. */
     fun leave(memberId: UUID): Room? {
@@ -52,7 +56,8 @@ class Room private constructor(
         ownerId: UUID = this.ownerId,
         inviteCode: InviteCode = this.inviteCode,
         participants: List<Participant> = this.participants,
-    ) = Room(id, name, ownerId, inviteCode, participants, createdAt)
+        lastMessageSeq: Long = this.lastMessageSeq,
+    ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, createdAt)
 
     companion object {
         const val NAME_MAX_LENGTH = 50
@@ -63,7 +68,7 @@ class Room private constructor(
             if (trimmed.isEmpty() || trimmed.length > NAME_MAX_LENGTH) {
                 throw DomainValidationException("방 이름은 1~${NAME_MAX_LENGTH}자여야 합니다.")
             }
-            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now)), now)
+            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, now)
         }
 
         fun restore(
@@ -72,7 +77,8 @@ class Room private constructor(
             ownerId: UUID,
             inviteCode: InviteCode,
             participants: List<Participant>,
+            lastMessageSeq: Long,
             createdAt: Instant,
-        ) = Room(id, name, ownerId, inviteCode, participants, createdAt)
+        ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, createdAt)
     }
 }

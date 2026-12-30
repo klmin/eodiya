@@ -3,7 +3,6 @@ package com.klmin.eodiya.room.application.service
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
-import com.klmin.eodiya.room.application.port.`in`.CheckParticipationUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetParticipantsUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.InvitationResult
@@ -11,6 +10,7 @@ import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
@@ -18,7 +18,6 @@ import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
-import com.klmin.eodiya.room.domain.Participant
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomJoined
 import com.klmin.eodiya.room.domain.RoomLeft
@@ -44,7 +43,7 @@ class RoomService(
     LeaveRoomUseCase,
     ManageRoomUseCase,
     GetParticipantsUseCase,
-    CheckParticipationUseCase {
+    MessageSequenceUseCase {
 
     @Transactional
     override fun open(command: OpenRoomCommand): RoomDetailResult {
@@ -105,12 +104,14 @@ class RoomService(
 
     override fun getParticipantIds(roomId: UUID): List<UUID> = loadRoomPort.findById(roomId)?.participants.orEmpty().map { it.memberId }
 
-    override fun requireParticipant(roomId: UUID, memberId: UUID): Participant = loadRoomPort.findById(roomId).participant(memberId)
+    override fun getJoinedSeq(roomId: UUID, memberId: UUID): Long = loadRoomPort.findById(roomId).visibleTo(memberId).participants.first { it.memberId == memberId }.joinedSeq
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun lockAsParticipant(roomId: UUID, memberId: UUID): Participant = loadRoomPort.findByIdForUpdate(roomId).participant(memberId)
-
-    private fun Room?.participant(memberId: UUID): Participant = visibleTo(memberId).participants.first { it.memberId == memberId }
+    override fun nextSeq(roomId: UUID, memberId: UUID): Long {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
+        saveRoomPort.update(room)
+        return room.lastMessageSeq
+    }
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

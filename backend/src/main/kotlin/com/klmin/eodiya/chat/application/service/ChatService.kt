@@ -12,9 +12,10 @@ import com.klmin.eodiya.chat.domain.ChatMessage
 import com.klmin.eodiya.chat.domain.MessageSent
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
-import com.klmin.eodiya.room.application.port.`in`.CheckParticipationUseCase
+import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.util.UUID
@@ -22,7 +23,7 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class ChatService(
-    private val checkParticipationUseCase: CheckParticipationUseCase,
+    private val messageSequenceUseCase: MessageSequenceUseCase,
     private val getMembersUseCase: GetMembersUseCase,
     private val chatMessagePort: ChatMessagePort,
     private val events: ApplicationEventPublisher,
@@ -32,21 +33,21 @@ class ChatService(
 
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
-        // 잠근 뒤에 번호를 매겨야 먼저 보이는 메시지의 번호가 항상 작다. 읽는 쪽이 번호로 이어 읽어도 빠뜨리지 않는다
-        checkParticipationUseCase.lockAsParticipant(command.roomId, command.senderId)
-        val seq = (chatMessagePort.findLatestSeq(command.roomId) ?: 0) + 1
+        val seq = messageSequenceUseCase.nextSeq(command.roomId, command.senderId)
         val message = ChatMessage.send(newId(), command.roomId, seq, command.senderId, command.text, clock.instant())
         chatMessagePort.save(message)
         events.publishEvent(MessageSent(command.roomId))
         return MessageResult(message, getMembersUseCase.getMember(command.senderId).nickname)
     }
 
+    // 참여자인지 본 뒤에 나갔다면, 그 뒤의 메시지는 읽히지 않아야 한다
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(query: ListMessagesQuery): MessageListResult = with(query) {
-        val since = checkParticipationUseCase.requireParticipant(roomId, memberId).joinedAt
+        val joinedSeq = messageSequenceUseCase.getJoinedSeq(roomId, memberId)
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
         val found = when (cursor) {
-            is MessageCursor.Before -> chatMessagePort.findBefore(roomId, cursor.seq, since, size + 1)
-            is MessageCursor.After -> chatMessagePort.findAfter(roomId, cursor.seq, since, size + 1)
+            is MessageCursor.Before -> chatMessagePort.findBefore(roomId, cursor.seq, joinedSeq, size + 1)
+            is MessageCursor.After -> chatMessagePort.findAfter(roomId, maxOf(cursor.seq, joinedSeq), size + 1)
         }
         val page = found.take(size)
         MessageListResult(page.sortedBy { it.seq }.withNicknames(), page.lastOrNull()?.seq?.takeIf { found.size > size })

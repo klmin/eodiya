@@ -1,7 +1,6 @@
 package com.klmin.eodiya.chat.application.port.out
 
 import com.klmin.eodiya.chat.domain.ChatMessage
-import java.time.Instant
 import java.util.UUID
 
 interface ChatMessagePort {
@@ -9,9 +8,9 @@ interface ChatMessagePort {
 
     fun findLatestSeq(roomId: UUID): Long?
 
-    /** 최근 것부터 */
-    fun findBefore(roomId: UUID, seq: Long?, since: Instant, limit: Int): List<ChatMessage>
+    /** after 뒤이고 before 앞인 것을 최근 것부터 */
+    fun findBefore(roomId: UUID, before: Long?, after: Long, limit: Int): List<ChatMessage>
 
     /** 오래된 것부터 */
-    fun findAfter(roomId: UUID, seq: Long, since: Instant, limit: Int): List<ChatMessage>
+    fun findAfter(roomId: UUID, after: Long, limit: Int): List<ChatMessage>
 }

@@ -26,6 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
@@ -69,6 +70,9 @@ class ChatFlowTests {
     @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
+    @Autowired
+    private lateinit var jdbcClient: JdbcClient
+
     @Test
     fun outsiderCanNeitherReadNorSend() {
         val room = room(member())
@@ -100,6 +104,22 @@ class ChatFlowTests {
 
         joinRoomUseCase.join(room.inviteCode.value, friend)
         assertThat(texts(room, friend)).isEmpty()
+    }
+
+    // 서버마다 시계가 다르면 보낸 시각과 들어온 시각의 순서가 실제와 뒤바뀔 수 있다
+    @Test
+    fun visibilityDoesNotDependOnClocks() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        send(room, owner, "들어오기 전")
+        jdbcClient.sql("update chat_messages set sent_at = sent_at + interval '1 hour' where room_id = ?").param(room.id).update()
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, friend, "들어온 뒤")
+        jdbcClient.sql("update chat_messages set sent_at = sent_at - interval '1 hour' where sender_id = ?").param(friend).update()
+
+        assertThat(texts(room, friend)).containsExactly("들어온 뒤")
+        assertThat(texts(room, friend, MessageCursor.After(0))).containsExactly("들어온 뒤")
     }
 
     @Test
