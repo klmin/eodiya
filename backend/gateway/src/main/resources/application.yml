@@ -22,6 +22,9 @@ spring:
             prefix-enabled: false
           forwarded:
             enabled: false
+          websocket:
+            # Origin 은 원래 주소를 아는 core 가 확인한다. 여기서는 HTTPS 를 푼 뒤의 http 주소와 비교하게 되어 정상 연결도 막는다
+            allowed-origin-patterns: "*"
           default-filters:
             - PreserveHostHeader
           routes:
