@@ -1,5 +1,6 @@
 package com.klmin.eodiya.location.adapter.`in`.kafka
 
+import com.klmin.eodiya.common.config.KafkaConfig
 import com.klmin.eodiya.common.event.readEvent
 import com.klmin.eodiya.location.application.port.`in`.HandleRoomChangeUseCase
 import com.klmin.eodiya.location.domain.Participant
@@ -12,7 +13,8 @@ import java.util.UUID
 @Component
 class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUseCase, private val jsonMapper: JsonMapper) {
 
-    @KafkaListener(topics = ["eodiya.room"], groupId = "location")
+    // 놓치면 나간 사람의 공유가 남으므로 될 때까지 다시 한다
+    @KafkaListener(topics = ["eodiya.room"], groupId = "location", containerFactory = KafkaConfig.UNTIL_DONE)
     fun onRoom(record: ConsumerRecord<String, String>) {
         record.readEvent<Changed>("participant-joined.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
         record.readEvent<Left>("participants-left.v1", jsonMapper)?.let { handleRoomChangeUseCase.left(it.roomId, it.participants) }
