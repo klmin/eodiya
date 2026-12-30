@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -49,5 +50,12 @@ class ChatController(
         if (before != null && after != null) throw DomainValidationException("before 와 after 는 함께 쓸 수 없습니다.")
         val cursor = after?.let(MessageCursor::After) ?: MessageCursor.Before(before)
         return MessageListResponse.from(readMessagesUseCase.list(ListMessagesQuery(roomId, memberId, cursor, size)))
+    }
+
+    /** 안 읽은 수를 세는 기준. 앞 번호를 보내도 되돌아가지 않는다. */
+    @PutMapping("/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun markRead(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: MarkReadRequest) {
+        readMessagesUseCase.markRead(roomId, memberId, request.seq!!)
     }
 }

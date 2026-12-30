@@ -55,6 +55,9 @@ class ChatService(
 
     override fun getLatestSeq(roomId: UUID): Long = chatMessagePort.findLatestSeq(roomId) ?: 0
 
+    @Transactional
+    override fun markRead(roomId: UUID, memberId: UUID, seq: Long) = messageSequenceUseCase.markRead(roomId, memberId, seq)
+
     // 방을 나간 사람의 메시지도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
     private fun List<ChatMessage>.withNicknames(): List<MessageResult> {
         val nicknames = getMembersUseCase.getMembers(map { it.senderId }.toSet()).associate { it.id to it.nickname }

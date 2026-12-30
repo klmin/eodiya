@@ -35,6 +35,12 @@ class Room private constructor(
     /** 다음 메시지의 번호를 매긴다. 번호는 바뀐 방의 lastMessageSeq 다. */
     fun nextMessage(): Room = with(lastMessageSeq = lastMessageSeq + 1)
 
+    /** 볼 수 있는 메시지 가운데 readSeq 뒤의 것. 방을 읽은 뒤에 readSeq 를 읽어 더 클 수도 있다. */
+    fun unreadCount(memberId: UUID, readSeq: Long): Long {
+        val joinedSeq = participants.first { it.memberId == memberId }.joinedSeq
+        return (lastMessageSeq - maxOf(readSeq, joinedSeq)).coerceAtLeast(0)
+    }
+
     /** 방장이 나가면 가장 먼저 들어온 사람이 방장이 된다. 아무도 남지 않으면 null 이고, 방은 없어진다. */
     fun leave(memberId: UUID): Room? {
         val remaining = participants.filterNot { it.memberId == memberId }

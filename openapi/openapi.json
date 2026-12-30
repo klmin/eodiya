@@ -63,6 +63,36 @@
         }
       }
     },
+    "/api/rooms/{roomId}/messages/read" : {
+      "put" : {
+        "tags" : [ "chat-controller" ],
+        "operationId" : "markRead",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkReadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/location" : {
       "put" : {
         "tags" : [ "location-controller" ],
@@ -619,6 +649,17 @@
         },
         "required" : [ "roomId" ]
       },
+      "MarkReadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "seq" ]
+      },
       "UpdateLocationRequest" : {
         "type" : "object",
         "properties" : {
@@ -849,9 +890,13 @@
           "participantCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "id", "name", "participantCount" ]
+        "required" : [ "id", "name", "participantCount", "unreadCount" ]
       },
       "MessageListResponse" : {
         "type" : "object",

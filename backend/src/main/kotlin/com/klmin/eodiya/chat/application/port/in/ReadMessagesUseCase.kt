@@ -8,6 +8,9 @@ interface ReadMessagesUseCase {
 
     /** 방의 마지막 메시지 번호. 메시지가 없으면 0. */
     fun getLatestSeq(roomId: UUID): Long
+
+    /** seq 까지 읽었다고 남긴다. */
+    fun markRead(roomId: UUID, memberId: UUID, seq: Long)
 }
 
 data class ListMessagesQuery(val roomId: UUID, val memberId: UUID, val cursor: MessageCursor, val size: Int) {
