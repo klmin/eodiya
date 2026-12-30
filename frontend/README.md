@@ -5,7 +5,7 @@ React 19 + Vite (SPA, CSR) / React Router / TanStack Query / TypeScript / Tailwi
 `vite build`가 정적 파일(`dist/`)을 만든다. Node 서버 없이 nginx가 서빙하고, 브라우저는 같은 오리진의 `/api`로 백엔드를 부른다.
 
 ```
-브라우저 --/, /items/1/edit ...--> nginx (dist/ 정적 파일, 없는 경로는 index.html)
+브라우저 --/, /rooms/<id> ...--> nginx (dist/ 정적 파일, 없는 경로는 index.html)
          --/api/...-------------> nginx --> backend (BACKEND_URL)
 ```
 
@@ -46,14 +46,12 @@ src/
 ├── index.css                    # Tailwind, 테마 색
 ├── pages/                       # 경로별 화면
 │   ├── home-page.tsx            # / 목록 + 생성 폼
-│   ├── edit-item-page.tsx       # /items/:id/edit
+│   ├── room-page.tsx            # /rooms/:id
 │   └── not-found-page.tsx       # 그 외 경로
-├── features/items/              # 기능별 컴포넌트와 폼 처리
+├── features/rooms/              # 기능별 컴포넌트와 폼 처리
 │   ├── actions.ts               # 폼 제출 처리 (입력 검증, API 호출, 오류를 상태로 반환)
-│   ├── create-item-form.tsx     # useActionState, 성공하면 목록 쿼리 무효화
-│   ├── edit-item-form.tsx
-│   ├── delete-item-button.tsx
-│   └── item-list.tsx            # useQuery, 커서 페이징(?cursor=)
+│   ├── open-room-form.tsx       # useActionState, 성공하면 목록 쿼리 무효화
+│   └── room-list.tsx            # useInfiniteQuery, 커서 페이징
 ├── components/
 │   ├── not-found-message.tsx    # 없는 경로, 없는 항목 공통
 │   └── ui/                      # shadcn/ui 컴포넌트 (npx shadcn add 로 추가)
@@ -61,7 +59,7 @@ src/
 │   ├── utils.ts                 # cn() (shadcn)
 │   └── api/
 │       ├── client.ts            # fetch 공통 (/api 경로만, 타임아웃, Problem Details -> ApiError)
-│       ├── items.ts             # Item API, 쿼리 키(itemKeys), id/커서 검증
+│       ├── rooms.ts             # 방 API, 쿼리 키(roomKeys), id/초대 코드 검증
 │       └── schema.d.ts          # OpenAPI에서 생성한 타입
 └── test/                        # Vitest 설정, renderWithQuery
 ```
@@ -74,7 +72,7 @@ src/
 
 Vitest + Testing Library. 파일은 대상 옆에 `*.test.ts(x)`로 둔다.
 화면 컴포넌트는 `src/test/render.tsx`의 `renderWithQuery`로 그린다. QueryClient와 `MemoryRouter`로 감싸고, 시작 주소는 `{ route: "/?cursor=abc" }`로 정한다.
-백엔드는 `fetch`를 `vi.stubGlobal`로 바꾼다 (`item-list.test.tsx`, `app.test.tsx` 참고).
+백엔드는 `fetch`를 `vi.stubGlobal`로 바꾼다 (`app.test.tsx` 참고).
 
 E2E는 Playwright로 `e2e/`에 둔다. 떠 있는 앱을 대상으로 돈다.
 
@@ -99,7 +97,7 @@ CI가 생성 결과와 커밋된 파일이 다르면 실패시킨다.
 
 ```ts
 import type { components } from "./schema";
-type Item = components["schemas"]["ItemResponse"];
+type Room = components["schemas"]["RoomResponse"];
 ```
 
 ## UI 컴포넌트

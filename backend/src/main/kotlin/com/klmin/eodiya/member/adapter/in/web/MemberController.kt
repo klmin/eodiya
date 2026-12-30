@@ -1,0 +1,60 @@
+package com.klmin.eodiya.member.adapter.`in`.web
+
+import com.klmin.eodiya.common.security.CurrentMemberId
+import com.klmin.eodiya.common.security.LoginSession
+import com.klmin.eodiya.member.application.port.`in`.AuthenticateUseCase
+import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
+import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.web.ErrorResponseException
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api")
+class MemberController(
+    private val signUpUseCase: SignUpUseCase,
+    private val authenticateUseCase: AuthenticateUseCase,
+    private val getMembersUseCase: GetMembersUseCase,
+    private val loginSession: LoginSession,
+) {
+
+    @PostMapping("/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun signUp(@Valid @RequestBody request: SignUpRequest): MemberResponse = MemberResponse.from(signUpUseCase.signUp(request.toCommand()))
+
+    @GetMapping("/me")
+    fun me(@CurrentMemberId memberId: UUID): MemberResponse = MemberResponse.from(getMembersUseCase.getMember(memberId))
+
+    @PostMapping("/session")
+    fun login(
+        @Valid @RequestBody request: LoginRequest,
+        servletRequest: HttpServletRequest,
+        servletResponse: HttpServletResponse,
+    ): MemberResponse {
+        val member = authenticateUseCase.authenticate(request.email!!, request.password!!)
+            ?: throw ErrorResponseException(
+                HttpStatus.UNAUTHORIZED,
+                ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "이메일이나 비밀번호가 맞지 않습니다."),
+                null,
+            )
+        loginSession.open(member.id, servletRequest, servletResponse)
+        return MemberResponse.from(member)
+    }
+
+    @DeleteMapping("/session")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun logout(servletRequest: HttpServletRequest, servletResponse: HttpServletResponse) {
+        loginSession.close(servletRequest, servletResponse)
+    }
+}

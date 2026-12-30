@@ -1,0 +1,33 @@
+package com.klmin.eodiya.common.security
+
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.web.authentication.logout.LogoutHandler
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
+import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.stereotype.Component
+import java.util.UUID
+
+/** 비밀번호 확인이 끝난 회원의 로그인 세션을 열고 닫는다. 세션에는 회원 id 만 둔다. */
+@Component
+class LoginSession(
+    private val securityContextRepository: SecurityContextRepository,
+    private val sessionAuthenticationStrategy: SessionAuthenticationStrategy,
+    private val logoutHandler: LogoutHandler,
+) {
+
+    fun open(memberId: UUID, request: HttpServletRequest, response: HttpServletResponse) {
+        val authentication = UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList())
+        // 세션 고정 공격을 막기 위해 세션 id 를 바꾸고 CSRF 토큰도 새로 만든다
+        sessionAuthenticationStrategy.onAuthentication(authentication, request, response)
+        val context = SecurityContextHolder.createEmptyContext().apply { this.authentication = authentication }
+        SecurityContextHolder.setContext(context)
+        securityContextRepository.saveContext(context, request, response)
+    }
+
+    fun close(request: HttpServletRequest, response: HttpServletResponse) {
+        logoutHandler.logout(request, response, SecurityContextHolder.getContext().authentication)
+    }
+}

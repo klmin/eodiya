@@ -1,0 +1,22 @@
+package com.klmin.eodiya.member.adapter.out.persistence
+
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import java.time.Instant
+import java.util.UUID
+
+internal interface MemberJpaRepository : JpaRepository<MemberJpaEntity, UUID> {
+    fun findByEmail(email: String): MemberJpaEntity?
+
+    /** 넣은 행 수. 이미 쓰는 이메일이면 0 */
+    @Modifying
+    @Query(
+        """
+        insert into MemberJpaEntity (id, email, passwordHash, nickname, createdAt)
+        values (:id, :email, :passwordHash, :nickname, :createdAt)
+        on conflict (email) do nothing
+        """,
+    )
+    fun insertIfEmailUnused(id: UUID, email: String, passwordHash: String, nickname: String, createdAt: Instant): Int
+}

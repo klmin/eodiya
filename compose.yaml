@@ -1,4 +1,4 @@
-# 전체 스택(PostgreSQL + backend + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
+# 전체 스택(PostgreSQL + Redis + backend + frontend)을 이미지로 띄운다. E2E 테스트와 로컬 확인용 (운영 배포용 아님).
 # 포트와 DB 계정은 루트 .env 로 바꿀 수 있다 (.env.example 참고).
 #
 #   (cd backend && ./gradlew bootJar)
@@ -21,9 +21,19 @@ services:
       timeout: 3s
       retries: 30
 
+  # 로그인 세션
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   backend:
     build: ./backend
     environment:
+      SPRING_DATA_REDIS_HOST: redis
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-app}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
@@ -31,6 +41,8 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]

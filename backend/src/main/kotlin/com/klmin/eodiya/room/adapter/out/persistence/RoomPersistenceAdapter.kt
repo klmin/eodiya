@@ -1,0 +1,55 @@
+package com.klmin.eodiya.room.adapter.out.persistence
+
+import com.klmin.eodiya.room.application.port.out.LoadRoomPort
+import com.klmin.eodiya.room.application.port.out.SaveRoomPort
+import com.klmin.eodiya.room.domain.InviteCode
+import com.klmin.eodiya.room.domain.Participant
+import com.klmin.eodiya.room.domain.Room
+import jakarta.persistence.EntityManager
+import org.springframework.data.domain.Limit
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.stereotype.Component
+import java.util.UUID
+
+@Component
+internal class RoomPersistenceAdapter(
+    private val repository: RoomJpaRepository,
+    private val entityManager: EntityManager,
+) : LoadRoomPort,
+    SaveRoomPort {
+
+    override fun findById(id: UUID): Room? = repository.findByIdOrNull(id)?.toDomain()
+
+    override fun findByInviteCode(code: InviteCode): Room? = repository.findByInviteCode(code.value)?.toDomain()
+
+    override fun findByIdForUpdate(id: UUID): Room? = repository.findByIdForUpdate(id)?.toDomain()
+
+    override fun findByInviteCodeForUpdate(code: InviteCode): Room? = repository.findByInviteCodeForUpdate(code.value)?.toDomain()
+
+    override fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room> = repository.findByMember(memberId, before, Limit.of(limit)).map { it.toDomain() }
+
+    // id 를 앱이 만들어서 repository.save() 는 먼저 SELECT 를 한다. 새 방이 확실하므로 바로 persist 한다
+    override fun save(room: Room) = entityManager.persist(room.toEntity())
+
+    override fun update(room: Room) {
+        entityOf(room).update(room.ownerId, room.inviteCode.value, room.participants.toEmbeddables())
+    }
+
+    override fun delete(room: Room) = repository.delete(entityOf(room))
+
+    // 같은 트랜잭션에서 잠그고 읽은 엔티티가 1차 캐시에서 나온다
+    private fun entityOf(room: Room) = checkNotNull(repository.findByIdOrNull(room.id)) { "room not found: ${room.id}" }
+
+    private fun Room.toEntity() = RoomJpaEntity(id, name, ownerId, inviteCode.value, participants.toEmbeddables(), createdAt)
+
+    private fun List<Participant>.toEmbeddables() = map { ParticipantEmbeddable(it.memberId, it.joinedAt) }.toSet()
+
+    private fun RoomJpaEntity.toDomain() = Room.restore(
+        id,
+        name,
+        ownerId,
+        InviteCode(inviteCode),
+        participants.map { Participant(it.memberId, it.joinedAt) }.sortedWith(compareBy(Participant::joinedAt, Participant::memberId)),
+        createdAt,
+    )
+}

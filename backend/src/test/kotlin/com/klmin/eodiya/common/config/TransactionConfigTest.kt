@@ -30,7 +30,7 @@ class TransactionConfigTest {
     fun checkedExceptionRollsBack() {
         assertThatThrownBy { writer.insertThenFail() }.isInstanceOf(IOException::class.java)
 
-        val count = jdbc.queryForObject("select count(*) from items where name = ?", Long::class.java, NAME)
+        val count = jdbc.queryForObject("select count(*) from members where nickname = ?", Long::class.java, NAME)
         assertThat(count).isZero()
     }
 
@@ -38,7 +38,11 @@ class TransactionConfigTest {
     @Transactional
     class CheckedFailingWriter(private val jdbc: JdbcTemplate) {
         fun insertThenFail() {
-            jdbc.update("insert into items (name, created_at) values (?, ?)", NAME, CREATED_AT)
+            jdbc.update(
+                "insert into members (id, email, password_hash, nickname, created_at) values (gen_random_uuid(), 'probe@example.com', '-', ?, ?)",
+                NAME,
+                CREATED_AT,
+            )
             throw IOException("디스크 쓰기 실패")
         }
     }

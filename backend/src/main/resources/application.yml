@@ -11,6 +11,22 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  session:
+    timeout: 14d
+
+server:
+  # nginx 가 넘긴 X-Forwarded-Proto 로 원래 요청이 https 였는지 안다. 백엔드 포트는 밖에 열지 않는다
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 14d
+      cookie:
+        name: EODIYA_SESSION
+        http-only: true
+        same-site: lax
+        max-age: 14d
+        # 운영은 항상 https 라 기본이 true. 크롬은 http://localhost 에서도 받는다
+        secure: ${SESSION_COOKIE_SECURE:true}
 
 # 모니터링 (infra/observability 참고)
 #   메트릭: Micrometer. 관리 포트의 /actuator/prometheus 를 Alloy가 가져감(pull)

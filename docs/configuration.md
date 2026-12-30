@@ -32,6 +32,8 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SPRING_DATASOURCE_URL` | (없음) | 불필요 | **필수** | 예: `jdbc:postgresql://db:5432/app`. 로컬은 `compose.yaml`의 PostgreSQL이 자동 연결 |
 | `SPRING_DATASOURCE_USERNAME` | (없음) | 불필요 | **필수** | |
 | `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수 (비밀)** | Secret으로 넣는다 |
+| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `compose.yaml`이 자동 연결. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
+| `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 볼 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
 | `SERVER_PORT` | 8080 | - | 선택 | API 포트 |
 | `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
 | `API_DOCS_ENABLED` | true | - | **false 권장** | Swagger UI, `/v3/api-docs` |

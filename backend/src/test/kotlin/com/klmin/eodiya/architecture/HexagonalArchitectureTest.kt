@@ -34,7 +34,7 @@ import kotlin.reflect.KVisibility
  *
  * 코틀린이라 달라진 점
  * - @ArchTest 필드는 JUnit 이 static 필드로 찾는다. companion object 안에 @JvmField 로 둔다
- * - companion object 는 ListItemsQuery$Companion 같은 중첩 클래스가 된다. portsAreInterfaces 는 최상위 클래스만 본다
+ * - companion object 는 ListMyRoomsQuery$Companion 같은 중첩 클래스가 된다. portsAreInterfaces 는 최상위 클래스만 본다
  * - internal 은 바이트코드에서 public 이라 ArchUnit 의 notBePublic() 으로 못 잡는다. kotlin-reflect 로 가시성을 읽는다
  */
 @AnalyzeClasses(packages = ["com.klmin.eodiya"], importOptions = [ImportOption.DoNotIncludeTests::class])
@@ -117,7 +117,7 @@ class HexagonalArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("..adapter.in..")
 
         // 출력 포트와 그 구현은 유스케이스 API(port.in 의 Command/Query/Result)를 모른다.
-        // API 모양이 바뀌어도 DB 어댑터가 따라 바뀌지 않게 출력 포트 전용 타입(예: ItemPageResult)을 쓴다
+        // API 모양이 바뀌어도 DB 어댑터가 따라 바뀌지 않게 출력 포트 전용 타입을 쓴다
         @ArchTest
         @JvmField
         val outboundSideDoesNotUseInputPorts: ArchRule = noClasses()
