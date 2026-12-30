@@ -3,6 +3,7 @@ package com.klmin.eodiya.room.application.service
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.GetParticipantsUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.InvitationResult
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
@@ -17,7 +18,10 @@ import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.room.domain.RoomJoined
+import com.klmin.eodiya.room.domain.RoomLeft
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -29,12 +33,14 @@ class RoomService(
     private val loadRoomPort: LoadRoomPort,
     private val saveRoomPort: SaveRoomPort,
     private val getMembersUseCase: GetMembersUseCase,
+    private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : OpenRoomUseCase,
     GetRoomUseCase,
     JoinRoomUseCase,
     LeaveRoomUseCase,
-    ManageRoomUseCase {
+    ManageRoomUseCase,
+    GetParticipantsUseCase {
 
     @Transactional
     override fun open(command: OpenRoomCommand): RoomDetailResult {
@@ -62,7 +68,10 @@ class RoomService(
     override fun join(inviteCode: String, memberId: UUID): RoomDetailResult {
         val room = loadRoomPort.findByInviteCodeForUpdate(InviteCode(inviteCode)) ?: throw RoomNotFoundException()
         val joined = room.join(memberId, clock.instant())
-        saveRoomPort.update(joined)
+        if (joined !== room) {
+            saveRoomPort.update(joined)
+            events.publishEvent(RoomJoined(room.id, memberId))
+        }
         return joined.toDetail()
     }
 
@@ -70,6 +79,7 @@ class RoomService(
     override fun leave(roomId: UUID, memberId: UUID) {
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId)
         room.leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(room)
+        events.publishEvent(RoomLeft(roomId, listOf(memberId)))
         log.info("room left: id={}", roomId)
     }
 
@@ -78,6 +88,7 @@ class RoomService(
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
         room.requireOwner(requesterId)
         saveRoomPort.delete(room)
+        events.publishEvent(RoomLeft(roomId, room.participants.map { it.memberId }))
         log.info("room deleted: id={}", roomId)
     }
 
@@ -87,6 +98,8 @@ class RoomService(
         saveRoomPort.update(renewed)
         return renewed.toDetail()
     }
+
+    override fun getParticipantIds(roomId: UUID): List<UUID> = loadRoomPort.findById(roomId)?.participants.orEmpty().map { it.memberId }
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

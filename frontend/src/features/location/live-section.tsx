@@ -1,0 +1,94 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useMemo } from "react";
+
+import type { LiveParticipant } from "@/lib/api/live";
+import { type Room, roomKeys } from "@/lib/api/rooms";
+
+import type { MapPerson } from "./room-map";
+import { SharingControl } from "./sharing-control";
+import { useLiveRoom } from "./use-live-room";
+import { useNow } from "./use-now";
+
+// 지도 라이브러리가 커서 위치를 볼 때만 받는다
+const RoomMap = lazy(() => import("./room-map"));
+
+export function LiveSection({ room, myId }: { room: Room; myId: string }) {
+  const { live, connected } = useLiveRoom(room.id);
+  const now = useNow();
+  const queryClient = useQueryClient();
+
+  const memberIds = room.participants.map((p) => p.memberId).join();
+  const liveIds = live?.participants.map((p) => p.memberId).join();
+  useEffect(() => {
+    // 누가 들어오거나 나갔다. 이름은 방 조회에만 있어서 다시 읽는다
+    if (liveIds !== undefined && liveIds !== memberIds) {
+      void queryClient.invalidateQueries({ queryKey: roomKeys.detail(room.id) });
+    }
+  }, [liveIds, memberIds, room.id, queryClient]);
+
+  const states = new Map(live?.participants.map((p) => [p.memberId, dropExpired(p, now)]));
+  const people = usePeople(room, states);
+  const sharing =
+    !!live?.sharing && (!live.sharingExpiresAt || now < Date.parse(live.sharingExpiresAt));
+
+  return (
+    <>
+      <SharingControl roomId={room.id} sharing={sharing} expiresAt={live?.sharingExpiresAt} />
+      {sharing && (
+        <Suspense fallback={<div className="h-80 rounded-lg border" />}>
+          <RoomMap people={people} />
+        </Suspense>
+      )}
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold">참여자 {room.participants.length}명</h2>
+        {!connected && (
+          <p role="status" className="text-sm text-muted-foreground">
+            연결하는 중...
+          </p>
+        )}
+        <ul className="flex flex-col divide-y rounded-lg border" aria-label="참여자">
+          {room.participants.map((p) => (
+            <li key={p.memberId} className="flex items-center justify-between gap-4 p-3">
+              <span>
+                {p.nickname}
+                {p.memberId === myId && " (나)"}
+                {p.memberId === room.ownerId && (
+                  <span className="ml-2 text-xs text-muted-foreground">방장</span>
+                )}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {statusText(states.get(p.memberId), sharing, now)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// 서버의 다음 소식을 기다리지 않고 만료된 위치를 화면에서 지운다
+function dropExpired(p: LiveParticipant, now: number): LiveParticipant {
+  return p.location && Date.parse(p.location.expiresAt) <= now ? { ...p, location: undefined } : p;
+}
+
+// useNow 때문에 매초 다시 그리므로, 위치가 그대로면 같은 배열을 돌려줘 지도를 건드리지 않는다
+function usePeople(room: Room, states: Map<string, LiveParticipant>): MapPerson[] {
+  const people = room.participants.flatMap(({ memberId, nickname }) => {
+    const location = states.get(memberId)?.location;
+    if (!location) return [];
+    const { latitude, longitude } = location;
+    return [{ id: memberId, name: nickname, latitude, longitude }];
+  });
+  const json = JSON.stringify(people);
+  return useMemo(() => JSON.parse(json) as MapPerson[], [json]);
+}
+
+function statusText(p: LiveParticipant | undefined, iShare: boolean, now: number): string {
+  if (!p?.sharing) return "공유 꺼짐";
+  if (!iShare) return "공유 중";
+  if (!p.location) return "위치를 기다리는 중";
+  const seconds = Math.max(0, Math.floor((now - Date.parse(p.location.receivedAt)) / 1000));
+  if (seconds < 60) return "방금 위치 확인";
+  return `${Math.floor(seconds / 60)}분 전 위치`;
+}

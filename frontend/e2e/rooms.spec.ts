@@ -39,6 +39,47 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await friendContext.close();
 });
 
+test("서로 켠 동안에만 위치가 보인다", async ({ browser }) => {
+  const at = (latitude: number) => ({
+    permissions: ["geolocation"],
+    geolocation: { latitude, longitude: 127.0276 },
+  });
+  const ownerContext = await browser.newContext(at(37.4979));
+  const friendContext = await browser.newContext(at(37.5005));
+  const owner = await ownerContext.newPage();
+  const friend = await friendContext.newPage();
+  // 지도 타일은 외부라 확인하지 않지만, 번들에서 워커를 못 찾으면 지도가 빈 화면이 된다
+  const workerErrors: string[] = [];
+  owner.on("console", (m) => {
+    if (m.text().includes("Worker failed to load")) workerErrors.push(m.text());
+  });
+  await owner.goto("/");
+  await signUp(owner, "방장");
+  await owner.getByLabel("새 방 이름").fill("귀가");
+  await owner.getByRole("button", { name: "만들기" }).click();
+  await friend.goto(await owner.getByText(/\/join\//).innerText());
+  await signUp(friend, "친구");
+  await friend.getByRole("button", { name: "들어가기" }).click();
+
+  // 새로고침하지 않아도 친구가 들어온 것이 보인다
+  const friendRow = owner.getByRole("listitem").filter({ hasText: "친구" });
+  await expect(friendRow).toContainText("공유 꺼짐");
+
+  await friend.getByRole("button", { name: "오늘까지" }).click();
+  await expect(friend.getByText("방 1곳에 위치 공유 중")).toBeVisible();
+  await expect(friendRow).toContainText("공유 중");
+
+  await owner.getByRole("button", { name: "1시간" }).click();
+  await expect(friendRow).toContainText("방금 위치 확인");
+
+  await friend.getByRole("button", { name: "모두 끄기" }).click();
+  await expect(friendRow).toContainText("공유 꺼짐");
+  await expect(owner.getByRole("region", { name: "지도" })).toBeVisible();
+  expect(workerErrors).toEqual([]);
+  await ownerContext.close();
+  await friendContext.close();
+});
+
 test("로그아웃하면 방 목록을 볼 수 없다", async ({ page }) => {
   await page.goto("/");
   await signUp(page, "민");

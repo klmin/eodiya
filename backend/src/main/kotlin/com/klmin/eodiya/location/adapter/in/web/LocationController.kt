@@ -1,0 +1,50 @@
+package com.klmin.eodiya.location.adapter.`in`.web
+
+import com.klmin.eodiya.common.security.CurrentMemberId
+import com.klmin.eodiya.location.application.port.`in`.ShareLocationUseCase
+import com.klmin.eodiya.location.application.port.`in`.ViewLiveRoomUseCase
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api")
+class LocationController(
+    private val shareLocationUseCase: ShareLocationUseCase,
+    private val viewLiveRoomUseCase: ViewLiveRoomUseCase,
+) {
+
+    @GetMapping("/rooms/{roomId}/live")
+    fun live(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID): LiveRoomResponse = LiveRoomResponse.from(viewLiveRoomUseCase.view(roomId, memberId))
+
+    @PutMapping("/rooms/{roomId}/sharing")
+    fun startSharing(
+        @CurrentMemberId memberId: UUID,
+        @PathVariable roomId: UUID,
+        @Valid @RequestBody request: StartSharingRequest,
+    ): SharingResponse = SharingResponse.from(shareLocationUseCase.start(request.toCommand(roomId, memberId)))
+
+    @DeleteMapping("/rooms/{roomId}/sharing")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun stopSharing(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID) {
+        shareLocationUseCase.stop(roomId, memberId)
+    }
+
+    // 켤 수 있는 방이 회원의 방 수로 제한되고 화면 어디서나 전부 필요해서 페이징하지 않는다
+    @GetMapping("/me/sharings")
+    fun mySharings(@CurrentMemberId memberId: UUID): SharingListResponse = SharingListResponse(shareLocationUseCase.getActiveSharings(memberId).map(SharingResponse::from))
+
+    @PutMapping("/me/location")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun updateLocation(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: UpdateLocationRequest) {
+        shareLocationUseCase.updateLocation(memberId, request.toCoordinate())
+    }
+}

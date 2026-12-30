@@ -1,0 +1,57 @@
+package com.klmin.eodiya.location.adapter.`in`.web
+
+import com.klmin.eodiya.location.domain.LiveLocation
+import com.klmin.eodiya.location.domain.LiveView
+import com.klmin.eodiya.location.domain.Sharing
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
+import java.time.Instant
+import java.util.UUID
+
+data class SharingResponse(
+    @field:Schema(requiredMode = REQUIRED) val roomId: UUID,
+    @field:Schema(types = ["string", "null"], format = "date-time", description = "null 이면 끌 때까지") val expiresAt: Instant?,
+) {
+    companion object {
+        fun from(sharing: Sharing) = SharingResponse(sharing.roomId, sharing.expiresAt)
+    }
+}
+
+data class SharingListResponse(@field:Schema(requiredMode = REQUIRED) val sharings: List<SharingResponse>)
+
+/** 보는 사람에 맞춰 거른 방의 현재 상태. WebSocket 으로도 같은 모양을 보낸다. */
+data class LiveRoomResponse(
+    @field:Schema(requiredMode = REQUIRED, description = "내가 이 방에서 공유 중인지") val sharing: Boolean,
+    @field:Schema(types = ["string", "null"], format = "date-time") val sharingExpiresAt: Instant?,
+    @field:Schema(requiredMode = REQUIRED) val participants: List<LiveParticipantResponse>,
+) {
+    companion object {
+        fun from(view: LiveView) = LiveRoomResponse(
+            view.sharing,
+            view.sharingExpiresAt,
+            view.participants.map { LiveParticipantResponse(it.memberId, it.sharing, it.location?.let(LocationResponse::from)) },
+        )
+    }
+}
+
+data class LiveParticipantResponse(
+    @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
+    @field:Schema(requiredMode = REQUIRED) val sharing: Boolean,
+    @field:Schema(description = "나와 상대가 모두 공유 중일 때만 있다") val location: LocationResponse?,
+)
+
+data class LocationResponse(
+    @field:Schema(requiredMode = REQUIRED) val latitude: Double,
+    @field:Schema(requiredMode = REQUIRED) val longitude: Double,
+    @field:Schema(requiredMode = REQUIRED) val accuracy: Double,
+    @field:Schema(requiredMode = REQUIRED) val receivedAt: Instant,
+    @field:Schema(requiredMode = REQUIRED, description = "이 시각이 지나면 화면에서 지운다") val expiresAt: Instant,
+) {
+    override fun toString() = "LocationResponse(****)"
+
+    companion object {
+        fun from(location: LiveLocation) = with(location) {
+            LocationResponse(coordinate.latitude, coordinate.longitude, coordinate.accuracy, receivedAt, expiresAt)
+        }
+    }
+}

@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 
 import { Loading, LoadError } from "@/components/query-state";
+import { SharingReporter } from "@/features/location/sharing-reporter";
 import { getMe, meKey } from "@/lib/api/members";
 
 import { forgetOtherMember } from "./me-cache";
@@ -27,7 +29,12 @@ export function MembersOnly() {
   if (isPending) return <Loading />;
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (!me) return <Navigate to={withNext("/login", location.pathname + location.search)} replace />;
-  return <Outlet key={me.id} context={me} />;
+  return (
+    <Fragment key={me.id}>
+      <SharingReporter />
+      <Outlet context={me} />
+    </Fragment>
+  );
 }
 
 export function GuestOnly() {

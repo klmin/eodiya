@@ -8,11 +8,12 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.DEV_BACKEND_URL || "http://localhost:8080";
 
   // 개발 서버, vite preview 에서 /api 를 백엔드로 넘긴다. 배포에서는 nginx 가 같은 일을 한다 (nginx/default.conf.template)
-  const proxy = { "/api": { target: backendUrl, changeOrigin: false } };
+  const proxy = { "/api": { target: backendUrl, changeOrigin: false, ws: true } };
 
   return {
     plugins: [react(), tailwindcss()],
     resolve: { tsconfigPaths: true },
+    worker: { format: "es" },
     server: { port: 3000, strictPort: true, proxy },
     preview: { port: 3000, strictPort: true, proxy },
     test: {

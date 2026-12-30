@@ -1,5 +1,13 @@
 # 정적 파일(dist/) 서빙 + /api 를 백엔드로 넘긴다.
 # nginx 이미지가 시작할 때 ${BACKEND_URL} 같은 환경변수를 채워 /etc/nginx/conf.d/default.conf 로 만든다
+
+# 앞단(로드 밸런서 등)이 https 를 풀어 줬으면 원래 프로토콜을 이어서 넘긴다.
+# 백엔드가 WebSocket 의 Origin(https://...)과 비교하는 데 쓴다
+map $http_x_forwarded_proto $original_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
 server {
     listen 3000;
     server_name _;
@@ -22,9 +30,22 @@ server {
         proxy_pass $backend_url;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $original_proto;
         proxy_connect_timeout 5s;
         proxy_read_timeout 30s;
+    }
+
+    # 방의 현재 상태를 받는 WebSocket. 백엔드가 25초마다 보내므로 그보다 길게 기다린다
+    location /api/ws/ {
+        proxy_pass $backend_url;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $original_proto;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 75s;
     }
 
     # 파일 이름에 해시가 붙은 빌드 결과(vite build)는 오래 캐시한다. 없는 파일은 index.html 대신 404

@@ -8,6 +8,82 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/rooms/{roomId}/sharing" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "startSharing",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartSharingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharingResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "stopSharing",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/me/location" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "updateLocation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateLocationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/session" : {
       "post" : {
         "tags" : [ "member-controller" ],
@@ -190,6 +266,33 @@
         }
       }
     },
+    "/api/rooms/{roomId}/live" : {
+      "get" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "live",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveRoomResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{id}" : {
       "get" : {
         "tags" : [ "room-controller" ],
@@ -253,6 +356,24 @@
         }
       }
     },
+    "/api/me/sharings" : {
+      "get" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "mySharings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharingListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invitations/{code}" : {
       "get" : {
         "tags" : [ "invitation-controller" ],
@@ -302,6 +423,54 @@
   },
   "components" : {
     "schemas" : {
+      "StartSharingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string",
+            "enum" : [ "ONE_HOUR", "TODAY", "UNTIL_OFF" ]
+          },
+          "timeZone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "period", "timeZone" ]
+      },
+      "SharingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "roomId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "null 이면 끌 때까지"
+          }
+        },
+        "required" : [ "roomId" ]
+      },
+      "UpdateLocationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "accuracy" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "accuracy", "latitude", "longitude" ]
+      },
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -438,6 +607,82 @@
           }
         },
         "required" : [ "id", "name", "participantCount" ]
+      },
+      "LiveParticipantResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sharing" : {
+            "type" : "boolean"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/LocationResponse",
+            "description" : "나와 상대가 모두 공유 중일 때만 있다"
+          }
+        },
+        "required" : [ "memberId", "sharing" ]
+      },
+      "LiveRoomResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sharing" : {
+            "type" : "boolean",
+            "description" : "내가 이 방에서 공유 중인지"
+          },
+          "sharingExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveParticipantResponse"
+            }
+          }
+        },
+        "required" : [ "participants", "sharing" ]
+      },
+      "LocationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "accuracy" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "이 시각이 지나면 화면에서 지운다"
+          }
+        },
+        "required" : [ "accuracy", "expiresAt", "latitude", "longitude", "receivedAt" ]
+      },
+      "SharingListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sharings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SharingResponse"
+            }
+          }
+        },
+        "required" : [ "sharings" ]
       },
       "InvitationResponse" : {
         "type" : "object",

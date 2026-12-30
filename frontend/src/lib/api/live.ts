@@ -1,0 +1,43 @@
+import { request } from "./client";
+import { isRoomId } from "./rooms";
+import type { components } from "./schema";
+
+export type LiveRoom = components["schemas"]["LiveRoomResponse"];
+export type LiveParticipant = components["schemas"]["LiveParticipantResponse"];
+export type Sharing = components["schemas"]["SharingResponse"];
+export type SharingPeriod = components["schemas"]["StartSharingRequest"]["period"];
+export type Position = components["schemas"]["UpdateLocationRequest"];
+
+export const sharingKey = ["sharings"] as const;
+
+function roomPath(roomId: string): string {
+  if (!isRoomId(roomId)) throw new Error("invalid room id");
+  return `rooms/${roomId}`;
+}
+
+export async function getMySharings(signal?: AbortSignal): Promise<Sharing[]> {
+  type Body = components["schemas"]["SharingListResponse"];
+  return (await request<Body>("/api/me/sharings", { signal })).sharings;
+}
+
+export function startSharing(roomId: string, period: SharingPeriod): Promise<Sharing> {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return request<Sharing>(`/api/${roomPath(roomId)}/sharing`, {
+    method: "PUT",
+    body: JSON.stringify({ period, timeZone }),
+  });
+}
+
+export function stopSharing(roomId: string): Promise<void> {
+  return request<void>(`/api/${roomPath(roomId)}/sharing`, { method: "DELETE" });
+}
+
+export function sendPosition(position: Position): Promise<void> {
+  return request<void>("/api/me/location", { method: "PUT", body: JSON.stringify(position) });
+}
+
+export function liveRoomSocketUrl(roomId: string): string {
+  const url = new URL(`/api/ws/${roomPath(roomId)}`, window.location.origin);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
+}
