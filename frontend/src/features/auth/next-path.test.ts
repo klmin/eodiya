@@ -7,12 +7,17 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/join/abc?x=1")).toBe("/join/abc?x=1");
   });
 
-  it.each([null, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:1"])(
-    "%s 는 처음 화면으로 바꾼다",
-    (value) => {
-      expect(safeNextPath(value)).toBe("/");
-    },
-  );
+  it.each([
+    null,
+    "",
+    "https://evil.example",
+    "//evil.example",
+    "/\\evil.example",
+    "javascript:1",
+    "//[",
+  ])("%s 는 처음 화면으로 바꾼다", (value) => {
+    expect(safeNextPath(value)).toBe("/");
+  });
 });
 
 it("withNext 는 돌아갈 주소를 인코딩한다", () => {
