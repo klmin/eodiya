@@ -77,7 +77,10 @@ class NearbyAdaptersTest {
         server.expect(requestTo(startsWith("https://api"))).andRespond(withException(IOException("down")))
         server.expect(requestTo(startsWith("https://api"))).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON))
 
+        server.expect(requestTo(startsWith("https://api"))).andRespond(withStatus(HttpStatus.NO_CONTENT))
+
         assertThat(KakaoPlaceAdapter(builder.build(), "key").find(center, PlaceCategory.CAFE)).isNull()
+        assertThat(OpenMeteoWeatherAdapter(builder.build()).getWeather(center)).isNull()
         assertThat(OpenMeteoWeatherAdapter(builder.build()).getWeather(center)).isNull()
         assertThat(OpenMeteoWeatherAdapter(builder.build()).getWeather(center)).isNull()
 

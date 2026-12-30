@@ -43,7 +43,7 @@ export function LiveSection({
   return (
     <>
       <SharingControl roomId={room.id} sharing={sharing} expiresAt={live?.sharingExpiresAt} />
-      {sharing && <SharedMap roomId={room.id} people={people} />}
+      {sharing && <SharedMap roomId={room.id} myId={myId} people={people} />}
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">참여자 {room.participants.length}명</h2>
         {!connected && (

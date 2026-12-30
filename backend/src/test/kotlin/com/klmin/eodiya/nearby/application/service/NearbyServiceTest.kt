@@ -42,10 +42,11 @@ class NearbyServiceTest {
     }
 
     @Test
-    fun needsMySharingAndAtLeastOneLocation() {
+    fun needsMySharingAndMyLocation() {
         visible(sharing = false, null, null)
         assertThatThrownBy { service.find(query) }.isInstanceOf(ConflictException::class.java)
-        visible(sharing = true, null, null)
+        // 친구만 위치가 있을 때 구하면 친구의 위치가 그대로 밖으로 나간다
+        visible(sharing = true, null, Point(37.5, 127.0))
         assertThatThrownBy { service.find(query) }.isInstanceOf(ConflictException::class.java)
 
         verify(exactly = 0) { places.find(any(), any()) }
@@ -53,8 +54,8 @@ class NearbyServiceTest {
     }
 
     private fun visible(sharing: Boolean, vararg points: Point?) {
-        val participants = points.map { point ->
-            VisibleParticipant(UUID.randomUUID(), point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
+        val participants = points.mapIndexed { index, point ->
+            VisibleParticipant(if (index == 0) query.memberId else UUID.randomUUID(), point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
         }
         every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, 0, participants)
     }

@@ -22,17 +22,20 @@ const CONDITIONS: Record<Weather["condition"], string> = {
 export function NearbyPanel({
   category,
   onCategoryChange,
-  nearby: { data, error, isFetching, refetch },
+  query: { error, isFetching, isPlaceholderData, refetch },
+  nearby,
 }: {
   category: PlaceCategory;
   onCategoryChange: (category: PlaceCategory) => void;
-  nearby: UseQueryResult<Nearby>;
+  query: UseQueryResult<Nearby>;
+  /** 지금 지도에 보이는 사람들로 구한 결과 */
+  nearby: Nearby | undefined;
 }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">
-          {data && data.peopleCount > 1 ? `${data.peopleCount}명의 중간 지점` : "주변"}
+          {nearby && nearby.peopleCount > 1 ? `${nearby.peopleCount}명의 중간 지점` : "주변"}
         </h2>
         <Button variant="ghost" size="sm" disabled={isFetching} onClick={() => void refetch()}>
           다시 찾기
@@ -53,10 +56,14 @@ export function NearbyPanel({
       </div>
       {error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
-      ) : data ? (
-        <NearbyResult nearby={data} />
-      ) : (
+      ) : isPlaceholderData || (!nearby && isFetching) ? (
         <Loading />
+      ) : nearby ? (
+        <NearbyResult nearby={nearby} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          공유 중인 사람이 바뀌었어요. 다시 찾아 주세요.
+        </p>
       )}
     </div>
   );

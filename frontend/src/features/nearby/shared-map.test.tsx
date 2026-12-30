@@ -39,7 +39,7 @@ const NEARBY: Nearby = {
 beforeEach(() => void get.mockReset().mockResolvedValue(NEARBY));
 
 it("누르기 전에는 찾지 않고, 누르면 중간 지점의 날씨와 장소를 보여 준다", async () => {
-  renderWithQuery(<SharedMap roomId="room" people={[me, friend]} />);
+  renderWithQuery(<SharedMap roomId="room" myId="a" people={[me, friend]} />);
   expect(await screen.findByText("지도: 나,친구")).toBeInTheDocument();
   expect(get).not.toHaveBeenCalled();
 
@@ -54,7 +54,11 @@ it("누르기 전에는 찾지 않고, 누르면 중간 지점의 날씨와 장�
     `https://map.kakao.com/link/to/${encodeURIComponent("국밥, 강남")},37.4992,127.0321`,
   );
 
+  // 종류를 바꾸는 동안에도 중간 지점은 지도에 남는다
+  get.mockReturnValue(new Promise(() => {}));
   await userEvent.click(screen.getByRole("button", { name: "카페" }));
+  expect(screen.getByText("지도: 나,친구,🎯 중간")).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "주변 장소" })).not.toBeInTheDocument();
   expect(get).toHaveBeenLastCalledWith("room", "CAFE", expect.anything());
 });
 
@@ -63,7 +67,7 @@ it("누가 공유를 끄면 예전 결과를 버리고 새로 찾는다", async 
     const [people, setPeople] = useState([me, friend]);
     return (
       <>
-        <SharedMap roomId="room" people={people} />
+        <SharedMap roomId="room" myId="a" people={people} />
         <button onClick={() => setPeople([me])}>친구가 끔</button>
       </>
     );
@@ -78,4 +82,19 @@ it("누가 공유를 끄면 예전 결과를 버리고 새로 찾는다", async 
   expect(screen.getByText("지도: 나")).toBeInTheDocument();
   expect(await screen.findByText("지금은 장소를 찾을 수 없어요.")).toBeInTheDocument();
   expect(screen.getByText("지도: 나")).toBeInTheDocument();
+});
+
+it("내 위치가 없으면 찾을 수 없다", async () => {
+  renderWithQuery(<SharedMap roomId="room" myId="a" people={[friend]} />);
+
+  expect(await screen.findByRole("button", { name: "내 위치를 기다리는 중..." })).toBeDisabled();
+});
+
+it("지도에 없는 사람이 섞인 결과는 보여 주지 않는다", async () => {
+  get.mockResolvedValue({ ...NEARBY, peopleCount: 3 });
+  renderWithQuery(<SharedMap roomId="room" myId="a" people={[me, friend]} />);
+  await userEvent.click(screen.getByRole("button", { name: "중간 지점 찾기" }));
+
+  expect(await screen.findByText(/공유 중인 사람이 바뀌었어요/)).toBeInTheDocument();
+  expect(screen.getByText("지도: 나,친구")).toBeInTheDocument();
 });

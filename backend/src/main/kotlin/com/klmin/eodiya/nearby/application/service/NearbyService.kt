@@ -22,8 +22,10 @@ class NearbyService(
         // 화면에 보이는 것과 같은 위치만 쓴다. 누구의 위치를 볼 수 있는지는 LiveRoom.viewedBy 가 정한다
         val view = viewLiveRoomUseCase.view(query.roomId, query.memberId)
         if (!view.sharing) throw ConflictException("위치 공유를 켜야 볼 수 있습니다.")
-        val points = view.participants.mapNotNull { it.location?.coordinate }.map { Point(it.latitude, it.longitude) }
-        if (points.isEmpty()) throw ConflictException("아직 확인된 위치가 없습니다. 잠시 뒤에 다시 눌러 주세요.")
+        val located = view.participants.filter { it.location != null }
+        // 내 위치 없이 구하면, 친구 한 명만 있을 때 그 친구의 위치가 밖으로 나간다
+        if (located.none { it.memberId == query.memberId }) throw ConflictException("내 위치를 아직 찾지 못했습니다. 잠시 뒤에 다시 눌러 주세요.")
+        val points = located.mapNotNull { it.location?.coordinate }.map { Point(it.latitude, it.longitude) }
 
         // 혼자면 가운데가 곧 그 사람의 위치다. 밖으로 나가는 값이므로 여기서 뭉뚱그린다
         val center = Point.midpointOf(points).rounded(CENTER_DIGITS)
