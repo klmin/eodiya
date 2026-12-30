@@ -82,6 +82,7 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 - 저장/수정은 JPA, 검색/통계 같은 조회는 jOOQ. jOOQ 코드는 Flyway 마이그레이션으로 빌드 때 생성되니 직접 고치지 않는다
 - id 는 앱이 저장 전에 만든다(`common.id.newId()`, UUIDv7)
 - 로그인한 회원 id 는 컨트롤러에서 `@CurrentMemberId` 로만 받는다. 경로·본문·헤더로 받지 않는다
+- 누가 위치를 볼 수 있는지는 `LiveRoom.viewedBy` 한 곳에서만 정한다. HTTP 와 WebSocket 응답 모두 이것을 거친다 (ADR 0003)
 - 동시에 바뀔 수 있는 방은 `findBy...ForUpdate` 로 잠그고 읽은 뒤 바꾼다
 - 스키마 변경은 Flyway `V{n}__설명.sql`로만. 머지된 마이그레이션은 고치지 않는다
 - 로그는 SLF4J로 남긴다. traceId는 자동으로 붙으니 직접 넣지 않는다. 개인정보, 비밀값은 로그에 남기지 않는다

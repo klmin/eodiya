@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { NotFoundMessage } from "@/components/not-found-message";
 import { LoadError, Loading } from "@/components/query-state";
 import { useMe } from "@/features/auth/use-me";
+import { LiveSection } from "@/features/location/live-section";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
 import { ApiError } from "@/lib/api/client";
@@ -36,22 +37,7 @@ function RoomDetail({ id }: { id: string }) {
     <>
       <h1 className="text-2xl font-semibold">{data.name}</h1>
       <InviteLink room={data} isOwner={isOwner} />
-      <section className="flex flex-col gap-3">
-        <h2 className="font-semibold">참여자 {data.participants.length}명</h2>
-        <ul className="flex flex-col divide-y rounded-lg border" aria-label="참여자">
-          {data.participants.map((p) => (
-            <li key={p.memberId} className="flex items-center justify-between p-3">
-              <span>
-                {p.nickname}
-                {p.memberId === me.id && " (나)"}
-              </span>
-              {p.memberId === data.ownerId && (
-                <span className="text-xs text-muted-foreground">방장</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <LiveSection key={data.id} room={data} myId={me.id} />
       <LeaveRoom room={data} isOwner={isOwner} />
     </>
   );

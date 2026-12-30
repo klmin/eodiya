@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,11 +30,34 @@ function stubApi(routes: Record<string, () => Response>) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
-const loggedIn = { "GET /api/me": () => Response.json(ME) };
+const loggedIn = {
+  "GET /api/me": () => Response.json(ME),
+  "GET /api/me/sharings": () => Response.json({ sharings: [] }),
+};
 const guest = { "GET /api/me": () => Response.json({}, { status: 401 }) };
 const path = () => screen.getByTestId("location").textContent;
 
+vi.mock("@/features/location/room-map", () => ({
+  default: ({ people }: { people: { name: string }[] }) => (
+    <div data-testid="map">{people.map((p) => p.name).join()}</div>
+  ),
+}));
+
+class FakeSocket {
+  static last: FakeSocket;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onclose: ((e: { code: number }) => void) | null = null;
+  close = vi.fn();
+  constructor(readonly url: string) {
+    FakeSocket.last = this;
+  }
+  push(live: object) {
+    act(() => this.onmessage?.({ data: JSON.stringify(live) }));
+  }
+}
+
 beforeEach(() => {
+  vi.stubGlobal("WebSocket", FakeSocket);
   document.cookie = "XSRF-TOKEN=t";
 });
 afterEach(() => {
@@ -107,7 +130,9 @@ describe("App 경로", () => {
     expect(
       await screen.findByRole("heading", { name: "페이지를 찾을 수 없습니다" }),
     ).toBeInTheDocument();
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/me"]);
+    expect(fetchMock.mock.calls.map((c) => c[0])).not.toContainEqual(
+      expect.stringContaining("/api/rooms"),
+    );
   });
 
   it("없는 경로는 찾을 수 없다고 보여 준다", () => {
@@ -115,5 +140,75 @@ describe("App 경로", () => {
     renderWithQuery(<App />, { route: "/no-such-page" });
 
     expect(screen.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toBeInTheDocument();
+  });
+});
+
+describe("방의 위치 공유", () => {
+  const location = (expiresInMs: number) => ({
+    latitude: 37.5,
+    longitude: 127,
+    accuracy: 5,
+    receivedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  });
+  const openRoomPage = async () => {
+    stubApi({ ...loggedIn, [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM) });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await screen.findByText("참여자 2명");
+  };
+
+  it("내가 켜지 않았으면 지도 없이 누가 켰는지만 보여 준다", async () => {
+    await openRoomPage();
+    FakeSocket.last.push({
+      sharing: false,
+      participants: [
+        { memberId: FRIEND, sharing: true },
+        { memberId: ME.id, sharing: false },
+      ],
+    });
+
+    expect(screen.getByText("공유 중")).toBeInTheDocument();
+    expect(screen.queryByTestId("map")).toBeNull();
+    expect(screen.getByRole("button", { name: "1시간" })).toBeInTheDocument();
+  });
+
+  it("서로 켜면 지도에 보이고, 만료된 위치는 다음 소식이 없어도 사라진다", async () => {
+    await openRoomPage();
+    FakeSocket.last.push({
+      sharing: true,
+      participants: [
+        { memberId: FRIEND, sharing: true, location: location(1_500) },
+        { memberId: ME.id, sharing: true, location: location(60_000) },
+      ],
+    });
+
+    expect(await screen.findByTestId("map")).toHaveTextContent("친구,민");
+    await vi.waitFor(() => expect(screen.getByTestId("map")).toHaveTextContent(/^민$/), 4_000);
+  });
+
+  it("공유 중이면 어느 화면에서든 표시하고 한 번에 끌 수 있다", async () => {
+    let sharings = [{ roomId: ROOM_ID }];
+    const fetchMock = stubApi({
+      ...loggedIn,
+      "GET /api/me/sharings": () => Response.json({ sharings }),
+      "GET /api/rooms": () => Response.json({ rooms: [] }),
+      [`DELETE /api/rooms/${ROOM_ID}/sharing`]: () => {
+        sharings = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    const clearWatch = vi.fn();
+    vi.stubGlobal("navigator", { geolocation: { watchPosition: () => 7, clearWatch } });
+    renderWithQuery(<App />, { route: "/" });
+
+    expect(await screen.findByText(/방 1곳에 위치 공유 중/)).toBeInTheDocument();
+    screen.getByRole("button", { name: "모두 끄기" }).click();
+
+    await vi.waitFor(() => expect(screen.queryByText(/위치 공유 중/)).toBeNull());
+    expect(clearWatch).toHaveBeenCalledWith(7);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/rooms/${ROOM_ID}/sharing`,
+      expect.objectContaining({ method: "DELETE" }),
+    );
   });
 });

@@ -1,0 +1,33 @@
+package com.klmin.eodiya.location.domain
+
+import java.time.Instant
+import java.util.UUID
+
+/** 한 시점의 방: 지금 참여 중인 사람과 각자의 공유 상태. 누가 무엇을 볼 수 있는지는 여기서만 정한다. */
+class LiveRoom(private val participants: List<LiveParticipant>, private val now: Instant) {
+
+    /** 참여자가 아니면 null. 공유를 켜지 않은 사람에게는 누가 켰는지만 보이고 위치는 보이지 않는다 (ADR 0001). */
+    fun viewedBy(viewerId: UUID): LiveView? {
+        val viewer = participants.find { it.memberId == viewerId } ?: return null
+        return LiveView(
+            sharing = viewer.isSharing(now),
+            sharingExpiresAt = viewer.sharing?.takeIf { it.isActive(now) }?.expiresAt,
+            participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer)) },
+        )
+    }
+
+    // 둘 중 하나의 공유가 끝나면 화면에서도 지워지게, 위치의 만료를 두 사람의 공유가 끝나는 시각까지로 줄인다
+    private fun LiveParticipant.locationFor(viewer: LiveParticipant): LiveLocation? {
+        if (location == null || !isSharing(now) || !viewer.isSharing(now)) return null
+        val expiresAt = listOfNotNull(location.expiresAt, sharing?.expiresAt, viewer.sharing?.expiresAt).min()
+        return location.copy(expiresAt = expiresAt).takeIf { now < expiresAt }
+    }
+}
+
+data class LiveParticipant(val memberId: UUID, val sharing: Sharing?, val location: LiveLocation?) {
+    fun isSharing(now: Instant): Boolean = sharing?.isActive(now) == true
+}
+
+data class LiveView(val sharing: Boolean, val sharingExpiresAt: Instant?, val participants: List<VisibleParticipant>)
+
+data class VisibleParticipant(val memberId: UUID, val sharing: Boolean, val location: LiveLocation?)
