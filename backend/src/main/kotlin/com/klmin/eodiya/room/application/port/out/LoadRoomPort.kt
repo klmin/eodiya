@@ -14,6 +14,8 @@ interface LoadRoomPort {
 
     fun findByInviteCodeForUpdate(code: InviteCode): Room?
 
+    fun findIdsByMember(memberId: UUID): List<UUID>
+
     fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room>
 
     /** 방마다 이 회원이 어디까지 읽었는지. */

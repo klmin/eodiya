@@ -30,4 +30,15 @@ internal class MemberJpaEntity(id: UUID, email: String, passwordHash: String, ni
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = createdAt
         protected set
+
+    @Column(name = "withdrawn_at")
+    var withdrawnAt: Instant? = null
+        protected set
+
+    fun update(email: String, passwordHash: String, nickname: String, withdrawnAt: Instant?) {
+        this.email = email
+        this.passwordHash = passwordHash
+        this.nickname = nickname
+        this.withdrawnAt = withdrawnAt
+    }
 }

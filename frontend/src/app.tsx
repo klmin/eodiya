@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 
 import { GuestOnly, MembersOnly } from "@/features/auth/guards";
+import { AccountPage } from "@/pages/account-page";
 import { AuthPage } from "@/pages/auth-page";
 import { HomePage } from "@/pages/home-page";
 import { JoinPage } from "@/pages/join-page";
@@ -18,6 +19,7 @@ export function App() {
       </Route>
       <Route element={<MembersOnly />}>
         <Route index element={<HomePage />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="rooms/:id" element={<RoomPage />} />
         <Route path="join/:code" element={<JoinPage />} />
       </Route>

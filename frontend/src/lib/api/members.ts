@@ -39,6 +39,17 @@ export function login(input: LoginInput): Promise<Me> {
   return request<Me>("/api/session", { method: "POST", body: JSON.stringify(input) });
 }
 
+export function rename(nickname: string): Promise<Me> {
+  return request<Me>("/api/me/nickname", { method: "PUT", body: JSON.stringify({ nickname }) });
+}
+
+export function withdraw(password: string): Promise<void> {
+  return request<void>("/api/me/withdrawal", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
 export function logout(): Promise<void> {
   return request<void>("/api/session", { method: "DELETE" });
 }

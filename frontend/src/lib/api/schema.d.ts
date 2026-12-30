@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/nickname": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/location": {
         parameters: {
             query?: never;
@@ -174,6 +190,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -397,6 +429,15 @@ export interface components {
             p256dh: string;
             auth: string;
         };
+        RenameRequest: {
+            nickname: string;
+        };
+        MemberResponse: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            nickname: string;
+        };
         UpdateLocationRequest: {
             /** Format: double */
             latitude: number;
@@ -408,12 +449,6 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
-        };
-        MemberResponse: {
-            /** Format: uuid */
-            id: string;
-            email: string;
-            nickname: string;
         };
         OpenRoomRequest: {
             name: string;
@@ -460,6 +495,9 @@ export interface components {
             password: string;
             nickname: string;
             code: string;
+        };
+        WithdrawRequest: {
+            password: string;
         };
         EmailCodeRequest: {
             /** Format: email */
@@ -743,6 +781,30 @@ export interface operations {
             };
         };
     };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+        };
+    };
     updateLocation: {
         parameters: {
             query?: never;
@@ -971,6 +1033,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
                 };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

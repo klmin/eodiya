@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 import { LogoutButton } from "@/features/auth/logout-button";
 import { useMe } from "@/features/auth/use-me";
 import { PushToggle } from "@/features/push/push-toggle";
@@ -11,7 +13,9 @@ export function HomePage() {
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">📍 어디야?</h1>
         <div className="flex items-center gap-1 text-sm">
-          <span>{me.nickname}</span>
+          <Link className="underline" to="/account">
+            {me.nickname}
+          </Link>
           <LogoutButton />
         </div>
       </header>

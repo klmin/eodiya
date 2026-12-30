@@ -1,9 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, useActionState, useId } from "react";
+import { type ComponentProps, useActionState } from "react";
 
+import { Field, FormError } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 import {
   type AuthFormState,
@@ -136,25 +135,5 @@ function EmailField(props: Pick<ComponentProps<"input">, "defaultValue" | "readO
       maxLength={254}
       {...props}
     />
-  );
-}
-
-function Field({ label, ...props }: { label: string } & ComponentProps<"input">) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required {...props} />
-    </div>
-  );
-}
-
-function FormError({ message }: { message?: string }) {
-  return (
-    message && (
-      <p role="alert" className="text-sm text-destructive">
-        {message}
-      </p>
-    )
   );
 }
