@@ -7,6 +7,7 @@ import type { Message } from "@/lib/api/messages";
 
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
+import { useMarkRead } from "./use-mark-read";
 
 const timeFormat = new Intl.DateTimeFormat("ko", {
   month: "numeric",
@@ -30,6 +31,8 @@ export function ChatSection({
     feed.subscribe,
     feed.getState,
   );
+
+  useMarkRead(roomId, messages.at(-1)?.seq);
 
   useEffect(() => {
     // 번호가 그대로여도 부른다. 앞에서 읽기에 실패했으면 다음 소식에서 다시 읽는다

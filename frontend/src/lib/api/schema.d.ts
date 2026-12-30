@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/messages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/location": {
         parameters: {
             query?: never;
@@ -294,6 +310,10 @@ export interface components {
              */
             expiresAt?: string | null;
         };
+        MarkReadRequest: {
+            /** Format: int64 */
+            seq: number;
+        };
         UpdateLocationRequest: {
             /** Format: double */
             latitude: number;
@@ -375,6 +395,8 @@ export interface components {
             name: string;
             /** Format: int32 */
             participantCount: number;
+            /** Format: int64 */
+            unreadCount: number;
         };
         MessageListResponse: {
             /** @description 오래된 것부터 */
@@ -473,6 +495,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReadRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

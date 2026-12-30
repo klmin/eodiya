@@ -7,8 +7,10 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
@@ -31,6 +33,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -52,6 +55,9 @@ class ChatFlowTests {
 
     @Autowired
     private lateinit var openRoomUseCase: OpenRoomUseCase
+
+    @Autowired
+    private lateinit var getRoomUseCase: GetRoomUseCase
 
     @Autowired
     private lateinit var joinRoomUseCase: JoinRoomUseCase
@@ -160,6 +166,34 @@ class ChatFlowTests {
     }
 
     @Test
+    fun countsUnreadMessagesAfterJoining() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        send(room, owner, "들어오기 전")
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        fun unread(memberId: UUID) = getRoomUseCase.listMyRooms(ListMyRoomsQuery(memberId, null, 10)).rooms.single { it.room.id == room.id }.unreadCount
+        assertThat(unread(friend)).isZero()
+
+        repeat(3) { send(room, owner, "안녕") }
+        assertThat(unread(friend)).isEqualTo(3)
+        assertThat(unread(owner)).isZero()
+
+        assertThat(markRead(room.id, friend, 3)).isEqualTo(204)
+        assertThat(unread(friend)).isEqualTo(1)
+        // 되돌아가지 않고, 아직 없는 메시지를 미리 읽은 것으로 하지도 않는다
+        markRead(room.id, friend, 1)
+        assertThat(unread(friend)).isEqualTo(1)
+        markRead(room.id, friend, Long.MAX_VALUE)
+        assertThat(unread(friend)).isZero()
+        send(room, owner, "또 왔어")
+        assertThat(unread(friend)).isEqualTo(1)
+
+        assertThat(markRead(room.id, friend, -1)).isEqualTo(400)
+        assertThat(markRead(room.id, member(), 1)).isEqualTo(404)
+    }
+
+    @Test
     fun deletingTheRoomDeletesItsMessages() {
         val owner = member()
         val room = room(owner)
@@ -205,6 +239,13 @@ class ChatFlowTests {
         with(csrf())
         contentType = MediaType.APPLICATION_JSON
         content = json
+    }.andReturn().response.status
+
+    private fun markRead(roomId: UUID, member: UUID, seq: Long): Int = mockMvc.put("/api/rooms/$roomId/messages/read") {
+        with(login(member))
+        with(csrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"seq":$seq}"""
     }.andReturn().response.status
 
     private fun login(memberId: UUID) = authentication(UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList()))

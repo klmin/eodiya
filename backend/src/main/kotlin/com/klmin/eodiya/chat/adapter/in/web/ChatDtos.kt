@@ -7,6 +7,8 @@ import com.klmin.eodiya.chat.domain.ChatMessage
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.PositiveOrZero
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.util.UUID
@@ -39,3 +41,8 @@ data class MessageListResponse(
         fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor)
     }
 }
+
+data class MarkReadRequest(
+    @field:NotNull @field:PositiveOrZero
+    val seq: Long?,
+)

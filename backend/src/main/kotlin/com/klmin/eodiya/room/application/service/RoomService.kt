@@ -15,6 +15,7 @@ import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
 import com.klmin.eodiya.room.application.port.`in`.RoomListResult
+import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
@@ -59,7 +60,7 @@ class RoomService(
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
         val rooms = loadRoomPort.findByMember(query.memberId, query.cursor, query.size + 1)
         val page = rooms.take(query.size)
-        return RoomListResult(page, page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
+        return RoomListResult(page.withUnreadCounts(query.memberId), page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
     }
 
     override fun getInvitation(inviteCode: String): InvitationResult {
@@ -119,7 +120,18 @@ class RoomService(
     override fun nextSeq(roomId: UUID, memberId: UUID): Long {
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
         saveRoomPort.update(room)
+        saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
         return room.lastMessageSeq
+    }
+
+    @Transactional
+    override fun markRead(roomId: UUID, memberId: UUID, seq: Long) {
+        if (!saveRoomPort.raiseReadSeq(roomId, memberId, seq)) throw RoomNotFoundException()
+    }
+
+    private fun List<Room>.withUnreadCounts(memberId: UUID): List<RoomSummaryResult> {
+        val readSeqs = loadRoomPort.findReadSeqs(memberId, map { it.id })
+        return map { RoomSummaryResult(it, it.unreadCount(memberId, readSeqs[it.id] ?: 0)) }
     }
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()

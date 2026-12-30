@@ -1,11 +1,13 @@
 package com.klmin.eodiya.room.adapter.out.persistence
 
+import com.klmin.eodiya.common.jooq.tables.references.ROOM_PARTICIPANTS
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Participant
 import com.klmin.eodiya.room.domain.Room
 import jakarta.persistence.EntityManager
+import org.jooq.DSLContext
 import org.springframework.data.domain.Limit
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Component
@@ -15,6 +17,7 @@ import java.util.UUID
 internal class RoomPersistenceAdapter(
     private val repository: RoomJpaRepository,
     private val entityManager: EntityManager,
+    private val dsl: DSLContext,
 ) : LoadRoomPort,
     SaveRoomPort {
 
@@ -27,6 +30,14 @@ internal class RoomPersistenceAdapter(
     override fun findByInviteCodeForUpdate(code: InviteCode): Room? = repository.findByInviteCodeForUpdate(code.value)?.toDomain()
 
     override fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room> = repository.findByMember(memberId, before, Limit.of(limit)).map { it.toDomain() }
+
+    override fun findReadSeqs(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, Long> = with(ROOM_PARTICIPANTS) {
+        dsl.select(ROOM_ID, READ_SEQ).from(this)
+            .where(MEMBER_ID.eq(memberId), ROOM_ID.`in`(roomIds))
+            .associate { it[ROOM_ID]!! to it[READ_SEQ]!! }
+    }
+
+    override fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Boolean = repository.raiseReadSeq(roomId, memberId, seq) > 0
 
     // id 를 앱이 만들어서 repository.save() 는 먼저 SELECT 를 한다. 새 방이 확실하므로 바로 persist 한다
     override fun save(room: Room) = entityManager.persist(room.toEntity())

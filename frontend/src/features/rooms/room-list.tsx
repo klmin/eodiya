@@ -11,6 +11,8 @@ export function RoomList() {
     queryFn: ({ pageParam, signal }) => listRooms(pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
+    // 목록에는 실시간 연결이 없다. 화면이 보이는 동안만 다시 읽는다
+    refetchInterval: 20_000,
   });
   if (query.isPending) return <Loading />;
   if (query.error) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
@@ -33,7 +35,16 @@ export function RoomList() {
               className="flex items-center justify-between gap-4 p-4 hover:bg-accent"
             >
               <span className="truncate font-medium">{room.name}</span>
-              <span className="shrink-0 text-sm text-muted-foreground">
+              <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
+                {room.unreadCount > 0 && (
+                  <span
+                    role="img"
+                    aria-label={`안 읽은 메시지 ${room.unreadCount}개`}
+                    className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-xs font-medium text-primary-foreground"
+                  >
+                    {room.unreadCount > 99 ? "99+" : room.unreadCount}
+                  </span>
+                )}
                 {room.participantCount}명
               </span>
             </Link>

@@ -3,7 +3,7 @@ package com.klmin.eodiya.room.adapter.`in`.web
 import com.klmin.eodiya.room.application.port.`in`.InvitationResult
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
 import com.klmin.eodiya.room.application.port.`in`.RoomListResult
-import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
 import java.util.UUID
@@ -37,9 +37,10 @@ data class RoomSummaryResponse(
     @field:Schema(requiredMode = REQUIRED) val id: UUID,
     @field:Schema(requiredMode = REQUIRED) val name: String,
     @field:Schema(requiredMode = REQUIRED) val participantCount: Int,
+    @field:Schema(requiredMode = REQUIRED) val unreadCount: Long,
 ) {
     companion object {
-        fun from(room: Room) = RoomSummaryResponse(room.id, room.name, room.participants.size)
+        fun from(result: RoomSummaryResult) = with(result) { RoomSummaryResponse(room.id, room.name, room.participants.size, unreadCount) }
     }
 }
 
