@@ -6,6 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'infra/events/**'
       - 'compose.yaml'
       - '.github/workflows/e2e.yml'
   # PR 은 ci.yml 이 바뀐 경로를 보고 부른다 (경로는 ci.yml 의 changes 와 같게)
@@ -50,6 +51,9 @@ jobs:
       - name: Run Playwright
         working-directory: frontend
         run: npm run test:e2e
+
+      - name: 메시지 이벤트가 Kafka 를 지나 처리됐는지 확인
+        run: bash infra/events/check.sh
 
       - name: App logs
         if: failure()

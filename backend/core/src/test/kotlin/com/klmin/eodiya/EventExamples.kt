@@ -1,0 +1,17 @@
+package com.klmin.eodiya
+
+import java.nio.file.Path
+import java.util.UUID
+import kotlin.io.path.readText
+
+/** events/ 의 예시에서 id 만 바꾼다. 보내는 쪽과 받는 쪽 테스트가 같이 쓴다. */
+object EventExamples {
+    private val messageSent = Path.of("..", "..", "events", "message-sent.v1.json").readText()
+
+    fun messageSent(roomId: UUID, sender: UUID, recipients: List<UUID>, seq: Long = 12, preview: String = "어디야?"): String = messageSent
+        .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
+        .replace("019b0000-0000-7000-8000-000000000002", sender.toString())
+        .replace("\"019b0000-0000-7000-8000-000000000003\"", recipients.joinToString { "\"$it\"" })
+        .replace("\"seq\": 12", "\"seq\": $seq")
+        .replace("어디야?", preview)
+}

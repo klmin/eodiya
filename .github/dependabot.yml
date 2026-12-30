@@ -53,7 +53,7 @@ updates:
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker-compose
-    directories: ['/', '/backend', '/infra/observability']
+    directories: ['/', '/backend', '/infra/events', '/infra/observability']
     schedule:
       interval: weekly
     groups:

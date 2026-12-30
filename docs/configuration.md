@@ -33,6 +33,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SPRING_DATASOURCE_USERNAME` | (없음) | 불필요 | **필수** | |
 | `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수 (비밀)** | Secret으로 넣는다 |
 | `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `compose.yaml`이 자동 연결. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
+| `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 서비스 사이의 이벤트([events/](../events/README.md)). 닿지 않으면 새 메시지 알림만 멈춘다 |
 | `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 보거나, 앱 에뮬레이터에서 http 로 붙을 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
 | `MAIL_PROVIDER` | mailpit | - | **필수**: `ses` 또는 `resend` | 인증 코드 메일을 보낼 서비스. `mailpit` 은 밖으로 보내지 않고 http://localhost:8025 에 모아 보여 준다 |
 | `MAIL_FROM` | (없음) | - | **필수** | 보내는 주소. 예: `어디야 <no-reply@example.com>`. SES 나 Resend 에서 도메인을 먼저 인증한다 |
@@ -59,6 +60,18 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 `OTEL_*`는 Spring이 아니라 OpenTelemetry Java 에이전트가 읽는다. 기본값은 `backend/otel-agent.properties`에 있고 환경변수가 이긴다.
 에이전트는 `backend/.env`를 읽지 않지만, `./gradlew bootRun`은 `.env`의 `OTEL_*` 줄을 환경변수로 넘겨 준다.
 그 밖의 에이전트 설정은 [에이전트 설정 문서](https://opentelemetry.io/docs/zero-code/java/agent/configuration/) 참고.
+
+## 이벤트 (infra/events)
+
+`outbox` 표를 읽어 Kafka 로 보내는 Debezium 의 설정은 `infra/events/debezium.properties` 에 있고, 아래 값만 환경변수로 받는다. 로컬은 compose 가 넣어 준다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `OUTBOX_DB_HOST`, `OUTBOX_DB_PORT`, `OUTBOX_DB_NAME` | 포트만 5432 | core 의 PostgreSQL |
+| `OUTBOX_DB_USER`, `OUTBOX_DB_PASSWORD` | (없음) | 복제 권한(`REPLICATION`)과 `outbox` 읽기 권한이 있는 계정 (**비밀**) |
+| `KAFKA_BOOTSTRAP_SERVERS` | (없음) | |
+
+PostgreSQL 은 `wal_level=logical` 로 띄우고 `max_slot_wal_keep_size` 로 상한을 둔다. 상한을 넘으면 복제 슬롯이 끊겨 그동안의 이벤트를 잃는다.
 
 ## frontend
 

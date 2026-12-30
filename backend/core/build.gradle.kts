@@ -18,6 +18,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-kafka")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 로그인 세션을 Redis 에 둔다. 서버를 다시 띄우거나 늘려도 로그인이 유지된다
     implementation("org.springframework.boot:spring-boot-starter-session-data-redis")
@@ -48,6 +49,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-kafka")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("com.ninja-squad:springmockk:5.0.1")
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
@@ -99,6 +101,11 @@ val generateJooq =
 // 생성 코드도 코틀린(KotlinGenerator)이라 kotlin 소스로 등록한다
 kotlin.sourceSets.main {
     kotlin.srcDir(generateJooq.map { jooqOutputDir })
+}
+
+// 서비스끼리 주고받는 이벤트의 예시. 테스트가 읽는다
+tasks.withType<Test> {
+    inputs.dir(rootProject.file("../events")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // openapi/openapi.json(API 계약)을 현재 코드 기준으로 다시 쓴다 (Docker 필요)

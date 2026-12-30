@@ -1,8 +1,18 @@
 package com.klmin.eodiya.push.application.port.`in`
 
-import com.klmin.eodiya.chat.domain.MessageSent
+import java.util.UUID
 
 interface NotifyMessageUseCase {
-    /** 이 메시지를 볼 수 있는 지금의 참여자에게 알린다. 보낸 사람은 뺀다. */
-    fun messageSent(message: MessageSent)
+    /** 받을 사람이 지금 로그인해 둔 기기에 새 메시지를 알린다. */
+    fun notify(command: NotifyMessageCommand)
+}
+
+data class NotifyMessageCommand(
+    val roomId: UUID,
+    val roomName: String,
+    val senderNickname: String,
+    val preview: String,
+    val recipientIds: List<UUID>,
+) {
+    override fun toString() = "NotifyMessageCommand(roomId=$roomId)"
 }

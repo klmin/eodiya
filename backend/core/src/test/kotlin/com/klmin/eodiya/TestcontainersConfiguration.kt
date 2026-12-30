@@ -7,6 +7,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import org.testcontainers.containers.GenericContainer
+import org.testcontainers.kafka.KafkaContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
@@ -16,6 +17,11 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     fun postgresContainer() = PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"))
+        .apply { setCommand("postgres", "-c", "fsync=off", "-c", "wal_level=logical") }
+
+    @Bean
+    @ServiceConnection
+    fun kafkaContainer() = KafkaContainer(DockerImageName.parse("apache/kafka:4.3.0"))
 
     @Bean
     @ServiceConnection(name = "redis")

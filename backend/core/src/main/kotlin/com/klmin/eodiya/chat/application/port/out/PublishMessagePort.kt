@@ -1,0 +1,9 @@
+package com.klmin.eodiya.chat.application.port.out
+
+import com.klmin.eodiya.chat.domain.ChatMessage
+import java.util.UUID
+
+interface PublishMessagePort {
+    /** 새 메시지를 다른 서비스에 알린다. 메시지를 저장하는 트랜잭션 안에서 부른다. */
+    fun publish(message: ChatMessage, roomName: String, senderNickname: String, recipientIds: List<UUID>)
+}

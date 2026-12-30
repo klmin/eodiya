@@ -11,8 +11,11 @@ interface MessageSequenceUseCase {
      * 다음 번호를 매긴다. 부르는 쪽 트랜잭션이 끝날 때까지 방을 잠그므로 번호 순서와 커밋 순서가 같고,
      * 들어오기·나가기·방 없애기와 겹치지 않는다. 보낸 사람은 자기 메시지까지 읽은 것으로 본다.
      */
-    fun nextSeq(roomId: UUID, memberId: UUID): Long
+    fun next(roomId: UUID, memberId: UUID): NextMessageResult
 
     /** 이 번호까지 읽었다. 더 뒤를 이미 읽었으면 그대로다. */
     fun markRead(roomId: UUID, memberId: UUID, seq: Long)
 }
+
+/** recipientIds 는 이 메시지를 볼 수 있는 사람에서 보낸 사람을 뺀 것이다. */
+data class NextMessageResult(val seq: Long, val roomName: String, val recipientIds: List<UUID>)

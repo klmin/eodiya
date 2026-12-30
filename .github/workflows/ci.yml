@@ -46,9 +46,9 @@ jobs:
             if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then v=true; else v=false; fi
             echo "$1=$v" | tee -a "$GITHUB_OUTPUT"
           }
-          pick backend '^(backend/|openapi/|\.editorconfig$|\.github/workflows/backend\.yml$)'
+          pick backend '^(backend/|openapi/|events/|\.editorconfig$|\.github/workflows/backend\.yml$)'
           pick frontend '^(frontend/|openapi/|\.github/workflows/frontend\.yml$)'
-          pick e2e '^(backend/|frontend/|compose\.yaml$|\.github/workflows/e2e\.yml$)'
+          pick e2e '^(backend/|frontend/|infra/events/|compose\.yaml$|\.github/workflows/e2e\.yml$)'
           pick app '^(frontend/(android/|capacitor\.config\.ts$|package(-lock)?\.json$)|\.github/workflows/app\.yml$)'
           pick infra '^(compose\.yaml$|backend/compose\.yaml$|infra/|\.github/workflows/infra\.yml$)'
           # docs/ 아래도 .md 도 아닌 파일이 하나라도 있으면

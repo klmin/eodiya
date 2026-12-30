@@ -8,6 +8,7 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
+import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
 import com.klmin.eodiya.chat.domain.MessageSent
 import com.klmin.eodiya.common.id.newId
@@ -26,6 +27,7 @@ class ChatService(
     private val messageSequenceUseCase: MessageSequenceUseCase,
     private val getMembersUseCase: GetMembersUseCase,
     private val chatMessagePort: ChatMessagePort,
+    private val publishMessagePort: PublishMessagePort,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : SendMessageUseCase,
@@ -33,11 +35,13 @@ class ChatService(
 
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
-        val seq = messageSequenceUseCase.nextSeq(command.roomId, command.senderId)
-        val message = ChatMessage.send(newId(), command.roomId, seq, command.senderId, command.text, clock.instant())
+        val next = messageSequenceUseCase.next(command.roomId, command.senderId)
+        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant())
         chatMessagePort.save(message)
-        events.publishEvent(MessageSent(command.roomId, seq, command.senderId, message.text))
-        return MessageResult(message, getMembersUseCase.getMember(command.senderId).nickname)
+        val nickname = getMembersUseCase.getMember(command.senderId).nickname
+        publishMessagePort.publish(message, next.roomName, nickname, next.recipientIds)
+        events.publishEvent(MessageSent(command.roomId))
+        return MessageResult(message, nickname)
     }
 
     // 참여자인지 본 뒤에 나갔다면, 그 뒤의 메시지는 읽히지 않아야 한다
