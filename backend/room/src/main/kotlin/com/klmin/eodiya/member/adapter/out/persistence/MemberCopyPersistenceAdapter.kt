@@ -8,27 +8,13 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 @Component
-internal class MemberCopyPersistenceAdapter(private val dsl: DSLContext) : MemberCopyPort {
+internal class MemberCopyPersistenceAdapter(private val repository: MemberCopyJpaRepository, private val dsl: DSLContext) : MemberCopyPort {
 
-    override fun save(id: UUID, nickname: String) {
-        with(MEMBERS) {
-            dsl.insertInto(this).set(ID, id).set(NICKNAME, nickname)
-                .onConflict(ID).doUpdate().set(NICKNAME, nickname).where(WITHDRAWN.isFalse)
-                .execute()
-        }
-    }
+    override fun save(id: UUID, nickname: String) = repository.saveUnlessWithdrawn(id, nickname)
 
-    override fun saveIfAbsent(id: UUID, nickname: String) {
-        with(MEMBERS) { dsl.insertInto(this).set(ID, id).set(NICKNAME, nickname).onConflict(ID).doNothing().execute() }
-    }
+    override fun saveIfAbsent(id: UUID, nickname: String) = repository.saveIfAbsent(id, nickname)
 
-    override fun saveWithdrawn(id: UUID) {
-        with(MEMBERS) {
-            dsl.insertInto(this).set(ID, id).set(NICKNAME, MemberCopy.WITHDRAWN_NICKNAME).set(WITHDRAWN, true)
-                .onConflict(ID).doUpdate().set(NICKNAME, MemberCopy.WITHDRAWN_NICKNAME).set(WITHDRAWN, true)
-                .execute()
-        }
-    }
+    override fun saveWithdrawn(id: UUID) = repository.saveWithdrawn(id, MemberCopy.WITHDRAWN_NICKNAME)
 
     override fun findForShare(id: UUID): MemberCopy? = with(MEMBERS) {
         dsl.selectFrom(this).where(ID.eq(id)).forShare().fetchOne { MemberCopy(it[ID]!!, it[NICKNAME]!!, it[WITHDRAWN]!!) }

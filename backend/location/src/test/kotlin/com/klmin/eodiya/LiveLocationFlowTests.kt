@@ -438,7 +438,7 @@ class LiveLocationFlowTests {
     fun undoingAnOldStartKeepsTheNewSharing() {
         val (_, friend, roomId) = roomOfTwo()
         var asked = 0
-        core.failing = {
+        roomService.failing = {
             if (++asked == 2) {
                 friend.vanish(roomId)
                 friend.join(roomId)
