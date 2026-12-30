@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import {
   LngLatBounds,
   Map as MapLibre,
+  type MapMouseEvent,
   Marker,
   NavigationControl,
   setWorkerUrl,
@@ -18,7 +19,14 @@ setWorkerUrl(workerUrl);
 // 키 없이 쓰는 OpenStreetMap 기반 지도. 지도 서버에는 보고 있는 지역만 전달된다
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 
-export default function RoomMap({ people }: { people: MapPerson[] }) {
+export default function RoomMap({
+  people,
+  onPick,
+}: {
+  people: MapPerson[];
+  /** 있으면 지도에서 한 곳을 고르는 중이다 */
+  onPick?: (point: { latitude: number; longitude: number }) => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -40,6 +48,23 @@ export default function RoomMap({ people }: { people: MapPerson[] }) {
       created.clear();
     };
   }, [supported]);
+
+  useEffect(() => {
+    const current = map.current;
+    if (!current || !onPick) return;
+    const pick = ({ lngLat }: MapMouseEvent) => {
+      // 지도를 여러 바퀴 돌리면 경도가 범위를 넘는다
+      const { lat, lng } = lngLat.wrap();
+      onPick({ latitude: lat, longitude: lng });
+    };
+    const canvas = current.getCanvas();
+    canvas.style.cursor = "crosshair";
+    current.on("click", pick);
+    return () => {
+      canvas.style.cursor = "";
+      current.off("click", pick);
+    };
+  }, [onPick]);
 
   useEffect(() => {
     const current = map.current;

@@ -223,6 +223,55 @@ class LiveLocationFlowTests {
     }
 
     @Test
+    fun arrivingTellsTheRoomOnceAndTurnsSharingOff(output: CapturedOutput) {
+        val (owner, friend, roomId) = roomOfTwo()
+        val otherRoom = owner.openRoom().id()
+        assertThat(owner.setDestination(roomId, LAT).statusCode()).isEqualTo(409)
+        owner.startSharing(roomId)
+        owner.startSharing(otherRoom)
+        friend.startSharing(roomId)
+        assertThat(owner.setDestination(roomId, LAT).statusCode()).isEqualTo(204)
+
+        // 정한 사람에게만 보인다
+        assertThat(owner.call("GET", "/api/me/sharings").body()).contains("destination", LAT.toString())
+        owner.sendLocation(LAT + 0.1)
+        listOf("/api/rooms/$roomId/live", "/api/me/sharings").forEach { assertThat(friend.call("GET", it).body()).doesNotContain(LAT.toString()) }
+        assertThat(friend.messages(roomId)).isEmpty()
+
+        // 여러 기기에서 거의 동시에 보내도 한 번만 알린다
+        Executors.newFixedThreadPool(4).use { pool ->
+            (1..8).map { pool.submit { owner.sendLocation(LAT) } }.forEach { it.get(10, TimeUnit.SECONDS) }
+        }
+        assertThat(friend.messages(roomId)).singleElement().asString().contains("도착")
+        assertThat(friend.locationOf(owner, roomId)).isNull()
+        assertThat(owner.sharedRooms()).containsExactly(otherRoom)
+        assertThat(redis.hasKey("eodiya:destination:${owner.id}")).isFalse()
+        assertThat(output.all).doesNotContain(LAT.toString())
+    }
+
+    @Test
+    fun destinationDisappearsWithTheSharing() {
+        val owner = user()
+        val roomId = owner.openRoom().id()
+        fun destinationTtl() = redis.getExpire("eodiya:destination:${owner.id}")
+        owner.startSharing(roomId)
+        owner.setDestination(roomId, LAT)
+        assertThat(destinationTtl()).isBetween(3_500, 3_600)
+
+        owner.call("DELETE", "/api/rooms/$roomId/sharing/destination")
+        assertThat(destinationTtl()).isEqualTo(NO_KEY)
+        owner.setDestination(roomId, LAT)
+        owner.call("DELETE", "/api/rooms/$roomId/sharing")
+        assertThat(destinationTtl()).isEqualTo(NO_KEY)
+
+        // 다시 켜면 목적지 없이 시작한다
+        owner.startSharing(roomId)
+        owner.sendLocation(LAT)
+        assertThat(owner.sharedRooms()).containsExactly(roomId)
+        assertThat(owner.messages(roomId)).isEmpty()
+    }
+
+    @Test
     fun socketPushesOnlyWhatTheViewerMaySee() {
         val (owner, friend, roomId) = roomOfTwo()
         val socket = friend.connect(roomId)
@@ -336,6 +385,12 @@ class LiveLocationFlowTests {
         fun sendLocation(latitude: Double) = call("PUT", "/api/me/location", """{"latitude":$latitude,"longitude":127.0276,"accuracy":10}""")
 
         fun locationOf(other: User, roomId: String): JsonNode? = jsonMapper.readTree(call("GET", "/api/rooms/$roomId/live").body()).participant(other).location()
+
+        fun setDestination(roomId: String, latitude: Double) = call("PUT", "/api/rooms/$roomId/sharing/destination", """{"latitude":$latitude,"longitude":127.0276}""")
+
+        fun sharedRooms(): List<String> = jsonMapper.readTree(call("GET", "/api/me/sharings").body())["sharings"].toList().map { it["roomId"].asString() }
+
+        fun messages(roomId: String): List<String> = jsonMapper.readTree(call("GET", "/api/rooms/$roomId/messages?after=0").body())["messages"].toList().map { it["text"].asString() }
 
         fun storedLocationTtl(): Long = redis.getExpire("eodiya:location:$id")!!
 

@@ -1,6 +1,8 @@
 package com.klmin.eodiya.location.application.service
 
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.location.application.LiveRoomNotFoundException
@@ -11,6 +13,7 @@ import com.klmin.eodiya.location.application.port.`in`.ViewLiveRoomUseCase
 import com.klmin.eodiya.location.application.port.out.LiveLocationPort
 import com.klmin.eodiya.location.application.port.out.NotifyLiveRoomPort
 import com.klmin.eodiya.location.domain.Coordinate
+import com.klmin.eodiya.location.domain.Destination
 import com.klmin.eodiya.location.domain.LiveRoom
 import com.klmin.eodiya.location.domain.LiveView
 import com.klmin.eodiya.location.domain.Sharing
@@ -26,6 +29,7 @@ import java.util.UUID
 class LiveLocationService(
     private val getParticipantsUseCase: GetParticipantsUseCase,
     private val readMessagesUseCase: ReadMessagesUseCase,
+    private val sendMessageUseCase: SendMessageUseCase,
     private val liveLocationPort: LiveLocationPort,
     private val notifyLiveRoomPort: NotifyLiveRoomPort,
     private val clock: Clock,
@@ -53,12 +57,26 @@ class LiveLocationService(
         notifyLiveRoomPort.changed(roomId)
     }
 
+    override fun setDestination(roomId: UUID, memberId: UUID, destination: Destination) {
+        if (!liveLocationPort.saveDestination(roomId, memberId, destination, clock.instant())) throw ConflictException("위치 공유가 꺼져 있습니다.")
+    }
+
+    override fun clearDestination(roomId: UUID, memberId: UUID) = liveLocationPort.deleteDestination(roomId, memberId)
+
     override fun getActiveSharings(memberId: UUID): List<Sharing> = liveLocationPort.findActiveSharings(memberId, clock.instant())
 
     override fun updateLocation(memberId: UUID, coordinate: Coordinate) {
         val rooms = liveLocationPort.saveIfSharing(memberId, coordinate, clock.instant())
         if (rooms.isEmpty()) throw ConflictException("위치 공유가 꺼져 있습니다.")
-        rooms.forEach(notifyLiveRoomPort::changed)
+        rooms.keys.forEach(notifyLiveRoomPort::changed)
+        rooms.forEach { (roomId, destination) -> if (destination?.isReachedBy(coordinate) == true) arrive(roomId, memberId, destination) }
+    }
+
+    // 먼저 끈 한 번만 알린다. 알리는 데 실패하더라도 도착한 뒤에 계속 공유되는 것보다 낫다
+    private fun arrive(roomId: UUID, memberId: UUID, destination: Destination) {
+        if (!liveLocationPort.stopSharingAt(destination, roomId, memberId, clock.instant())) return
+        notifyLiveRoomPort.changed(roomId)
+        sendMessageUseCase.send(SendMessageCommand(roomId, memberId, ARRIVED))
     }
 
     override fun view(roomId: UUID, viewerId: UUID): LiveView = snapshot(roomId).viewedBy(viewerId) ?: throw LiveRoomNotFoundException()
@@ -84,5 +102,9 @@ class LiveLocationService(
         ZoneId.of(id)
     } catch (_: DateTimeException) {
         throw DomainValidationException("시간대가 올바르지 않습니다.")
+    }
+
+    private companion object {
+        const val ARRIVED = "📍 목적지에 도착했어요. 위치 공유를 껐어요."
     }
 }

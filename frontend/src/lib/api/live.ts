@@ -8,6 +8,8 @@ export type Sharing = components["schemas"]["SharingResponse"];
 export type SharingPeriod = components["schemas"]["StartSharingRequest"]["period"];
 export type Position = components["schemas"]["UpdateLocationRequest"];
 
+export type Destination = components["schemas"]["DestinationRequest"];
+
 export const sharingKey = ["sharings"] as const;
 
 function roomPath(roomId: string): string {
@@ -30,6 +32,14 @@ export function startSharing(roomId: string, period: SharingPeriod): Promise<Sha
 
 export function stopSharing(roomId: string): Promise<void> {
   return request<void>(`/api/${roomPath(roomId)}/sharing`, { method: "DELETE" });
+}
+
+/** null 이면 지운다. */
+export function saveDestination(roomId: string, destination: Destination | null): Promise<void> {
+  return request<void>(
+    `/api/${roomPath(roomId)}/sharing/destination`,
+    destination ? { method: "PUT", body: JSON.stringify(destination) } : { method: "DELETE" },
+  );
 }
 
 export function sendPosition(position: Position): Promise<void> {

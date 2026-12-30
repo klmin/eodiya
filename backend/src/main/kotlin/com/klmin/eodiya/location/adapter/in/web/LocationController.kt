@@ -39,6 +39,19 @@ class LocationController(
         shareLocationUseCase.stop(roomId, memberId)
     }
 
+    /** 도착하면 방에 알리고 공유를 끈다. 목적지는 나에게만 보인다. */
+    @PutMapping("/rooms/{roomId}/sharing/destination")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun setDestination(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: DestinationRequest) {
+        shareLocationUseCase.setDestination(roomId, memberId, request.toDestination())
+    }
+
+    @DeleteMapping("/rooms/{roomId}/sharing/destination")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun clearDestination(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID) {
+        shareLocationUseCase.clearDestination(roomId, memberId)
+    }
+
     // 켤 수 있는 방이 회원의 방 수로 제한되고 화면 어디서나 전부 필요해서 페이징하지 않는다
     @GetMapping("/me/sharings")
     fun mySharings(@CurrentMemberId memberId: UUID): SharingListResponse = SharingListResponse(shareLocationUseCase.getActiveSharings(memberId).map(SharingResponse::from))

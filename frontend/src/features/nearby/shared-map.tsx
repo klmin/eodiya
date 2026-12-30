@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DestinationControl } from "@/features/location/destination-control";
 import type { MapPerson } from "@/features/location/room-map";
+import { useDestination } from "@/features/location/use-destination";
+import type { Destination } from "@/lib/api/live";
 import { getNearby, type PlaceCategory } from "@/lib/api/nearby";
 
 import { NearbyPanel } from "./nearby-panel";
@@ -20,6 +23,15 @@ export function SharedMap({
   myId: string;
   people: MapPerson[];
 }) {
+  const { destination, change, isPending, error } = useDestination(roomId);
+  const [picking, setPicking] = useState(false);
+  const pick = useCallback(
+    (point: Destination) => {
+      setPicking(false);
+      change(point);
+    },
+    [change],
+  );
   // null 이면 아직 찾지 않았다. 위치가 밖의 서비스로 가므로 직접 누를 때만 찾는다
   const [category, setCategory] = useState<PlaceCategory | null>(null);
   // 내 위치 없이 구하면 친구의 위치가 그대로 밖으로 나갈 수 있다. 서버도 받지 않는다
@@ -41,19 +53,28 @@ export function SharedMap({
   // 연결이 끊긴 사이 들어왔다 나간 사람이 섞였으면 보여 주지 않는다
   const data = nearby.data?.peopleCount === people.length ? nearby.data : undefined;
   const { latitude, longitude, peopleCount } = data ?? {};
-  const markers = useMemo(
-    () =>
-      latitude !== undefined && longitude !== undefined && peopleCount! > 1
-        ? [...people, { id: "midpoint", name: "🎯 중간", latitude, longitude }]
-        : people,
-    [people, latitude, longitude, peopleCount],
-  );
+  const markers = useMemo(() => {
+    const points = [...people];
+    if (latitude !== undefined && longitude !== undefined && peopleCount! > 1) {
+      points.push({ id: "midpoint", name: "🎯 중간", latitude, longitude });
+    }
+    if (destination) points.push({ id: "destination", name: "🏁 목적지", ...destination });
+    return points;
+  }, [people, latitude, longitude, peopleCount, destination]);
 
   return (
     <div className="flex flex-col gap-3">
       <Suspense fallback={<div className="h-80 rounded-lg border" />}>
-        <RoomMap people={markers} />
+        <RoomMap people={markers} onPick={picking ? pick : undefined} />
       </Suspense>
+      <DestinationControl
+        chosen={destination !== null}
+        picking={picking}
+        isPending={isPending}
+        error={error}
+        onPickingChange={setPicking}
+        onClear={() => change(null)}
+      />
       {category === null || !located ? (
         <Button variant="outline" disabled={!located} onClick={() => setCategory("FOOD")}>
           {!located
@@ -68,6 +89,7 @@ export function SharedMap({
           onCategoryChange={setCategory}
           query={nearby}
           nearby={data}
+          onDestination={pick}
         />
       )}
     </div>
