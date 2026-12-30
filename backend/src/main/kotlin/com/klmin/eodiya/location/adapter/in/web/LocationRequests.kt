@@ -30,7 +30,7 @@ data class DestinationRequest(
     @field:NotNull val latitude: Double?,
     @field:NotNull val longitude: Double?,
 ) {
-    fun toDestination() = Destination(latitude!!, longitude!!)
+    fun toDestination(deviceId: String) = Destination(latitude!!, longitude!!, deviceId)
 
     override fun toString() = "DestinationRequest(****)"
 }

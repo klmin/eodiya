@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo } from "react";
 
 import { SharedMap } from "@/features/nearby/shared-map";
-import type { LiveParticipant, LiveRoom } from "@/lib/api/live";
+import { type LiveParticipant, type LiveRoom, sharingKey } from "@/lib/api/live";
 import { type Room, roomKeys } from "@/lib/api/rooms";
 
 import type { MapPerson } from "./room-map";
@@ -34,6 +34,12 @@ export function LiveSection({
       void queryClient.invalidateQueries({ queryKey: roomKeys.detail(room.id) });
     }
   }, [liveIds, memberIds, room.id, queryClient]);
+
+  const liveSharing = live?.sharing;
+  useEffect(() => {
+    // 도착해서 서버가 껐거나 다른 기기에서 바꿨다. 화면 위의 공유 중 표시도 바로 맞춘다
+    if (liveSharing !== undefined) void queryClient.invalidateQueries({ queryKey: sharingKey });
+  }, [liveSharing, queryClient]);
 
   const states = new Map(live?.participants.map((p) => [p.memberId, dropExpired(p, now)]));
   const people = usePeople(room, states);

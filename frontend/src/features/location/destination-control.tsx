@@ -50,7 +50,8 @@ export function DestinationControl({
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        목적지는 나에게만 보여요. 앱을 화면에 켜 두어야 도착을 알 수 있어요.
+        목적지는 나에게만 보여요. 이 기기가 도착해야 하고, 앱을 화면에 켜 두어야 도착을 알 수
+        있어요.
       </p>
       {error && (
         <p role="alert" className="text-destructive">

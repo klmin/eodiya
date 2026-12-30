@@ -4,6 +4,7 @@ import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.location.application.port.`in`.ShareLocationUseCase
 import com.klmin.eodiya.location.application.port.`in`.ViewLiveRoomUseCase
+import jakarta.servlet.http.HttpSession
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -42,8 +43,8 @@ class LocationController(
     /** 도착하면 방에 알리고 공유를 끈다. 목적지는 나에게만 보인다. */
     @PutMapping("/rooms/{roomId}/sharing/destination")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun setDestination(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: DestinationRequest) {
-        shareLocationUseCase.setDestination(roomId, memberId, request.toDestination())
+    fun setDestination(@CurrentMemberId memberId: UUID, session: HttpSession, @PathVariable roomId: UUID, @Valid @RequestBody request: DestinationRequest) {
+        shareLocationUseCase.setDestination(roomId, memberId, request.toDestination(session.id))
     }
 
     @DeleteMapping("/rooms/{roomId}/sharing/destination")
@@ -60,7 +61,7 @@ class LocationController(
     @RateLimited("update-location", limit = 60, periodSeconds = 60)
     @PutMapping("/me/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun updateLocation(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: UpdateLocationRequest) {
-        shareLocationUseCase.updateLocation(memberId, request.toCoordinate())
+    fun updateLocation(@CurrentMemberId memberId: UUID, session: HttpSession, @Valid @RequestBody request: UpdateLocationRequest) {
+        shareLocationUseCase.updateLocation(memberId, session.id, request.toCoordinate())
     }
 }

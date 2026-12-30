@@ -58,7 +58,9 @@ export function SharedMap({
     if (latitude !== undefined && longitude !== undefined && peopleCount! > 1) {
       points.push({ id: "midpoint", name: "🎯 중간", latitude, longitude });
     }
-    if (destination) points.push({ id: "destination", name: "🏁 목적지", ...destination });
+    if (destination) {
+      points.push({ id: "destination", name: "🏁 목적지", quiet: true, ...destination });
+    }
     return points;
   }, [people, latitude, longitude, peopleCount, destination]);
 

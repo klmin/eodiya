@@ -18,6 +18,7 @@ import com.klmin.eodiya.location.domain.LiveRoom
 import com.klmin.eodiya.location.domain.LiveView
 import com.klmin.eodiya.location.domain.Sharing
 import com.klmin.eodiya.room.application.port.`in`.GetParticipantsUseCase
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.DateTimeException
@@ -65,18 +66,23 @@ class LiveLocationService(
 
     override fun getActiveSharings(memberId: UUID): List<Sharing> = liveLocationPort.findActiveSharings(memberId, clock.instant())
 
-    override fun updateLocation(memberId: UUID, coordinate: Coordinate) {
+    override fun updateLocation(memberId: UUID, deviceId: String, coordinate: Coordinate) {
         val rooms = liveLocationPort.saveIfSharing(memberId, coordinate, clock.instant())
         if (rooms.isEmpty()) throw ConflictException("위치 공유가 꺼져 있습니다.")
         rooms.keys.forEach(notifyLiveRoomPort::changed)
-        rooms.forEach { (roomId, destination) -> if (destination?.isReachedBy(coordinate) == true) arrive(roomId, memberId, destination) }
+        rooms.forEach { (roomId, destination) -> if (destination?.isReachedBy(coordinate, deviceId) == true) arrive(roomId, memberId, destination) }
     }
 
     // 먼저 끈 한 번만 알린다. 알리는 데 실패하더라도 도착한 뒤에 계속 공유되는 것보다 낫다
     private fun arrive(roomId: UUID, memberId: UUID, destination: Destination) {
         if (!liveLocationPort.stopSharingAt(destination, roomId, memberId, clock.instant())) return
         notifyLiveRoomPort.changed(roomId)
-        sendMessageUseCase.send(SendMessageCommand(roomId, memberId, ARRIVED))
+        try {
+            sendMessageUseCase.send(SendMessageCommand(roomId, memberId, ARRIVED))
+        } catch (e: RuntimeException) {
+            // 같이 도착한 다른 방은 이어서 처리한다
+            log.warn("arrival message failed: room={} {}", roomId, e.javaClass.simpleName)
+        }
     }
 
     override fun view(roomId: UUID, viewerId: UUID): LiveView = snapshot(roomId).viewedBy(viewerId) ?: throw LiveRoomNotFoundException()
@@ -105,6 +111,7 @@ class LiveLocationService(
     }
 
     private companion object {
+        private val log = LoggerFactory.getLogger(LiveLocationService::class.java)
         const val ARRIVED = "📍 목적지에 도착했어요. 위치 공유를 껐어요."
     }
 }

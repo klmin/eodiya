@@ -16,6 +16,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.data.redis.core.script.RedisScript
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -238,7 +239,11 @@ class LiveLocationFlowTests {
         listOf("/api/rooms/$roomId/live", "/api/me/sharings").forEach { assertThat(friend.call("GET", it).body()).doesNotContain(LAT.toString()) }
         assertThat(friend.messages(roomId)).isEmpty()
 
-        // 여러 기기에서 거의 동시에 보내도 한 번만 알린다
+        // 목적지에 켜 둔 다른 기기가 보낸 위치는 도착이 아니다
+        assertThat(login(owner).sendLocation(LAT).statusCode()).isEqualTo(204)
+        assertThat(friend.messages(roomId)).isEmpty()
+
+        // 거의 동시에 여러 번 보내도 한 번만 알린다
         Executors.newFixedThreadPool(4).use { pool ->
             (1..8).map { pool.submit { owner.sendLocation(LAT) } }.forEach { it.get(10, TimeUnit.SECONDS) }
         }
@@ -253,7 +258,7 @@ class LiveLocationFlowTests {
     fun destinationDisappearsWithTheSharing() {
         val owner = user()
         val roomId = owner.openRoom().id()
-        fun destinationTtl() = redis.getExpire("eodiya:destination:${owner.id}")
+        fun destinationTtl(room: String = roomId) = redis.execute(HTTL, listOf("eodiya:destination:${owner.id}"), room)
         owner.startSharing(roomId)
         owner.setDestination(roomId, LAT)
         assertThat(destinationTtl()).isBetween(3_500, 3_600)
@@ -263,6 +268,16 @@ class LiveLocationFlowTests {
         owner.setDestination(roomId, LAT)
         owner.call("DELETE", "/api/rooms/$roomId/sharing")
         assertThat(destinationTtl()).isEqualTo(NO_KEY)
+
+        // 끝나지 않는 다른 방이 있어도 이 방의 공유보다 오래 남지 않는다
+        val untilOff = owner.openRoom().id()
+        owner.call("PUT", "/api/rooms/$untilOff/sharing", """{"period":"UNTIL_OFF","timeZone":"Asia/Seoul"}""")
+        owner.startSharing(roomId)
+        owner.setDestination(roomId, LAT)
+        owner.setDestination(untilOff, LAT)
+        assertThat(destinationTtl()).isBetween(3_500, 3_600)
+        assertThat(destinationTtl(untilOff)).isBetween(86_300, 86_400)
+        listOf(roomId, untilOff).forEach { owner.call("DELETE", "/api/rooms/$it/sharing") }
 
         // 다시 켜면 목적지 없이 시작한다
         owner.startSharing(roomId)
@@ -359,13 +374,19 @@ class LiveLocationFlowTests {
 
     private fun user(): User {
         val email = "${UUID.randomUUID()}@example.com"
-        val id = testMembers.signUp(email = email)
-        val login = User(id, "").call("POST", "/api/session", """{"email":"$email","password":"correct-horse"}""")
-        val session = login.headers().allValues("Set-Cookie").first { it.startsWith("EODIYA_SESSION=") }.substringBefore(";")
-        return User(id, session)
+        return login(testMembers.signUp(email = email), email)
     }
 
-    private inner class User(val id: UUID, private val session: String) {
+    /** 같은 회원이 다른 기기로 로그인한다. */
+    private fun login(user: User) = login(user.id, user.email)
+
+    private fun login(id: UUID, email: String): User {
+        val login = User(id, "").call("POST", "/api/session", """{"email":"$email","password":"correct-horse"}""")
+        val session = login.headers().allValues("Set-Cookie").first { it.startsWith("EODIYA_SESSION=") }.substringBefore(";")
+        return User(id, session, email)
+    }
+
+    private inner class User(val id: UUID, private val session: String, val email: String = "") {
         fun call(method: String, path: String, body: String? = null): HttpResponse<String> = http.send(
             HttpRequest.newBuilder(URI("http://localhost:$port$path"))
                 .header("Cookie", "XSRF-TOKEN=t; $session")
@@ -444,6 +465,7 @@ class LiveLocationFlowTests {
     private companion object {
         const val LAT = 37.49791
         const val SHARE = """{"period":"ONE_HOUR","timeZone":"Asia/Seoul"}"""
+        val HTTL: RedisScript<Long> = RedisScript.of("return redis.call('HTTL', KEYS[1], 'FIELDS', 1, ARGV[1])[1]", Long::class.javaObjectType)
         const val NO_KEY = -2L
         const val POLICY_VIOLATION = 1008
     }

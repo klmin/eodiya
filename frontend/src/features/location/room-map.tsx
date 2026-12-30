@@ -11,7 +11,13 @@ import {
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 
-export type MapPerson = { id: string; name: string; latitude: number; longitude: number };
+export type MapPerson = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  /** 나타나도 지도를 옮기지 않는다 */ quiet?: boolean;
+};
 
 // 라이브러리가 짐작하는 워커 주소는 번들하면 맞지 않아서 직접 알려 준다
 setWorkerUrl(workerUrl);
@@ -30,6 +36,7 @@ export default function RoomMap({
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const markers = useRef(new Map<string, Marker>());
+  const picking = useRef(false);
   const [supported] = useState(canUseWebGl);
 
   useEffect(() => {
@@ -51,6 +58,7 @@ export default function RoomMap({
 
   useEffect(() => {
     const current = map.current;
+    picking.current = !!onPick;
     if (!current || !onPick) return;
     const pick = ({ lngLat }: MapMouseEvent) => {
       // 지도를 여러 바퀴 돌리면 경도가 범위를 넘는다
@@ -77,18 +85,19 @@ export default function RoomMap({
         markers.current.delete(id);
       }
     }
-    for (const { id, name, latitude, longitude } of people) {
+    for (const { id, name, latitude, longitude, quiet } of people) {
       const marker = markers.current.get(id);
       if (marker) {
         marker.setLngLat([longitude, latitude]);
       } else {
-        someoneAppeared = true;
+        someoneAppeared ||= !quiet;
         const created = new Marker({ element: nameTag(name), anchor: "bottom" });
         markers.current.set(id, created.setLngLat([longitude, latitude]).addTo(current));
       }
     }
     // 새 사람이 나타났을 때만 모두가 보이게 맞춘다. 움직일 때마다 맞추면 보던 곳을 빼앗긴다
-    if (someoneAppeared) {
+    // 고르는 중에 움직이면 엉뚱한 곳을 누르게 된다
+    if (someoneAppeared && !picking.current) {
       const bounds = new LngLatBounds();
       people.forEach((p) => bounds.extend([p.longitude, p.latitude]));
       current.fitBounds(bounds, { padding: 64, maxZoom: 15, animate: false });
