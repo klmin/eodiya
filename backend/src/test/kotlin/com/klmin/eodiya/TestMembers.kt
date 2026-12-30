@@ -28,5 +28,5 @@ class TestMailbox : SendMailPort {
 
     fun lastTo(email: String): Mail = mails.getValue(email)
 
-    fun codeTo(email: String): String = checkNotNull(Regex("[0-9]{6}").find(lastTo(email).text)).value
+    fun codeTo(email: String): String = checkNotNull(Regex("[0-9]{8}").find(lastTo(email).text)).value
 }

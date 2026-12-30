@@ -7,10 +7,12 @@ import com.klmin.eodiya.member.domain.EmailCodePurpose
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.script.RedisScript
 import org.springframework.stereotype.Component
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
+import java.util.HexFormat
 
-/** email-code:{purpose}:{email} 해시. code 와 틀린 횟수(misses)를 10분 동안 둔다. */
+/** email-code:{purpose}:{이메일의 SHA-256} 해시. 키는 트레이스에 남으므로 이메일을 그대로 넣지 않는다. code 와 틀린 횟수(misses)를 10분 동안 둔다. */
 @Component
 internal class RedisEmailCodeAdapter(
     private val redis: StringRedisTemplate,
@@ -21,15 +23,21 @@ internal class RedisEmailCodeAdapter(
 
     override fun issue(email: String, purpose: EmailCodePurpose): String {
         // 남의 메일함을 채우는 것과, 코드를 계속 새로 받아 가며 맞히는 것을 막는다
-        rateLimiter.tryUse("email-code:$purpose:$email", MAX_ISSUES, Duration.ofHours(1))?.let { throw TooManyRequestsException(it) }
-        val code = "%06d".format(random.nextInt(1_000_000))
+        rateLimiter.tryUse(rateKey(email, purpose), MAX_ISSUES, Duration.ofHours(1))?.let { throw TooManyRequestsException(it) }
+        val code = "%08d".format(random.nextInt(100_000_000))
         redis.execute(ISSUE, listOf(key(email, purpose)), code, VALID_FOR.toMillis().toString())
         return code
     }
 
+    override fun giveBack(email: String, purpose: EmailCodePurpose) = rateLimiter.giveBack(rateKey(email, purpose))
+
     override fun consume(email: String, purpose: EmailCodePurpose, code: String): Boolean = redis.execute(CONSUME, listOf(key(email, purpose)), code, MAX_MISSES.toString()) == 1L
 
-    private fun key(email: String, purpose: EmailCodePurpose) = "eodiya:email-code:$purpose:$email"
+    private fun key(email: String, purpose: EmailCodePurpose) = "eodiya:email-code:$purpose:${digest(email)}"
+
+    private fun rateKey(email: String, purpose: EmailCodePurpose) = "email-code:$purpose:${digest(email)}"
+
+    private fun digest(email: String) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(email.toByteArray()))
 
     private companion object {
         const val MAX_ISSUES = 5

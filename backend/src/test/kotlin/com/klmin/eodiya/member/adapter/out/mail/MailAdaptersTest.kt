@@ -59,7 +59,7 @@ class MailAdaptersTest {
             SendEmailResponse.builder().build()
         }
         SesMailAdapter(client, FROM).send(mail)
-        assertThat(sent.fromEmailAddress()).isEqualTo(FROM)
+        assertThat(sent.fromEmailAddress()).isEqualTo("=?UTF-8?B?7Ja065SU7JW8?= <no-reply@example.com>")
         assertThat(sent.destination().toAddresses()).containsExactly("kim@example.com")
         assertThat(sent.content().simple().body().text().data()).isEqualTo("본문 123456")
 

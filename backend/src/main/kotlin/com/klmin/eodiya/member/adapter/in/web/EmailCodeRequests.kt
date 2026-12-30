@@ -21,7 +21,7 @@ data class EmailCodeRequest(
 data class ResetPasswordRequest(
     @field:NotBlank @field:Email @field:Size(max = Member.EMAIL_MAX_LENGTH)
     val email: String?,
-    @field:NotBlank @field:Size(max = 6)
+    @field:NotBlank @field:Size(max = 8)
     val code: String?,
     @field:NotBlank @field:Size(min = RawPassword.MIN_LENGTH, max = RawPassword.MAX_BYTES)
     val newPassword: String?,

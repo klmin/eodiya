@@ -28,7 +28,7 @@ async function readCode(email: string, subject: string): Promise<string> {
     const query = new URLSearchParams({ query: `to:"${email}" subject:"${subject}"` });
     const response = await fetch(`${MAILPIT_URL}/api/v1/search?${query}`);
     const { messages } = (await response.json()) as { messages: { Snippet: string }[] };
-    code = messages[0]?.Snippet.match(/[0-9]{6}/)?.[0];
+    code = messages[0]?.Snippet.match(/[0-9]{8}/)?.[0];
     expect(code).toBeDefined();
   }).toPass({ timeout: 10_000 });
   return code!;

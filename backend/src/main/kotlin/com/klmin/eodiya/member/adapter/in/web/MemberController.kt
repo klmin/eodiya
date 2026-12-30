@@ -67,12 +67,13 @@ class MemberController(
         servletResponse: HttpServletResponse,
     ): MemberResponse {
         val member = authenticateUseCase.authenticate(request.email!!, request.password!!)
-            ?: throw ErrorResponseException(
-                HttpStatus.UNAUTHORIZED,
-                ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "이메일이나 비밀번호가 맞지 않습니다."),
-                null,
-            )
+            ?: throw wrongCredentials()
         loginSession.open(member.id, servletRequest, servletResponse)
+        // 확인하는 사이 비밀번호가 바뀌었으면 옛 비밀번호로 연 세션이다. closeAll 이 이 세션을 못 보고 지나갔을 수 있어 여기서 닫는다
+        if (getMembersUseCase.getMember(member.id).passwordHash != member.passwordHash) {
+            loginSession.close(servletRequest, servletResponse)
+            throw wrongCredentials()
+        }
         return MemberResponse.from(member)
     }
 
@@ -81,4 +82,10 @@ class MemberController(
     fun logout(servletRequest: HttpServletRequest, servletResponse: HttpServletResponse) {
         loginSession.close(servletRequest, servletResponse)
     }
+
+    private fun wrongCredentials() = ErrorResponseException(
+        HttpStatus.UNAUTHORIZED,
+        ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "이메일이나 비밀번호가 맞지 않습니다."),
+        null,
+    )
 }

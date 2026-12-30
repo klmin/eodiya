@@ -68,7 +68,7 @@ class ApiFlowTests {
         fun signUp(code: String) = mockMvc.post("/api/members") { json("""{"email":"$email","password":"$PASSWORD","nickname":"민","code":"$code"}""") }
         requestCode(email, "SIGN_UP")
         val code = testMailbox.codeTo(email)
-        signUp(if (code == "000000") "000001" else "000000").andExpect { status { isBadRequest() } }
+        signUp(if (code == "00000000") "00000001" else "00000000").andExpect { status { isBadRequest() } }
         signUp(code).andExpect { status { isCreated() } }
         signUp(code).andExpect { status { isBadRequest() } }
         mockMvc.post("/api/session") { json("""{"email":"$email","password":"wrong-password"}""") }.andExpect {
@@ -127,7 +127,7 @@ class ApiFlowTests {
         assertThat(testMailbox.lastTo(joined).subject).contains("이미 가입한")
         requestCode(unknown, "RESET_PASSWORD")
         assertThat(testMailbox.lastTo(unknown).subject).contains("가입하지 않은")
-        listOf(joined, unknown).forEach { assertThat(testMailbox.lastTo(it).text).doesNotContainPattern("[0-9]{6}") }
+        listOf(joined, unknown).forEach { assertThat(testMailbox.lastTo(it).text).doesNotContainPattern("[0-9]{8}") }
     }
 
     private fun requestCode(email: String, purpose: String) = mockMvc.post("/api/email-codes") { json("""{"email":"$email","purpose":"$purpose"}""") }.andExpect { status { isNoContent() } }

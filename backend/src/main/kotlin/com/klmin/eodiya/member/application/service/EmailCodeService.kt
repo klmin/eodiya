@@ -1,5 +1,6 @@
 package com.klmin.eodiya.member.application.service
 
+import com.klmin.eodiya.common.error.UnavailableException
 import com.klmin.eodiya.member.application.port.`in`.RequestEmailCodeUseCase
 import com.klmin.eodiya.member.application.port.out.EmailCodePort
 import com.klmin.eodiya.member.application.port.out.LoadMemberPort
@@ -22,12 +23,17 @@ class EmailCodeService(
         val to = Member.normalizeEmail(email)
         val joined = loadMemberPort.findByEmail(to) != null
         val code = emailCodePort.issue(to, purpose)
-        sendMailPort.send(
+        val mail =
             when (purpose) {
                 EmailCodePurpose.SIGN_UP -> if (joined) alreadyJoined(to) else codeMail(to, "가입 인증 코드", code)
                 EmailCodePurpose.RESET_PASSWORD -> if (joined) codeMail(to, "비밀번호 재설정 코드", code) else notJoined(to)
-            },
-        )
+            }
+        try {
+            sendMailPort.send(mail)
+        } catch (e: UnavailableException) {
+            emailCodePort.giveBack(to, purpose)
+            throw e
+        }
     }
 
     private fun codeMail(to: String, title: String, code: String) = Mail(

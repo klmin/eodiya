@@ -14,7 +14,7 @@ data class SignUpRequest(
     val password: String?,
     @field:NotBlank @field:Size(max = Member.NICKNAME_MAX_LENGTH)
     val nickname: String?,
-    @field:NotBlank @field:Size(max = 6)
+    @field:NotBlank @field:Size(max = 8)
     val code: String?,
 ) {
     fun toCommand() = SignUpCommand(email!!, password!!, nickname!!, code!!)

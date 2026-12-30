@@ -35,14 +35,14 @@ function EmailCodeFlow({ mode }: { mode: "signup" | "reset" }) {
     {},
   );
 
-  if (state.sentTo) {
+  if (state.step === "code") {
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-sm text-muted-foreground">
-          {state.sentTo} 로 메일을 보냈어요. 메일에 있는 6자리 코드를 10분 안에 입력해 주세요.
-          보이지 않으면 스팸함도 확인해 주세요.
+          {state.sent && `${state.email} 로 메일을 보냈어요. `}메일에 있는 8자리 코드를 10분 안에
+          입력해 주세요. 보이지 않으면 스팸함도 확인해 주세요.
         </p>
-        <CredentialsForm mode={mode} email={state.sentTo} />
+        <CredentialsForm mode={mode} email={state.email} />
         <form action={() => formAction(null)}>
           <Button type="submit" variant="ghost" size="sm" className="w-full">
             코드를 다시 받거나 이메일 바꾸기
@@ -57,6 +57,16 @@ function EmailCodeFlow({ mode }: { mode: "signup" | "reset" }) {
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
         {pending ? "잠시만요..." : "인증 코드 받기"}
+      </Button>
+      <Button
+        type="submit"
+        name="received"
+        value="true"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+      >
+        이미 코드를 받았어요
       </Button>
     </form>
   );
@@ -85,9 +95,9 @@ function CredentialsForm({ mode, email }: { mode: AuthMode; email?: string }) {
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          title="숫자 6자리"
+          pattern="[0-9]{8}"
+          maxLength={8}
+          title="숫자 8자리"
           autoFocus
           defaultValue={state.values?.code}
         />

@@ -766,7 +766,7 @@
           },
           "code" : {
             "type" : "string",
-            "maxLength" : 6,
+            "maxLength" : 8,
             "minLength" : 0
           },
           "newPassword" : {
@@ -798,7 +798,7 @@
           },
           "code" : {
             "type" : "string",
-            "maxLength" : 6,
+            "maxLength" : 8,
             "minLength" : 0
           }
         },

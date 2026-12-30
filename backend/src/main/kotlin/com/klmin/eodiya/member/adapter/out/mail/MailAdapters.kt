@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClientResponseException
 import software.amazon.awssdk.awscore.exception.AwsServiceException
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.services.sesv2.SesV2Client
+import java.util.Base64
 
 internal class ResendMailAdapter(
     private val restClient: RestClient,
@@ -35,7 +36,9 @@ internal class MailpitMailAdapter(private val restClient: RestClient) : SendMail
     )
 }
 
-internal class SesMailAdapter(private val client: SesV2Client, private val from: String) : SendMailPort {
+internal class SesMailAdapter(private val client: SesV2Client, from: String) : SendMailPort {
+
+    private val from = encodeName(from)
 
     override fun send(mail: Mail) {
         try {
@@ -53,6 +56,15 @@ internal class SesMailAdapter(private val client: SesV2Client, private val from:
             throw notSent("ses", (e as? AwsServiceException)?.awsErrorDetails()?.errorCode() ?: e.javaClass.simpleName)
         }
     }
+}
+
+// SES 는 보내는 이름에 한글이 있으면 인코딩해서 넣어야 한다 (RFC 2047). 이름은 45바이트까지 한 덩어리로 넣을 수 있다
+private fun encodeName(from: String): String {
+    val name = from.substringBefore('<').trim()
+    if ('<' !in from || name.all { it.code < 128 }) return from
+    val bytes = name.toByteArray()
+    require(bytes.size <= 45) { "MAIL_FROM 의 이름은 45바이트(한글 15자)까지 쓸 수 있습니다." }
+    return "=?UTF-8?B?${Base64.getEncoder().encodeToString(bytes)}?= <${from.substringAfter('<')}"
 }
 
 private fun RestClient.RequestBodySpec.sendJson(provider: String, body: Any) {

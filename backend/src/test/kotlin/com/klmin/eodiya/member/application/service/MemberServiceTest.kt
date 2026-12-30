@@ -73,6 +73,8 @@ class MemberServiceTest {
     private object FakeCodes : EmailCodePort {
         override fun issue(email: String, purpose: EmailCodePurpose) = CODE
 
+        override fun giveBack(email: String, purpose: EmailCodePurpose) = Unit
+
         override fun consume(email: String, purpose: EmailCodePurpose, code: String) = code == CODE
     }
 

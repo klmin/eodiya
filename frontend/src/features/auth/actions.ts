@@ -32,16 +32,24 @@ export async function submitResetPassword(formData: FormData): Promise<AuthFormS
   );
 }
 
-export type EmailCodeState = { sentTo?: string; email?: string; error?: string };
+// step 이 code 면 코드를 입력받는다. sent 는 방금 메일을 보냈는지
+export type EmailCodeState = {
+  step?: "code";
+  sent?: boolean;
+  email?: string;
+  error?: string;
+};
 
 export async function submitEmailCode(
   purpose: EmailCodePurpose,
   formData: FormData,
 ): Promise<EmailCodeState> {
   const { email } = readForm(formData);
+  // 앱이 새로 열렸거나 메일이 늦게 왔을 때, 받은 코드를 버리지 않고 바로 입력하게 한다
+  if (formData.has("received")) return { step: "code", email };
   try {
     await requestEmailCode(email, purpose);
-    return { sentTo: email };
+    return { step: "code", sent: true, email };
   } catch (e) {
     return { email, error: errorMessage(e) };
   }

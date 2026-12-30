@@ -102,7 +102,7 @@ describe("App 경로", () => {
     renderWithQuery(<App />, { route });
     await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
     await userEvent.click(screen.getByRole("button", { name: "인증 코드 받기" }));
-    await userEvent.type(await screen.findByLabelText("인증 코드"), "123456");
+    await userEvent.type(await screen.findByLabelText("인증 코드"), "12345678");
   };
   const sent = (fetchMock: ReturnType<typeof stubApi>, url: string) =>
     JSON.parse(
@@ -127,7 +127,7 @@ describe("App 경로", () => {
     expect(sent(fetchMock, "/api/email-codes")).toEqual({ email: "a@b.c", purpose: "SIGN_UP" });
     expect(sent(fetchMock, "/api/members")).toEqual({
       email: "a@b.c",
-      code: "123456",
+      code: "12345678",
       nickname: "민",
       password: "correct-horse",
     });
@@ -148,7 +148,7 @@ describe("App 경로", () => {
     await userEvent.type(screen.getByLabelText("새 비밀번호"), "new-password");
     await userEvent.click(screen.getByRole("button", { name: "비밀번호 바꾸기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("코드가 틀림");
-    expect(screen.getByLabelText("인증 코드")).toHaveValue("123456");
+    expect(screen.getByLabelText("인증 코드")).toHaveValue("12345678");
 
     wrong = false;
     await userEvent.type(screen.getByLabelText("새 비밀번호"), "new-password");
@@ -157,9 +157,20 @@ describe("App 경로", () => {
     await vi.waitFor(() => expect(path()).toBe("/"));
     expect(sent(fetchMock, "/api/password-resets")).toEqual({
       email: "a@b.c",
-      code: "123456",
+      code: "12345678",
       newPassword: "new-password",
     });
+  });
+
+  it("이미 받은 코드는 새로 요청하지 않고 입력한다", async () => {
+    const fetchMock = stubApi(guest);
+    renderWithQuery(<App />, { route: "/reset-password" });
+    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
+    await userEvent.click(screen.getByRole("button", { name: "이미 코드를 받았어요" }));
+
+    expect(await screen.findByLabelText("인증 코드")).toBeInTheDocument();
+    expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/email-codes")).toBe(false);
   });
 
   it("초대 링크로 들어가면 방 화면으로 간다", async () => {
