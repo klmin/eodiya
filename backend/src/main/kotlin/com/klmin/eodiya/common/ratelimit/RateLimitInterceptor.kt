@@ -1,10 +1,8 @@
 package com.klmin.eodiya.common.ratelimit
 
+import com.klmin.eodiya.common.error.TooManyRequestsException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatus
-import org.springframework.web.ErrorResponseException
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
 import java.net.Inet6Address
@@ -38,14 +36,4 @@ class RateLimitInterceptor(private val rateLimiter: RateLimiter) : HandlerInterc
         // 포트를 붙여 넘기는 로드 밸런서가 있다
         val IPV4_PORT = Regex("^([0-9.]+):[0-9]+$")
     }
-}
-
-private class TooManyRequestsException(retryAfter: Duration) : ErrorResponseException(HttpStatus.TOO_MANY_REQUESTS) {
-    init {
-        val seconds = retryAfter.plusMillis(999).toSeconds()
-        headers.set(HttpHeaders.RETRY_AFTER, seconds.toString())
-        body.detail = "요청이 너무 많습니다. ${inWords(seconds)} 뒤에 다시 시도해 주세요."
-    }
-
-    private fun inWords(seconds: Long) = if (seconds < 60) "${seconds}초" else "${(seconds + 59) / 60}분"
 }

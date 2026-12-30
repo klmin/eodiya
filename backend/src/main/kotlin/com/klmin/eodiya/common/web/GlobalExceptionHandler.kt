@@ -4,6 +4,8 @@ import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.ForbiddenException
 import com.klmin.eodiya.common.error.NotFoundException
+import com.klmin.eodiya.common.error.TooManyRequestsException
+import com.klmin.eodiya.common.error.UnavailableException
 import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
@@ -35,6 +37,21 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
 
     @ExceptionHandler(ConflictException::class)
     fun handleConflict(ex: ConflictException): ProblemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.message)
+
+    @ExceptionHandler(TooManyRequestsException::class)
+    fun handleTooManyRequests(ex: TooManyRequestsException): ResponseEntity<ProblemDetail> {
+        val seconds = ex.retryAfter.plusMillis(999).toSeconds()
+        val wait = if (seconds < 60) "${seconds}초" else "${(seconds + 59) / 60}분"
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, seconds.toString())
+            .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. $wait 뒤에 다시 시도해 주세요."))
+    }
+
+    @ExceptionHandler(UnavailableException::class)
+    fun handleUnavailable(ex: UnavailableException): ProblemDetail {
+        log.warn("unavailable: {}", ex.reason)
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.message)
+    }
 
     // 퍼센트 인코딩이 깨진 쿼리 문자열(?cursor=%%%) 등은 Tomcat이 파라미터를 읽을 때 이 예외를 던진다.
     // Spring이 감싸지 않고 그대로 올라오므로 직접 받는다. 클라이언트 입력 오류라 ERROR 로그를 남기지 않고,

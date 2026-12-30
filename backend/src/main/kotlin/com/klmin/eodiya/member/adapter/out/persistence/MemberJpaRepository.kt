@@ -19,4 +19,8 @@ internal interface MemberJpaRepository : JpaRepository<MemberJpaEntity, UUID> {
         """,
     )
     fun insertIfEmailUnused(id: UUID, email: String, passwordHash: String, nickname: String, createdAt: Instant): Int
+
+    @Modifying
+    @Query("update MemberJpaEntity m set m.passwordHash = :passwordHash where m.id = :id")
+    fun updatePasswordHash(id: UUID, passwordHash: String)
 }

@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -126,6 +142,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestEmailCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -313,11 +345,24 @@ export interface components {
             /** Format: date-time */
             sentAt: string;
         };
+        ResetPasswordRequest: {
+            /** Format: email */
+            email: string;
+            code: string;
+            newPassword: string;
+        };
         SignUpRequest: {
             /** Format: email */
             email: string;
             password: string;
             nickname: string;
+            code: string;
+        };
+        EmailCodeRequest: {
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            purpose: "SIGN_UP" | "RESET_PASSWORD";
         };
         RoomListResponse: {
             rooms: components["schemas"]["RoomSummaryResponse"][];
@@ -623,6 +668,28 @@ export interface operations {
             };
         };
     };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     signUp: {
         parameters: {
             query?: never;
@@ -666,6 +733,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoomResponse"];
                 };
+            };
+        };
+    };
+    requestEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -5,8 +5,6 @@ import com.klmin.eodiya.location.application.port.out.LiveLocationPort
 import com.klmin.eodiya.location.domain.Coordinate
 import com.klmin.eodiya.location.domain.LiveRoom
 import com.klmin.eodiya.location.domain.Sharing
-import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
-import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -49,7 +47,7 @@ class LiveLocationFlowTests {
     private var port = 0
 
     @Autowired
-    private lateinit var signUpUseCase: SignUpUseCase
+    private lateinit var testMembers: TestMembers
 
     @Autowired
     private lateinit var jsonMapper: JsonMapper
@@ -312,7 +310,7 @@ class LiveLocationFlowTests {
 
     private fun user(): User {
         val email = "${UUID.randomUUID()}@example.com"
-        val id = signUpUseCase.signUp(SignUpCommand(email, "correct-horse", "민")).id
+        val id = testMembers.signUp(email = email)
         val login = User(id, "").call("POST", "/api/session", """{"email":"$email","password":"correct-horse"}""")
         val session = login.headers().allValues("Set-Cookie").first { it.startsWith("EODIYA_SESSION=") }.substringBefore(";")
         return User(id, session)

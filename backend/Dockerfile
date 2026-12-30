@@ -17,6 +17,8 @@ COPY --from=extract /app/extracted/snapshot-dependencies/ ./
 COPY --from=extract /app/extracted/application/ ./
 # OpenTelemetry 에이전트(bootJar가 build/otel 에 둔다)와 기본 설정. 트레이스는 OTEL_TRACES_EXPORTER=otlp 로 켠다
 COPY build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
+# 비워 두어, 메일 서비스를 고르지 않으면 시작하지 않게 한다 (기본값 mailpit 은 로컬 전용)
+ENV MAIL_PROVIDER=""
 USER app
 EXPOSE 8080 8081
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-javaagent:/app/otel/opentelemetry-javaagent.jar", "-Dotel.javaagent.configuration-file=/app/otel/otel-agent.properties", "org.springframework.boot.loader.launch.JarLauncher"]

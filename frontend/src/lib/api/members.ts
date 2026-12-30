@@ -3,6 +3,8 @@ import type { components } from "./schema";
 
 export type Me = components["schemas"]["MemberResponse"];
 export type SignUpInput = components["schemas"]["SignUpRequest"];
+export type ResetPasswordInput = components["schemas"]["ResetPasswordRequest"];
+export type EmailCodePurpose = components["schemas"]["EmailCodeRequest"]["purpose"];
 export type LoginInput = components["schemas"]["LoginRequest"];
 
 export const meKey = ["me"] as const;
@@ -19,6 +21,18 @@ export async function getMe(signal?: AbortSignal): Promise<Me | null> {
 
 export function signUp(input: SignUpInput): Promise<Me> {
   return request<Me>("/api/members", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** 가입했는지와 상관없이 성공한다. 안내는 메일로 간다. */
+export function requestEmailCode(email: string, purpose: EmailCodePurpose): Promise<void> {
+  return request<void>("/api/email-codes", {
+    method: "POST",
+    body: JSON.stringify({ email, purpose }),
+  });
+}
+
+export function resetPassword(input: ResetPasswordInput): Promise<void> {
+  return request<void>("/api/password-resets", { method: "POST", body: JSON.stringify(input) });
 }
 
 export function login(input: LoginInput): Promise<Me> {

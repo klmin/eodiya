@@ -47,6 +47,12 @@ class ApiFlowTests {
     private lateinit var signUpUseCase: SignUpUseCase
 
     @Autowired
+    private lateinit var testMembers: TestMembers
+
+    @Autowired
+    private lateinit var testMailbox: TestMailbox
+
+    @Autowired
     private lateinit var openRoomUseCase: OpenRoomUseCase
 
     @Autowired
@@ -58,9 +64,13 @@ class ApiFlowTests {
     @Test
     fun signUpLoginMeLogout() {
         val email = "${UUID.randomUUID()}@example.com"
-        val credentials = """{"email":"$email","password":"$PASSWORD","nickname":"민"}"""
-        mockMvc.post("/api/members") { json(credentials) }.andExpect { status { isCreated() } }
-        mockMvc.post("/api/members") { json(credentials) }.andExpect { status { isConflict() } }
+        val credentials = """{"email":"$email","password":"$PASSWORD"}"""
+        fun signUp(code: String) = mockMvc.post("/api/members") { json("""{"email":"$email","password":"$PASSWORD","nickname":"민","code":"$code"}""") }
+        requestCode(email, "SIGN_UP")
+        val code = testMailbox.codeTo(email)
+        signUp(if (code == "00000000") "00000001" else "00000000").andExpect { status { isBadRequest() } }
+        signUp(code).andExpect { status { isCreated() } }
+        signUp(code).andExpect { status { isBadRequest() } }
         mockMvc.post("/api/session") { json("""{"email":"$email","password":"wrong-password"}""") }.andExpect {
             status { isUnauthorized() }
             header { string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE) }
@@ -81,6 +91,46 @@ class ApiFlowTests {
         }.andExpect { status { isNoContent() } }
         mockMvc.get("/api/me") { cookie(cookie) }.andExpect { status { isUnauthorized() } }
     }
+
+    @Test
+    fun resettingPasswordLogsOutEveryDevice() {
+        val email = "${UUID.randomUUID()}@example.com"
+        testMembers.signUp(email = email)
+        fun login(password: String) = mockMvc.post("/api/session") { json("""{"email":"$email","password":"$password"}""") }.andReturn().response
+        val devices = List(2) { checkNotNull(login(PASSWORD).getCookie("EODIYA_SESSION")) }
+        val other = checkNotNull(
+            "${UUID.randomUUID()}@example.com".let { mail ->
+                testMembers.signUp(email = mail)
+                mockMvc.post("/api/session") { json("""{"email":"$mail","password":"$PASSWORD"}""") }.andReturn().response.getCookie("EODIYA_SESSION")
+            },
+        )
+        requestCode(email, "RESET_PASSWORD")
+        val reset = """{"email":"$email","code":"${testMailbox.codeTo(email)}","newPassword":"new-correct-horse"}"""
+
+        mockMvc.post("/api/password-resets") { json(reset) }.andExpect { status { isNoContent() } }
+
+        devices.forEach { device -> mockMvc.get("/api/me") { cookie(device) }.andExpect { status { isUnauthorized() } } }
+        mockMvc.get("/api/me") { cookie(other) }.andExpect { status { isOk() } }
+        assertThat(login(PASSWORD).status).isEqualTo(401)
+        assertThat(login("new-correct-horse").status).isEqualTo(200)
+        mockMvc.post("/api/password-resets") { json(reset) }.andExpect { status { isBadRequest() } }
+    }
+
+    // 응답은 같고, 메일 주인만 알 수 있다
+    @Test
+    fun codeRequestNeverRevealsWhetherTheEmailIsUsed() {
+        val joined = "${UUID.randomUUID()}@example.com"
+        val unknown = "${UUID.randomUUID()}@example.com"
+        testMembers.signUp(email = joined)
+
+        requestCode(joined, "SIGN_UP")
+        assertThat(testMailbox.lastTo(joined).subject).contains("이미 가입한")
+        requestCode(unknown, "RESET_PASSWORD")
+        assertThat(testMailbox.lastTo(unknown).subject).contains("가입하지 않은")
+        listOf(joined, unknown).forEach { assertThat(testMailbox.lastTo(it).text).doesNotContainPattern("[0-9]{8}") }
+    }
+
+    private fun requestCode(email: String, purpose: String) = mockMvc.post("/api/email-codes") { json("""{"email":"$email","purpose":"$purpose"}""") }.andExpect { status { isNoContent() } }
 
     @Test
     fun changesNeedCsrfTokenAndReadsNeedLogin() {
@@ -251,15 +301,17 @@ class ApiFlowTests {
     @Test
     fun concurrentSignUpWithSameEmailCreatesOneMember() {
         val email = "${UUID.randomUUID()}@example.com"
+        requestCode(email, "SIGN_UP")
+        val code = testMailbox.codeTo(email)
 
         val created = Executors.newFixedThreadPool(4).use { pool ->
-            pool.invokeAll((1..4).map { Callable { runCatching { signUpUseCase.signUp(SignUpCommand(email, PASSWORD, "민")) }.isSuccess } }).count { it.get() }
+            pool.invokeAll((1..4).map { Callable { runCatching { signUpUseCase.signUp(SignUpCommand(email, PASSWORD, "민", code)) }.isSuccess } }).count { it.get() }
         }
 
         assertThat(created).isEqualTo(1)
     }
 
-    private fun member(nickname: String = "민"): UUID = signUpUseCase.signUp(SignUpCommand("${UUID.randomUUID()}@example.com", PASSWORD, nickname)).id
+    private fun member(nickname: String = "민"): UUID = testMembers.signUp(nickname)
 
     private fun openRoom(owner: UUID): JsonNode = body(
         mockMvc.post("/api/rooms") {
