@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
@@ -80,6 +81,9 @@ class PushFlowTests {
     @Autowired
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
+    @Autowired
+    private lateinit var taskExecutor: ThreadPoolTaskExecutor
+
     private val friendEmail = "${UUID.randomUUID()}@example.com"
 
     @Test
@@ -117,6 +121,13 @@ class PushFlowTests {
         leaveRoomUseCase.leave(room.id, friend)
         send(room.id, owner, "나간 뒤")
         assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
+    }
+
+    // 끝없이 늘어나면 밀린 알림을 버리지 못하고 서버 전체가 느려진다
+    @Test
+    fun dropsNotificationsInsteadOfGrowingWithoutLimit() {
+        assertThat(taskExecutor.maxPoolSize).isEqualTo(taskExecutor.corePoolSize)
+        assertThat(taskExecutor.queueCapacity).isEqualTo(1_000)
     }
 
     @Test

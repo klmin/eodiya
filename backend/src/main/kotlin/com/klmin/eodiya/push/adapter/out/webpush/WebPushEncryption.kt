@@ -24,7 +24,7 @@ internal object WebPushEncryption {
         auth: ByteArray,
         // 메시지마다 새로 만든다. 테스트에서만 정해 준다
         serverKeys: KeyPair = P256.generate(),
-        salt: ByteArray = ByteArray(SALT_BYTES).also(random::nextBytes),
+        salt: ByteArray = randomSalt(),
     ): ByteArray {
         val serverKey = P256.encode(serverKeys.public as ECPublicKey)
         val sharedSecret = KeyAgreement.getInstance("ECDH").run {
@@ -42,6 +42,12 @@ internal object WebPushEncryption {
         val header = ByteBuffer.allocate(SALT_BYTES + Int.SIZE_BYTES + 1 + serverKey.size)
             .put(salt).putInt(RECORD_SIZE).put(serverKey.size.toByte()).put(serverKey)
         return header.array() + encrypted
+    }
+
+    private fun randomSalt(): ByteArray {
+        val salt = ByteArray(SALT_BYTES)
+        random.nextBytes(salt)
+        return salt
     }
 
     private fun hkdf(secret: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray = KDF.getInstance("HKDF-SHA256")
