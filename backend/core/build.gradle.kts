@@ -1,5 +1,5 @@
 plugins {
-    id("eodiya.service")
+    id("eodiya.api-service")
     // @Entity 등에 기본 생성자를 만들어 준다 (JPA 가 리플렉션으로 생성할 때 필요)
     kotlin("plugin.jpa")
 }
@@ -18,15 +18,11 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
-    implementation("org.springframework.boot:spring-boot-starter-kafka")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 로그인 세션을 Redis 에 둔다. 서버를 다시 띄우거나 늘려도 로그인이 유지된다
     implementation("org.springframework.boot:spring-boot-starter-session-data-redis")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("com.github.f4b6a3:uuid-creator:6.1.1") // UUIDv7
     // 메일 발송 (SES). HTTP 는 JDK 것을 써서 Netty, Apache 클라이언트는 뺀다
     implementation(platform("software.amazon.awssdk:bom:2.61.8"))
     implementation("software.amazon.awssdk:sesv2") {
@@ -35,9 +31,6 @@ dependencies {
         exclude(group = "software.amazon.awssdk", module = "apache5-client")
     }
     implementation("software.amazon.awssdk:url-connection-client")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
-    // 현재 트레이스 id 를 메트릭 exemplar 에 넣을 때 쓴다. 에이전트가 붙으면 에이전트의 트레이스로 연결되고, 없으면 아무 동작도 하지 않는다
-    implementation("io.opentelemetry:opentelemetry-api")
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
     runtimeOnly("org.postgresql:postgresql")
 
@@ -52,7 +45,6 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-kafka")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("com.ninja-squad:springmockk:5.0.1")
-    testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
 
     "jooqCodegenImplementation"("org.jooq:jooq-codegen")
     "jooqCodegenImplementation"("org.flywaydb:flyway-core")
@@ -101,51 +93,4 @@ val generateJooq =
 // 생성 코드도 코틀린(KotlinGenerator)이라 kotlin 소스로 등록한다
 kotlin.sourceSets.main {
     kotlin.srcDir(generateJooq.map { jooqOutputDir })
-}
-
-// 서비스끼리 주고받는 이벤트의 예시. 테스트가 읽는다
-tasks.withType<Test> {
-    inputs.dir(rootProject.file("../events")).withPathSensitivity(PathSensitivity.RELATIVE)
-}
-
-// openapi/openapi.json(API 계약)을 현재 코드 기준으로 다시 쓴다 (Docker 필요)
-tasks.register<Test>("updateOpenApi") {
-    group = "documentation"
-    description = "openapi/openapi.json 을 현재 API로 갱신한다"
-    testClassesDirs =
-        sourceSets.test
-            .get()
-            .output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    filter.includeTestsMatching("*OpenApiSpecTests")
-    systemProperty("openapi.update", "true")
-    outputs.upToDateWhen { false }
-    // Docker가 없으면 테스트가 skip되어 스펙을 갱신하지 못한 채 성공으로 끝나므로 실패시킨다
-    var updated = false
-    addTestListener(
-        object : TestListener {
-            override fun beforeSuite(suite: TestDescriptor) {}
-
-            override fun beforeTest(testDescriptor: TestDescriptor) {}
-
-            override fun afterTest(
-                testDescriptor: TestDescriptor,
-                result: TestResult,
-            ) {}
-
-            override fun afterSuite(
-                suite: TestDescriptor,
-                result: TestResult,
-            ) {
-                if (suite.parent == null) {
-                    updated = result.successfulTestCount > 0
-                }
-            }
-        },
-    )
-    doLast {
-        if (!updated) {
-            throw GradleException("openapi/openapi.json 을 갱신하지 못했습니다. Docker를 실행한 뒤 다시 실행하세요.")
-        }
-    }
 }

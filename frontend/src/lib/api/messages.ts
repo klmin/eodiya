@@ -1,6 +1,6 @@
 import { request } from "./client";
 import { isRoomId } from "./rooms";
-import type { components } from "./schema";
+import type { components } from "./schema/core";
 
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessageListResponse"];

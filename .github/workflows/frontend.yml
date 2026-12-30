@@ -30,10 +30,10 @@ jobs:
 
       - run: npm ci
 
-      - name: API 타입이 openapi.json 과 같은지 확인
+      - name: API 타입이 openapi/ 와 같은지 확인
         run: |
           npm run api:types
-          git diff --exit-code src/lib/api/schema.d.ts || (echo "openapi.json 이 바뀌었습니다. frontend 에서 npm run api:types 후 커밋하세요." && exit 1)
+          git diff --exit-code src/lib/api/schema || (echo "openapi/ 가 바뀌었습니다. frontend 에서 npm run api:types 후 커밋하세요." && exit 1)
 
       - run: npm run format:check
       - run: npm run lint

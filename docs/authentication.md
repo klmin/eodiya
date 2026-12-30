@@ -11,7 +11,7 @@
 | 비밀번호 해시와 확인 | `member/adapter/out/security` (`PasswordHashPort`) |
 | "방장만", "참여자만" 같은 업무 규칙 | domain, application.service (회원 id 를 일반 값으로 받는다) |
 
-- 서비스와 도메인은 Spring Security 를 모른다 (`HexagonalArchitectureTest`)
+- 서비스와 도메인은 Spring Security 를 모른다 (`HexagonalRules`)
 - 참여자가 아닌 사람에게는 403 이 아니라 404 를 준다. 방이 있는지도 알려 주지 않는다
 - 프론트는 `src/lib/api/client.ts` 의 `request()` 가 `XSRF-TOKEN` 쿠키 값을 헤더로 붙인다. 로그인 화면으로 보내는 일은 `src/features/auth/guards.tsx`
 

@@ -15,7 +15,7 @@ React + Vite SPA(CSR)다. 서버 코드가 없고, 브라우저가 같은 오리
 - React Router 문서는 `frontend/node_modules/react-router/docs/` (선언형 모드: `start/declarative/`)
 
 ## 1. API 클라이언트
-- 타입은 `src/lib/api/schema.d.ts`(생성 파일)의 `components["schemas"]`에서 가져온다. 스펙이 오래됐으면 백엔드에서 `./gradlew updateOpenApi`, 여기서 `npm run api:types`.
+- 타입은 `src/lib/api/schema/<서비스>.d.ts`(생성 파일)의 `components["schemas"]`에서 가져온다. 스펙이 오래됐으면 백엔드에서 `./gradlew updateOpenApi`, 여기서 `npm run api:types`.
 - `src/lib/api/<기능>.ts`에 타입, API 함수, 쿼리 키(`roomKeys` 참고)를 둔다.
 - 호출은 `src/lib/api/client.ts`의 `request<T>()`로 한다. 경로는 `/api/...`만 된다 (같은 오리진, 타임아웃, 오류 변환 포함). 조회 함수는 `signal`을 받아 넘긴다.
 - 실패하면 `ApiError`(Problem Details의 `detail`, 필드 오류 포함)가 던져진다. 화면 메시지는 `errorMessage()`로 만든다.
