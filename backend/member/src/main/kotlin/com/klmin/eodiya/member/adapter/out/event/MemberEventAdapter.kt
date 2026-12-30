@@ -32,7 +32,7 @@ internal class MemberEventAdapter(private val outbox: Outbox) : PublishMemberEve
 internal class MemberTopicConfig {
 
     // 회원마다 마지막 이벤트만 남긴다. 사본을 두는 서비스가 언제든 처음부터 읽어 채울 수 있다.
-    // 탈퇴하거나 바꾼 닉네임이 오래 남지 않게 하루 안에 정리한다
+    // 탈퇴하거나 바꾸기 전의 닉네임은, 하루가 지난 뒤 그 파티션에 다음 이벤트가 오면 지워진다 (Kafka 는 쓰는 중인 조각을 정리하지 않는다)
     @Bean
     fun memberTopic() = TopicBuilder.name("eodiya.member")
         .partitions(3)

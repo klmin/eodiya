@@ -130,6 +130,15 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 
 PostgreSQL 은 `wal_level=logical` 로 띄우고 `max_slot_wal_keep_size` 로 상한을 둔다. 상한을 넘으면 복제 슬롯이 끊겨 그동안의 이벤트를 잃는다.
 
+member 의 슬롯이 끊겼다면 슬롯을 다시 만든 뒤(Debezium 이 붙으면서 만든다) 탈퇴를 다시 알린다. 놓치면 탈퇴한 사람이 방에 남는다. 이미 처리한 것이 다시 가도 괜찮다.
+
+```sql
+-- member 데이터베이스에서
+insert into outbox (id, aggregatetype, aggregateid, type, payload)
+select gen_random_uuid(), 'member', id, 'member-withdrawn.v1', json_build_object('memberId', id)
+from members where withdrawn_at is not null;
+```
+
 ## frontend
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
