@@ -14,6 +14,7 @@ export function App() {
       <Route element={<GuestOnly />}>
         <Route path="login" element={<AuthPage mode="login" />} />
         <Route path="signup" element={<AuthPage mode="signup" />} />
+        <Route path="reset-password" element={<AuthPage mode="reset" />} />
       </Route>
       <Route element={<MembersOnly />}>
         <Route index element={<HomePage />} />

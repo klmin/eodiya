@@ -34,6 +34,11 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수 (비밀)** | Secret으로 넣는다 |
 | `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `compose.yaml`이 자동 연결. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
 | `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 볼 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
+| `MAIL_PROVIDER` | mailpit | - | **필수**: `ses` 또는 `resend` | 인증 코드 메일을 보낼 서비스. `mailpit` 은 밖으로 보내지 않고 http://localhost:8025 에 모아 보여 준다 |
+| `MAIL_FROM` | (없음) | - | **필수** | 보내는 주소. 예: `어디야 <no-reply@example.com>`. SES 나 Resend 에서 도메인을 먼저 인증한다 |
+| `RESEND_API_KEY` | (없음) | - | `resend` 면 **필수 (비밀)** | |
+| `AWS_REGION` | (없음) | - | `ses` 면 필요할 수 있음 | SES 리전. 권한은 키 대신 EC2 인스턴스의 IAM 역할(`ses:SendEmail`)로 준다. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
+| `MAILPIT_URL` | http://localhost:8025 | - | - | `mailpit` 일 때만 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입·위치·메시지 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8080 | - | 선택 | API 포트 |
 | `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
@@ -68,6 +73,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | `BACKEND_PORT` | 8080 | 호스트에 여는 백엔드 포트 |
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
+| `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL |
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |
@@ -83,7 +89,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | `SPRING_DATASOURCE_*`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | `SPRING_DATASOURCE_*`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 

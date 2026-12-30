@@ -1,14 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-async function signUp(page: Page, nickname: string) {
-  await page.getByRole("link", { name: "가입하기" }).click();
-  // 이메일 칸은 로그인 화면에도 있어서, 가입 화면으로 바뀐 뒤에 입력한다
-  await expect(page.getByRole("button", { name: "가입하고 시작하기" })).toBeVisible();
-  await page.getByLabel("이메일").fill(`${crypto.randomUUID()}@example.com`);
-  await page.getByLabel("닉네임").fill(nickname);
-  await page.getByLabel("비밀번호").fill("correct-horse");
-  await page.getByRole("button", { name: "가입하고 시작하기" }).click();
-}
+import { signUp } from "./sign-up";
 
 test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, browser }) => {
   await page.goto("/");

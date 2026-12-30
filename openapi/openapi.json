@@ -301,6 +301,27 @@
         }
       }
     },
+    "/api/password-resets" : {
+      "post" : {
+        "tags" : [ "member-controller" ],
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/members" : {
       "post" : {
         "tags" : [ "member-controller" ],
@@ -351,6 +372,27 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/email-codes" : {
+      "post" : {
+        "tags" : [ "member-controller" ],
+        "operationId" : "requestEmailCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -713,6 +755,28 @@
         },
         "required" : [ "senderId", "senderNickname", "sentAt", "seq", "text" ]
       },
+      "ResetPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "code" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "code", "email", "newPassword" ]
+      },
       "SignUpRequest" : {
         "type" : "object",
         "properties" : {
@@ -731,9 +795,30 @@
             "type" : "string",
             "maxLength" : 20,
             "minLength" : 0
+          },
+          "code" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
           }
         },
-        "required" : [ "email", "nickname", "password" ]
+        "required" : [ "code", "email", "nickname", "password" ]
+      },
+      "EmailCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "SIGN_UP", "RESET_PASSWORD" ]
+          }
+        },
+        "required" : [ "email", "purpose" ]
       },
       "RoomListResponse" : {
         "type" : "object",

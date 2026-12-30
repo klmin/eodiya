@@ -5,6 +5,8 @@ import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.common.security.LoginSession
 import com.klmin.eodiya.member.application.port.`in`.AuthenticateUseCase
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
+import com.klmin.eodiya.member.application.port.`in`.RequestEmailCodeUseCase
+import com.klmin.eodiya.member.application.port.`in`.ResetPasswordUseCase
 import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -27,6 +29,8 @@ class MemberController(
     private val signUpUseCase: SignUpUseCase,
     private val authenticateUseCase: AuthenticateUseCase,
     private val getMembersUseCase: GetMembersUseCase,
+    private val requestEmailCodeUseCase: RequestEmailCodeUseCase,
+    private val resetPasswordUseCase: ResetPasswordUseCase,
     private val loginSession: LoginSession,
 ) {
 
@@ -35,6 +39,22 @@ class MemberController(
     @PostMapping("/members")
     @ResponseStatus(HttpStatus.CREATED)
     fun signUp(@Valid @RequestBody request: SignUpRequest): MemberResponse = MemberResponse.from(signUpUseCase.signUp(request.toCommand()))
+
+    /** 가입했는지와 상관없이 항상 같은 응답을 준다. 안내는 메일로 간다. */
+    @RateLimited("email-code", limit = 30, periodSeconds = 3600, by = RateLimited.Caller.ADDRESS)
+    @PostMapping("/email-codes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun requestEmailCode(@Valid @RequestBody request: EmailCodeRequest) {
+        requestEmailCodeUseCase.requestCode(request.email!!, request.purpose!!)
+    }
+
+    /** 비밀번호를 바꾸고 이 회원의 모든 기기를 로그아웃시킨다. */
+    @RateLimited("reset-password", limit = 30, periodSeconds = 3600, by = RateLimited.Caller.ADDRESS)
+    @PostMapping("/password-resets")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun resetPassword(@Valid @RequestBody request: ResetPasswordRequest) {
+        loginSession.closeAll(resetPasswordUseCase.resetPassword(request.toCommand()).id)
+    }
 
     @GetMapping("/me")
     fun me(@CurrentMemberId memberId: UUID): MemberResponse = MemberResponse.from(getMembersUseCase.getMember(memberId))

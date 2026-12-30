@@ -12,3 +12,8 @@ services:
     image: 'redis:8-alpine'
     ports:
       - '6379'
+  # 메일을 밖으로 보내지 않고 모아 보여 준다. http://localhost:8025
+  mailpit:
+    image: 'axllent/mailpit:v1.35'
+    ports:
+      - '8025:8025'

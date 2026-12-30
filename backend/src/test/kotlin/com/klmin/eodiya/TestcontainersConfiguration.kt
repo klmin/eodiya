@@ -1,8 +1,11 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
+import com.klmin.eodiya.member.application.port.out.EmailCodePort
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -17,4 +20,11 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection(name = "redis")
     fun redisContainer(): GenericContainer<*> = GenericContainer(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379)
+
+    @Bean
+    @Primary
+    fun testMailbox() = TestMailbox()
+
+    @Bean
+    fun testMembers(signUpUseCase: SignUpUseCase, emailCodePort: EmailCodePort) = TestMembers(signUpUseCase, emailCodePort)
 }

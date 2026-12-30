@@ -7,6 +7,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.authentication.logout.LogoutHandler
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
 import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.session.FindByIndexNameSessionRepository
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -16,6 +17,7 @@ class LoginSession(
     private val securityContextRepository: SecurityContextRepository,
     private val sessionAuthenticationStrategy: SessionAuthenticationStrategy,
     private val logoutHandler: LogoutHandler,
+    private val sessionRepository: FindByIndexNameSessionRepository<*>,
 ) {
 
     fun open(memberId: UUID, request: HttpServletRequest, response: HttpServletResponse) {
@@ -26,6 +28,9 @@ class LoginSession(
         SecurityContextHolder.setContext(context)
         securityContextRepository.saveContext(context, request, response)
     }
+
+    /** 이 회원이 로그인한 모든 기기를 로그아웃시킨다. 열려 있는 WebSocket 은 다음 점검 때 닫힌다. */
+    fun closeAll(memberId: UUID) = sessionRepository.findByPrincipalName(memberId.toString()).keys.forEach(sessionRepository::deleteById)
 
     fun close(request: HttpServletRequest, response: HttpServletResponse) {
         logoutHandler.logout(request, response, SecurityContextHolder.getContext().authentication)

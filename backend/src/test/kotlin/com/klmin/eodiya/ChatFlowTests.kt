@@ -6,8 +6,6 @@ import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
-import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
-import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
@@ -50,7 +48,7 @@ class ChatFlowTests {
     private lateinit var mockMvc: MockMvc
 
     @Autowired
-    private lateinit var signUpUseCase: SignUpUseCase
+    private lateinit var testMembers: TestMembers
 
     @Autowired
     private lateinit var openRoomUseCase: OpenRoomUseCase
@@ -188,7 +186,7 @@ class ChatFlowTests {
         assertThat(output.all).doesNotContain("비밀이야기")
     }
 
-    private fun member(nickname: String = "민"): UUID = signUpUseCase.signUp(SignUpCommand("${UUID.randomUUID()}@example.com", "correct-horse", nickname)).id
+    private fun member(nickname: String = "민"): UUID = testMembers.signUp(nickname)
 
     private fun room(owner: UUID): Room = openRoomUseCase.open(OpenRoomCommand(owner, "강남역")).room
 

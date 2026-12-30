@@ -19,5 +19,7 @@ internal class MemberPersistenceAdapter(
     // 조회 후 저장하면 동시에 온 같은 이메일을 놓친다. 유니크 제약에 맡기고 넣은 행이 있는지로 판단한다
     override fun saveIfEmailUnused(member: Member): Boolean = with(member) { repository.insertIfEmailUnused(id, email, passwordHash, nickname, createdAt) } == 1
 
+    override fun updatePasswordHash(id: UUID, passwordHash: String) = repository.updatePasswordHash(id, passwordHash)
+
     private fun MemberJpaEntity.toDomain() = Member.restore(id, email, passwordHash, nickname, createdAt)
 }

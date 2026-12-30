@@ -30,10 +30,17 @@ services:
       timeout: 3s
       retries: 30
 
+  # 메일을 밖으로 보내지 않고 모아 둔다. E2E 가 여기서 인증 코드를 읽는다
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
   backend:
     build: ./backend
     environment:
       SPRING_DATA_REDIS_HOST: redis
+      MAILPIT_URL: http://mailpit:8025
       # E2E 가 한 주소에서 계속 가입하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-app}
@@ -45,6 +52,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]

@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from "react-router";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { AuthForm } from "@/features/auth/auth-form";
+import { AuthForm, type AuthMode } from "@/features/auth/auth-form";
 import { safeNextPath, withNext } from "@/features/auth/next-path";
 
-export function AuthPage({ mode }: { mode: "login" | "signup" }) {
+export function AuthPage({ mode }: { mode: AuthMode }) {
   const [searchParams] = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
   const isLogin = mode === "login";
@@ -19,8 +19,16 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
           <AuthForm key={mode} mode={mode} />
         </CardContent>
       </Card>
+      {isLogin && (
+        <Link
+          className="text-center text-sm text-muted-foreground underline"
+          to={withNext("/reset-password", next)}
+        >
+          비밀번호를 잊었나요?
+        </Link>
+      )}
       <p className="text-center text-sm text-muted-foreground">
-        {isLogin ? "처음이신가요? " : "이미 가입했나요? "}
+        {isLogin ? "처음이신가요? " : mode === "signup" ? "이미 가입했나요? " : "기억나셨나요? "}
         <Link
           className="text-foreground underline"
           to={withNext(isLogin ? "/signup" : "/login", next)}

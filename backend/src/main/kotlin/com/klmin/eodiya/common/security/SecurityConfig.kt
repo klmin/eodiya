@@ -38,7 +38,7 @@ class SecurityConfig(private val jsonMapper: JsonMapper) {
         securityContextRepository: SecurityContextRepository,
     ): SecurityFilterChain = http
         .authorizeHttpRequests {
-            it.requestMatchers(HttpMethod.POST, "/api/members", "/api/session").permitAll()
+            it.requestMatchers(HttpMethod.POST, "/api/members", "/api/session", "/api/email-codes", "/api/password-resets").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error", "/actuator/**").permitAll()
                 .anyRequest().authenticated()
         }

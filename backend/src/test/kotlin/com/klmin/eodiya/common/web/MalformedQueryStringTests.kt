@@ -1,8 +1,7 @@
 package com.klmin.eodiya.common.web
 
+import com.klmin.eodiya.TestMembers
 import com.klmin.eodiya.TestcontainersConfiguration
-import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
-import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -29,7 +28,7 @@ class MalformedQueryStringTests {
     private var port: Int = 0
 
     @Autowired
-    private lateinit var signUpUseCase: SignUpUseCase
+    private lateinit var testMembers: TestMembers
 
     @Test
     fun malformedPercentEncodingIsBadRequest(output: CapturedOutput) {
@@ -50,7 +49,7 @@ class MalformedQueryStringTests {
     // 로그인 전이면 파라미터를 읽기 전에 401 로 끝나므로 로그인한 세션으로 보낸다
     private fun login(): String {
         val email = "${UUID.randomUUID()}@example.com"
-        signUpUseCase.signUp(SignUpCommand(email, "correct-horse", "민"))
+        testMembers.signUp(email = email)
         val response = RestClient.create("http://localhost:$port").post().uri("/api/session")
             .header("Cookie", "XSRF-TOKEN=t").header("X-XSRF-TOKEN", "t")
             .contentType(MediaType.APPLICATION_JSON)
