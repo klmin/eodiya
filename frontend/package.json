@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "api:types": "openapi-typescript ../openapi/openapi.json -o src/lib/api/schema.d.ts",
+    "api:types": "openapi-typescript ../openapi/core.json -o src/lib/api/schema/core.d.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",

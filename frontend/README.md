@@ -42,7 +42,7 @@ npx cap open android                    # 또는 ios (맥, Xcode)
 - `npm test` - Vitest
 - `npm run test:e2e` - Playwright (앱이 떠 있어야 함)
 - `npm run typecheck` - `tsc --noEmit`
-- `npm run api:types` - `../openapi/openapi.json`에서 `src/lib/api/schema.d.ts` 생성
+- `npm run api:types` - `../openapi/`에서 `src/lib/api/schema/` 생성
 
 ## 구조
 
@@ -72,7 +72,7 @@ src/
 │   └── api/
 │       ├── client.ts            # fetch 공통 (/api 경로만, 타임아웃, Problem Details -> ApiError)
 │       ├── rooms.ts             # 방 API, 쿼리 키(roomKeys), id/초대 코드 검증
-│       └── schema.d.ts          # OpenAPI에서 생성한 타입
+│       └── schema/              # OpenAPI에서 생성한 타입
 └── test/                        # Vitest 설정, renderWithQuery
 ```
 

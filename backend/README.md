@@ -11,8 +11,9 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 | 폴더 | 내용 |
 |---|---|
 | `gateway/` | 밖에서 들어온 `/api` 요청을 서비스로 나눠 보낸다. Spring Cloud Gateway. DB 가 없다 |
+| `common/` | API 서비스들이 같이 쓰는 기술 코드와 테스트 규칙. 혼자 실행되지 않는다 |
 | `core/` | 아직 나누지 않은 기능 모두 |
-| `buildSrc/` | 공통 빌드 규칙(`eodiya.service`)과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
+| `buildSrc/` | 공통 빌드 규칙과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
 
 `.env`, `compose.yaml`, `Dockerfile`, `otel-agent.properties` 는 서비스들이 같이 쓴다. `./gradlew` 명령은 모두 `backend/` 에서 돌린다.
 서비스 하나만 돌리려면 이름을 붙인다: `./gradlew :core:build`
@@ -35,7 +36,7 @@ com.klmin.eodiya
 └── common/                     # 기능 공통 (예외, 전역 예외 처리, 설정)
 ```
 
-규칙은 `HexagonalArchitectureTest`(ArchUnit)가 빌드 때 검사한다.
+규칙은 `ArchitectureTest`(ArchUnit)가 빌드 때 검사한다.
 
 - 기능 안에서는 `adapter -> application -> domain` 방향만 허용
 - 컨트롤러는 `port.in`만 사용 (서비스, `port.out` 직접 참조 X)
@@ -131,15 +132,15 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 ## 인증
 
-템플릿에는 인증이 없다. 붙일 때는 [docs/authentication.md](../docs/authentication.md)를 따른다.
-인증 정보는 adapter.in에서 꺼내 Command에 사용자 id로 넘기고, 서비스와 도메인은 Spring Security를 모른다 (`HexagonalArchitectureTest`가 검사).
+무엇이 어디에 있는지는 [docs/authentication.md](../docs/authentication.md).
+인증 정보는 adapter.in에서 꺼내 Command에 사용자 id로 넘기고, 서비스와 도메인은 Spring Security를 모른다 (`ArchitectureTest`가 검사).
 
 ## API 문서
 
 - Swagger UI: http://localhost:8090/swagger-ui.html (core 에 바로 붙는다. gateway 는 `/api` 만 넘긴다)
 - 스펙: http://localhost:8090/v3/api-docs (운영에서 끄려면 `API_DOCS_ENABLED=false`)
 
-`openapi/openapi.json`(저장소 루트)은 프론트 타입 생성에 쓰는 API 계약 파일이다.
+`openapi/<서비스>.json`(저장소 루트)은 프론트 타입 생성에 쓰는 API 계약 파일이다.
 API를 바꾸면 `./gradlew updateOpenApi`로 갱신해서 같이 커밋한다. 갱신하지 않으면 `OpenApiSpecTests`가 실패한다.
 
 ## Docker

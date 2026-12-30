@@ -13,9 +13,10 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 
 - `backend/` - Spring Boot 4.2, Kotlin 2.4 (JDK 25), Gradle(Kotlin DSL). 서비스마다 폴더가 하나이고 공통 빌드 규칙은 `buildSrc/` ([README](backend/README.md))
   - `gateway/` - 밖에서 들어온 `/api` 를 서비스로 나눠 보낸다. 업무 규칙과 데이터를 두지 않는다
+  - `common/` - API 서비스들이 같이 쓰는 기술 코드(오류 응답, 공통 Bean)와 테스트 규칙. 업무 규칙을 두지 않는다
   - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
-- `openapi/openapi.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
+- `openapi/<서비스>.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
 - `events/` - 서비스끼리 Kafka 로 주고받는 이벤트의 형식과 예시 ([README](events/README.md)). 이벤트를 더하거나 바꾸면 여기부터 고친다
 - `infra/events/` - outbox 를 읽어 Kafka 로 보내는 Debezium 설정
 - `docs/configuration.md` - 설정값 목록. 환경변수를 추가하거나 바꾸면 이 문서와 해당 `.env.example`도 같이 고친다
@@ -54,6 +55,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 새 기능은 나중에 떼어낼 수 있게 만든다. 다른 기능의 표를 조인하거나 외래 키로 가리키지 않는다. 이미 있는 것은 떼어낼 때 없앤다
 - 다른 기능에 일어난 일을 알릴 때는 직접 부르지 않고 이벤트를 내보낸다. 지금 답이 필요한 확인만 `port.in` 으로 부른다
 - 다른 서비스가 될 기능으로 가는 이벤트는 `Outbox.append`(데이터를 바꾸는 트랜잭션 안) → Kafka 로 보내고 `adapter/in/kafka` 에서 받는다. 토픽은 보내는 쪽이 보관 기간을 정해 만든다
+- 서비스는 다른 서비스의 코드에 의존하지 않는다. `common` 만 같이 쓴다. 어기면 빌드가 실패한다(`eodiya.service.gradle.kts`)
 - 받는 쪽은 보내는 쪽의 클래스를 쓰지 않고 필요한 필드만 읽는다. 양쪽 테스트가 `events/` 의 같은 예시를 쓴다
 - 좌표는 이벤트에 싣지 않는다
 
@@ -85,7 +87,7 @@ common/outbox/                       이벤트를 데이터와 같은 트랜잭�
 common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커밋 X)
 ```
 
-`HexagonalArchitectureTest`가 검사하는 규칙:
+`HexagonalRules`(`common` 의 testFixtures)를 서비스마다 `ArchitectureTest` 가 검사한다:
 
 - 기능 안에서는 `adapter -> application -> domain` 방향만
 - 컨트롤러(adapter.in)는 `port.in`만 사용. 서비스나 `port.out`을 직접 쓰지 않는다
@@ -141,13 +143,13 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 - 린트는 `npm run lint`(ESLint), 포맷은 Prettier(`npm run format`)
 - 테스트는 Vitest(`npm test`), 대상 파일 옆에 `*.test.ts(x)`. 화면 컴포넌트는 `src/test/render.tsx`의 `renderWithQuery`로 그린다. 화면 흐름은 Playwright(`e2e/`)로 확인
 - E2E는 루트 `compose.yaml`로 전체 스택을 띄우고 `npm run test:e2e`. 데이터가 쌓이므로 테스트마다 고유한 값을 쓴다
-- 백엔드 API 타입은 `src/lib/api/schema.d.ts`(생성 파일)에서 가져온다. 직접 고치지 않는다
+- 백엔드 API 타입은 `src/lib/api/schema/<서비스>.d.ts`(생성 파일)에서 가져온다. 직접 고치지 않는다
 
 ## API를 바꿀 때
 
 1. 백엔드 수정 후 `cd backend && ./gradlew updateOpenApi`
 2. `cd frontend && npm run api:types`
-3. `openapi/openapi.json`, `frontend/src/lib/api/schema.d.ts`를 코드와 같이 커밋
+3. `openapi/`, `frontend/src/lib/api/schema/`를 코드와 같이 커밋
 
 ## Git / PR
 

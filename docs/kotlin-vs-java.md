@@ -3,7 +3,7 @@
 > 템플릿에서 가져온 문서라 예시가 샘플 `Item` 기능이다. 이 저장소에는 그 코드가 없다.
 
 이 저장소는 [hexagonal-java-react-template](https://github.com/klmin/hexagonal-java-react-template)의 백엔드를 코틀린으로 옮긴 것이다.
-패키지 구조, API(`openapi/openapi.json`), 프론트, 인프라, ArchUnit 규칙은 같다. 같은 E2E 테스트가 두 백엔드에서 모두 통과한다.
+패키지 구조, API(`openapi/`), 프론트, 인프라, ArchUnit 규칙은 같다. 같은 E2E 테스트가 두 백엔드에서 모두 통과한다.
 
 두 저장소의 같은 파일을 나란히 열어 보면서 읽는 것을 추천한다. 코드 주석에도 "자바에서는 이렇게, 코틀린에서는 이래서 이렇게"를 적어 두었다.
 
@@ -20,7 +20,7 @@
 | `repository.findById(id).map(...)` | `repository.findByIdOrNull(id)?.let(...)` | `ItemPersistenceAdapter.kt` |
 | package-private | `internal` (모듈 단위라 더 넓다) | `ItemJpaEntity.kt` |
 | 생성자 + 필드 대입 | 주 생성자의 `private val` | `ItemService.kt` |
-| `new ArchCondition<>() { }` | `object : ArchCondition<...>() { }` | `HexagonalArchitectureTest.kt` |
+| `new ArchCondition<>() { }` | `object : ArchCondition<...>() { }` | `HexagonalRules.kt` |
 | try-with-resources | `.use { }` | `JooqCodegen.kt` |
 | `@MockitoBean`, `given().willReturn()` | `@MockkBean`, `every { } returns` | `ItemControllerTest.kt` |
 | `mockMvc.perform(post(...)).andExpect(status().isOk())` | `mockMvc.post(...) { }.andExpect { status { isOk() } }` | `ItemControllerTest.kt` |
@@ -39,7 +39,7 @@ import com.klmin.eodiya.item.application.port.`in`.CreateItemUseCase
 ```
 
 자바 버전과 구조를 똑같이 맞추려고 백틱을 썼다. 새 프로젝트라면 `port.inbound` / `port.outbound`로 이름을 바꾸는 것도 방법이다.
-그 경우 `HexagonalArchitectureTest`의 패키지 이름과 `AGENTS.md`도 같이 바꾼다. `out`은 예약어가 아니라 그대로 쓸 수 있다.
+그 경우 `HexagonalRules`의 패키지 이름과 `AGENTS.md`도 같이 바꾼다. `out`은 예약어가 아니라 그대로 쓸 수 있다.
 
 ### 2. 클래스는 기본이 final 이다
 

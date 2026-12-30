@@ -1,11 +1,9 @@
-package com.klmin.eodiya.architecture
+package com.klmin.eodiya.testing
 
 import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaMethodCall
 import com.tngtech.archunit.core.domain.JavaModifier
-import com.tngtech.archunit.core.importer.ImportOption
-import com.tngtech.archunit.junit.AnalyzeClasses
 import com.tngtech.archunit.junit.ArchTest
 import com.tngtech.archunit.lang.ArchCondition
 import com.tngtech.archunit.lang.ArchRule
@@ -29,6 +27,7 @@ import java.time.ZonedDateTime
 import kotlin.reflect.KVisibility
 
 /**
+ * 모든 API 서비스가 지키는 규칙. 서비스마다 ArchitectureTest 가 자기 코드에 돌린다.
  * 기능(feature) 패키지마다 domain <- application <- adapter 방향만 허용.
  * ArchUnit 은 컴파일된 바이트코드를 보므로 코틀린 코드에도 자바 버전 규칙이 그대로 적용된다.
  *
@@ -37,8 +36,7 @@ import kotlin.reflect.KVisibility
  * - companion object 는 ListMyRoomsQuery$Companion 같은 중첩 클래스가 된다. portsAreInterfaces 는 최상위 클래스만 본다
  * - internal 은 바이트코드에서 public 이라 ArchUnit 의 notBePublic() 으로 못 잡는다. kotlin-reflect 로 가시성을 읽는다
  */
-@AnalyzeClasses(packages = ["com.klmin.eodiya"], importOptions = [ImportOption.DoNotIncludeTests::class])
-class HexagonalArchitectureTest {
+class HexagonalRules {
 
     companion object {
         private const val ROOT = "com.klmin.eodiya"

@@ -1,0 +1,58 @@
+// 밖에 API 를 여는 서비스. API 계약(openapi/<서비스>.json)과 이벤트 예시(events/)를 테스트로 확인한다
+plugins {
+    id("eodiya.service")
+}
+
+dependencies {
+    implementation(project(":common"))
+    testImplementation(testFixtures(project(":common")))
+}
+
+tasks.withType<Test> {
+    systemProperty("openapi.spec", rootProject.file("../openapi/${project.name}.json").path)
+    // 서비스끼리 주고받는 이벤트의 예시. 테스트가 읽는다
+    inputs.dir(rootProject.file("../events")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("../openapi")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// openapi/<서비스>.json(API 계약)을 현재 코드 기준으로 다시 쓴다 (Docker 필요)
+tasks.register<Test>("updateOpenApi") {
+    group = "documentation"
+    description = "openapi/${project.name}.json 을 현재 API로 갱신한다"
+    testClassesDirs =
+        sourceSets.test
+            .get()
+            .output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter.includeTestsMatching("*OpenApiSpecTests")
+    systemProperty("openapi.update", "true")
+    outputs.upToDateWhen { false }
+    // Docker가 없으면 테스트가 skip되어 스펙을 갱신하지 못한 채 성공으로 끝나므로 실패시킨다
+    var updated = false
+    addTestListener(
+        object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) {}
+
+            override fun beforeTest(testDescriptor: TestDescriptor) {}
+
+            override fun afterTest(
+                testDescriptor: TestDescriptor,
+                result: TestResult,
+            ) {}
+
+            override fun afterSuite(
+                suite: TestDescriptor,
+                result: TestResult,
+            ) {
+                if (suite.parent == null) {
+                    updated = result.successfulTestCount > 0
+                }
+            }
+        },
+    )
+    doLast {
+        if (!updated) {
+            throw GradleException("openapi/${project.name}.json 을 갱신하지 못했습니다. Docker를 실행한 뒤 다시 실행하세요.")
+        }
+    }
+}

@@ -51,7 +51,7 @@ description: 백엔드에 새 기능(유스케이스)을 기능별 패키지 + �
 ```bash
 cd backend && ./gradlew build
 ```
-`HexagonalArchitectureTest`가 실패하면 의존 방향을 고친다. 테스트를 바꿔서 통과시키지 않는다.
+`ArchitectureTest`가 실패하면 의존 방향을 고친다. 테스트를 바꿔서 통과시키지 않는다.
 
 ## 8. 마무리
 - API를 추가하거나 바꿨으면 `./gradlew updateOpenApi` 후 `frontend`에서 `npm run api:types`. 두 생성 파일을 같이 커밋한다.
