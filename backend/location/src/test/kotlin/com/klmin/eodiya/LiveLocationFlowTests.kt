@@ -78,7 +78,7 @@ class LiveLocationFlowTests {
 
     @AfterEach
     fun recoverCore() {
-        core.down = false
+        core.failing = { false }
     }
 
     @Test
@@ -160,8 +160,9 @@ class LiveLocationFlowTests {
         friend.startSharing(roomId)
         friend.sendLocation(LAT)
 
+        val joinedAt = friend.vanish(roomId)
         core.rooms.remove(UUID.fromString(roomId))
-        participantsLeft(roomId, owner, friend)
+        friend.participantsLeft(roomId, joinedAt)
 
         await().until { friend.storedLocationTtl() == NO_KEY }
         assertThat(friend.call("GET", "/api/me/sharings").body()).isEqualTo("""{"sharings":[]}""")
@@ -377,13 +378,64 @@ class LiveLocationFlowTests {
         assertThat(owner.locationOf(friend, roomId)).isNotNull()
     }
 
+    // 예전에 나간 이벤트가 이제야(또는 다시) 와도 새로 켠 것을 끄지 않는다
+    @Test
+    fun lateLeavingDoesNotTurnOffTheNewSharing() {
+        val (owner, friend, roomId) = roomOfTwo()
+        owner.startSharing(roomId)
+        friend.startSharing(roomId)
+        val first = friend.vanish(roomId)
+        friend.join(roomId)
+        friend.startSharing(roomId)
+        friend.sendLocation(LAT)
+
+        friend.participantsLeft(roomId, first)
+        // 같은 토픽에서 순서대로 처리되므로, 뒤에 보낸 것이 끝나면 앞의 것도 끝났다
+        val marker = user()
+        val markerRoom = marker.openRoom()
+        marker.startSharing(markerRoom)
+        marker.participantsLeft(markerRoom, marker.vanish(markerRoom))
+        await().until { marker.call("GET", "/api/me/sharings").body().contains("\"sharings\":[]") }
+
+        assertThat(owner.locationOf(friend, roomId)).isNotNull()
+    }
+
+    // 나감 이벤트가 늦거나 빠졌는데 기기가 계속 보내는 경우
+    @Test
+    fun storesNothingForARoomThatWasLeft() {
+        val (_, friend, roomId) = roomOfTwo()
+        friend.startSharing(roomId)
+        friend.setDestination(roomId, LAT)
+        friend.vanish(roomId)
+
+        assertThat(friend.sendLocation(LAT).statusCode()).isEqualTo(409)
+        assertThat(friend.storedLocationTtl()).isEqualTo(NO_KEY)
+
+        // 다시 들어와도 예전 목적지에 도착했다고 말하지 않는다
+        friend.join(roomId)
+        assertThat(friend.sendLocation(LAT).statusCode()).isEqualTo(409)
+        assertThat(messages(roomId)).isEmpty()
+    }
+
+    @Test
+    fun failingToConfirmLeavesSharingOff() {
+        val (_, friend, roomId) = roomOfTwo()
+        var asked = 0
+        core.failing = { ++asked > 1 }
+
+        assertThat(friend.call("PUT", "/api/rooms/$roomId/sharing", SHARE).statusCode()).isEqualTo(503)
+
+        assertThat(asked).isGreaterThan(1)
+        assertThat(friend.call("GET", "/api/me/sharings").body()).contains("\"sharings\":[]")
+    }
+
     // 누가 방에 있는지 모르면 아무 위치도 내보내지 않는다
     @Test
     fun showsNothingWhileTheRoomCannotBeAsked() {
         val (owner, friend, roomId) = roomOfTwo()
         listOf(owner, friend).forEach { it.startSharing(roomId) }
         owner.sendLocation(LAT)
-        core.down = true
+        core.failing = { true }
 
         val response = friend.call("GET", "/api/rooms/$roomId/live")
 
@@ -427,8 +479,6 @@ class LiveLocationFlowTests {
 
     private fun messages(roomId: String): List<String> = core.rooms.getValue(UUID.fromString(roomId)).messages
 
-    private fun participantsLeft(roomId: String, vararg members: User) = publish("eodiya.room", "participants-left.v1", EventExamples.participantsLeft(UUID.fromString(roomId), members.map { it.id }))
-
     private fun publish(topic: String, type: String, payload: String) {
         val record = ProducerRecord(topic, "key", payload)
         record.headers().add("eventType", type.toByteArray())
@@ -453,9 +503,14 @@ class LiveLocationFlowTests {
             core.rooms.getValue(UUID.fromString(roomId)).participants[id] = clock.instant()
         }
 
+        /** 나갔지만 이벤트는 아직 오지 않았다. 끝난 참여가 언제 시작했는지 돌려준다. */
+        fun vanish(roomId: String): Instant = checkNotNull(core.rooms.getValue(UUID.fromString(roomId)).participants.remove(id))
+
+        fun participantsLeft(roomId: String, joinedAt: Instant) = publish("eodiya.room", "participants-left.v1", EventExamples.participantsLeft(UUID.fromString(roomId), id, joinedAt))
+
         fun leave(roomId: String) {
-            core.rooms.getValue(UUID.fromString(roomId)).participants.remove(id)
-            participantsLeft(roomId, this)
+            val joinedAt = vanish(roomId)
+            participantsLeft(roomId, joinedAt)
         }
 
         fun startSharing(roomId: String) = assertThat(call("PUT", "/api/rooms/$roomId/sharing", SHARE).statusCode()).isEqualTo(200)

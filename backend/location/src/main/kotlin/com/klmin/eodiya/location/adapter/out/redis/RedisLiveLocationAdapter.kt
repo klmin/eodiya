@@ -30,6 +30,10 @@ internal class RedisLiveLocationAdapter(private val redis: StringRedisTemplate) 
         redis.execute(STOP, keys(memberId), roomId.toString(), now.toEpochMilli().toString())
     }
 
+    override fun endParticipation(roomId: UUID, participant: Participant, now: Instant) {
+        redis.execute(END, keys(participant.memberId), roomId.toString(), now.toEpochMilli().toString(), participant.joinedAt.toString())
+    }
+
     override fun saveDestination(roomId: UUID, memberId: UUID, destination: Destination, now: Instant): Boolean = redis.execute(
         SAVE_DESTINATION,
         keys(memberId),
@@ -142,6 +146,18 @@ internal class RedisLiveLocationAdapter(private val redis: StringRedisTemplate) 
             """
             redis.call('HDEL', KEYS[1], ARGV[1])
             redis.call('HDEL', KEYS[3], ARGV[1])
+            return settle(tonumber(ARGV[2]))
+            """,
+        )
+
+        // 들어온 시각이 같을 때만 끈다
+        val END = script(
+            """
+            local sharing = redis.call('HGET', KEYS[1], ARGV[1])
+            if sharing and string.match(sharing, ' (.+)$') == ARGV[3] then
+              redis.call('HDEL', KEYS[1], ARGV[1])
+              redis.call('HDEL', KEYS[3], ARGV[1])
+            end
             return settle(tonumber(ARGV[2]))
             """,
         )

@@ -30,8 +30,9 @@ class FakeCore {
 
     val rooms = ConcurrentHashMap<UUID, Room>()
 
+    /** 물을 때마다 답하기 전에 부른다. true 면 실패한다. */
     @Volatile
-    var down = false
+    var failing: () -> Boolean = { false }
 
     private val key = ECKeyGenerator(Curve.P_256).keyIDFromThumbprint(true).generate()
     private val encoder = NimbusJwtEncoder(ImmutableJWKSet<SecurityContext>(JWKSet(key)))
@@ -55,7 +56,7 @@ class FakeCore {
         val (roomId, what) = exchange.requestURI.path.removePrefix("/internal/rooms/").split("/")
         val room = rooms[UUID.fromString(roomId)] ?: Room()
         when {
-            down -> exchange.answer(500, "")
+            failing() -> exchange.answer(500, "")
 
             exchange.requestHeaders.getFirst(InternalApiKey.HEADER) != "local-only" -> exchange.answer(401, "")
 

@@ -14,6 +14,9 @@ interface LiveLocationPort {
     /** 켠 방이 하나도 남지 않으면 위치도 같이 지우고, 남아 있으면 그 공유들이 끝나는 때까지만 위치를 둔다. */
     fun stopSharing(roomId: UUID, memberId: UUID, now: Instant)
 
+    /** 이 참여에서 켠 공유일 때만 끈다. 다시 들어와 새로 켠 것은 그대로 둔다. */
+    fun endParticipation(roomId: UUID, participant: Participant, now: Instant)
+
     /** 공유가 켜져 있지 않으면 저장하지 않고 false. */
     fun saveDestination(roomId: UUID, memberId: UUID, destination: Destination, now: Instant): Boolean
 

@@ -1,6 +1,7 @@
 package com.klmin.eodiya.testing
 
 import java.nio.file.Path
+import java.time.Instant
 import java.util.UUID
 import kotlin.io.path.readText
 
@@ -26,9 +27,10 @@ object EventExamples {
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
         .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())
 
-    fun participantsLeft(roomId: UUID, memberIds: List<UUID>): String = participantsLeft
+    fun participantsLeft(roomId: UUID, memberId: UUID, joinedAt: Instant): String = participantsLeft
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
-        .replace("\"019b0000-0000-7000-8000-000000000003\"", memberIds.joinToString { "\"$it\"" })
+        .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())
+        .replace("2026-12-30T10:00:00.123456Z", joinedAt.toString())
 
     private fun read(name: String) = Path.of("..", "..", "events", name).readText()
 }

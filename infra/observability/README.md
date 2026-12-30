@@ -3,7 +3,7 @@
 로컬 모니터링 스택. Alloy가 수집해서 Prometheus(메트릭), Loki(로그), Tempo(트레이스)에 넣고 Grafana로 본다.
 
 ```
-백엔드 서비스마다 (gateway, core, push)
+백엔드 서비스마다 (gateway, core, push, location)
  ├ /actuator/prometheus (관리 포트)  <- Alloy가 15초마다 가져감 -> Prometheus
  ├ OTLP 트레이스 (OTel Java 에이전트)       -> Alloy :4318 -> Tempo  (/actuator 요청 트레이스는 Alloy에서 버림)
  └ JSON 로그 파일 (LOG_FILE)               <- Alloy가 읽음 -> Loki
@@ -48,7 +48,7 @@ OTEL_TRACES_EXPORTER=otlp LOG_FILE='logs/${spring.application.name}.log' ./gradl
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `MANAGEMENT_PORT` | gateway 8081, core 8091, push 8101 | Actuator 관리 포트. 외부에 열지 않는다 |
+| `MANAGEMENT_PORT` | gateway 8081, core 8091, push 8101, location 8111 | Actuator 관리 포트. 외부에 열지 않는다 |
 | `OTEL_TRACES_EXPORTER` | none | `otlp`면 트레이스를 Alloy로 보낸다 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | http://localhost:4318 | Alloy OTLP HTTP 주소 |
 | `OTEL_TRACES_SAMPLER_ARG` | 1.0 | 트레이스를 만들 요청 비율 |

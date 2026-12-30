@@ -3,6 +3,7 @@ package com.klmin.eodiya
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.outbox.Outbox
+import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
@@ -52,6 +53,9 @@ class OutboxEventTests {
     private lateinit var joinRoomUseCase: JoinRoomUseCase
 
     @Autowired
+    private lateinit var getPresenceUseCase: GetPresenceUseCase
+
+    @Autowired
     private lateinit var leaveRoomUseCase: LeaveRoomUseCase
 
     @Autowired
@@ -99,14 +103,17 @@ class OutboxEventTests {
         val owner = testMembers.signUp("방장")
         val friend = testMembers.signUp("친구")
         val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        val ownerJoinedAt = joinedAt(room.id, owner)
         repeat(2) { joinRoomUseCase.join(room.inviteCode.value, friend) }
+        val first = joinedAt(room.id, friend)
         leaveRoomUseCase.leave(room.id, friend)
         joinRoomUseCase.join(room.inviteCode.value, friend)
+        val second = joinedAt(room.id, friend)
         manageRoomUseCase.removeParticipant(room.id, friend, owner)
         manageRoomUseCase.delete(room.id, owner)
 
         val joined = jsonMapper.readTree(EventExamples.participantJoined(room.id, friend))
-        val left = listOf(friend, friend, owner).map { jsonMapper.readTree(EventExamples.participantsLeft(room.id, listOf(it))) }
+        val left = listOf(friend to first, friend to second, owner to ownerJoinedAt).map { (id, joinedAt) -> jsonMapper.readTree(EventExamples.participantsLeft(room.id, id, joinedAt)) }
         assertThat(events("participant")).containsExactly(joined, left[0], joined, left[1], left[2])
     }
 
@@ -119,6 +126,9 @@ class OutboxEventTests {
         assertThat(events("test")).isEmpty()
         assertThatThrownBy { outbox.append("chat", UUID.randomUUID(), "test", mapOf("a" to 1)) }.isInstanceOf(IllegalStateException::class.java)
     }
+
+    // location 이 묻는 값과 이벤트의 값이 같아야 같은 참여인지 가릴 수 있다
+    private fun joinedAt(roomId: UUID, memberId: UUID) = getPresenceUseCase.getPresence(roomId).participants.single { it.memberId == memberId }.joinedAt
 
     private fun events(typePrefix: String): List<JsonNode> = jdbcClient.sql("select data from pg_logical_slot_get_changes('$SLOT', null, null)")
         .query { rs, _ -> rs.getString(1) }.list()

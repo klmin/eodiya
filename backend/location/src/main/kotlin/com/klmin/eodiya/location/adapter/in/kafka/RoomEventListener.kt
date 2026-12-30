@@ -2,6 +2,7 @@ package com.klmin.eodiya.location.adapter.`in`.kafka
 
 import com.klmin.eodiya.common.event.readEvent
 import com.klmin.eodiya.location.application.port.`in`.HandleRoomChangeUseCase
+import com.klmin.eodiya.location.domain.Participant
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.stereotype.Component
@@ -14,7 +15,7 @@ class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUse
     @KafkaListener(topics = ["eodiya.room"], groupId = "location")
     fun onRoom(record: ConsumerRecord<String, String>) {
         record.readEvent<Changed>("participant-joined.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
-        record.readEvent<Left>("participants-left.v1", jsonMapper)?.let { handleRoomChangeUseCase.left(it.roomId, it.memberIds) }
+        record.readEvent<Left>("participants-left.v1", jsonMapper)?.let { handleRoomChangeUseCase.left(it.roomId, it.participants) }
     }
 
     // 새 메시지가 왔다는 신호만 화면에 보낸다. 내용은 채팅 API 로 읽는다
@@ -25,5 +26,5 @@ class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUse
 
     private class Changed(val roomId: UUID)
 
-    private class Left(val roomId: UUID, val memberIds: List<UUID>)
+    private class Left(val roomId: UUID, val participants: List<Participant>)
 }

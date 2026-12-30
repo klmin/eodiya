@@ -94,12 +94,13 @@ class GatewayTests {
         assertThat(received).contains("uri=/api/echo").doesNotContain("forged")
     }
 
-    // HTTPS 는 앞에서 풀리므로 여기에는 http 로 온다. Origin 확인은 core 가 하니, 막지 않고 그대로 넘겨야 한다
+    // HTTPS 는 앞에서 풀리므로 여기에는 http 로 온다. Origin 확인은 location 이 하니, 막지 않고 그대로 넘겨야 한다
     @Test
     fun leavesTheOriginCheckOfWebSocketsToTheService() {
         raw(
-            "GET /api/socket HTTP/1.1",
+            "GET /api/ws/rooms/1 HTTP/1.1",
             "Host: eodiya.example",
+            "Cookie: EODIYA_SESSION=abc",
             "Origin: https://eodiya.example",
             "X-Forwarded-Proto: https",
             "Upgrade: websocket",
@@ -109,7 +110,15 @@ class GatewayTests {
         )
 
         assertThat(handshakes.poll(5, TimeUnit.SECONDS))
-            .contains("origin=https://eodiya.example", "host=eodiya.example", "x-forwarded-proto=https")
+            .contains("origin=https://eodiya.example", "host=eodiya.example", "x-forwarded-proto=https", "authorization=Bearer signed-GET-null")
+    }
+
+    // 신원 없이 core 로 새는 위치 경로가 없어야 한다
+    @Test
+    fun sendsEveryLocationPathWithAnIdentity() {
+        listOf("/api/rooms/1/live", "/api/rooms/1/sharing", "/api/rooms/1/sharing/destination", "/api/rooms/1/nearby", "/api/me/sharings", "/api/me/location").forEach {
+            assertThat(raw("GET $it HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc")).contains("uri=$it", "authorization=Bearer signed-GET-null")
+        }
     }
 
     @Test
@@ -125,6 +134,8 @@ class GatewayTests {
     fun opensOnlyTheApi() {
         assertThat(get("/actuator/health").statusCode()).isEqualTo(404)
         assertThat(get("/v3/api-docs").statusCode()).isEqualTo(404)
+        assertThat(get("/internal/identity").statusCode()).isEqualTo(404)
+        assertThat(get("/internal/rooms/1/presence").statusCode()).isEqualTo(404)
     }
 
     @Test
@@ -153,6 +164,8 @@ class GatewayTests {
             val echo = HttpHandler { exchange -> exchange.answer(200, (exchange.headerLines() + "uri=${exchange.requestURI}").joinToString("\n")) }
             createContext("/api/echo", echo)
             createContext("/api/push/echo", echo)
+            createContext("/api/rooms/", echo)
+            createContext("/api/me/", echo)
             createContext("/internal/identity") { exchange ->
                 if (exchange.requestHeaders.getFirst("Cookie") == "EODIYA_SESSION=abc") {
                     exchange.responseHeaders.add("Set-Cookie", "XSRF-TOKEN=new")
@@ -162,7 +175,7 @@ class GatewayTests {
                     exchange.answer(401, "로그인 필요")
                 }
             }
-            createContext("/api/socket") { exchange ->
+            createContext("/api/ws/") { exchange ->
                 handshakes += exchange.headerLines()
                 exchange.sendResponseHeaders(400, -1)
                 exchange.close()
@@ -182,7 +195,7 @@ class GatewayTests {
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
-            listOf("CORE_URL", "PUSH_URL").forEach { registry.add(it) { "http://127.0.0.1:${service.address.port}" } }
+            listOf("CORE_URL", "PUSH_URL", "LOCATION_URL").forEach { registry.add(it) { "http://127.0.0.1:${service.address.port}" } }
         }
 
         @JvmStatic

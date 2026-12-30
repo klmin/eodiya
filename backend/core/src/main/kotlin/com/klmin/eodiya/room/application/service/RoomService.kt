@@ -95,7 +95,7 @@ class RoomService(
 
     private fun Room.removeLeaving(memberId: UUID) {
         leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(this)
-        events.left(id, listOf(memberId))
+        events.left(id, participants.filter { it.memberId == memberId })
         log.info("room left: id={}", id)
     }
 
@@ -104,15 +104,16 @@ class RoomService(
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
         room.requireOwner(requesterId)
         saveRoomPort.delete(room)
-        events.left(roomId, room.participants.map { it.memberId })
+        events.left(roomId, room.participants)
         log.info("room deleted: id={}", roomId)
     }
 
     @Transactional
     override fun removeParticipant(roomId: UUID, memberId: UUID, requesterId: UUID): RoomDetailResult {
-        val removed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).remove(memberId, requesterId)
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
+        val removed = room.remove(memberId, requesterId)
         saveRoomPort.update(removed)
-        events.left(roomId, listOf(memberId))
+        events.left(roomId, room.participants.filter { it.memberId == memberId })
         log.info("participant removed: roomId={}", roomId)
         return removed.toDetail()
     }

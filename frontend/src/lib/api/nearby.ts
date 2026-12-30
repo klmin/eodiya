@@ -1,6 +1,6 @@
 import { request } from "./client";
 import { isRoomId } from "./rooms";
-import type { components } from "./schema/core";
+import type { components } from "./schema/location";
 
 export type Nearby = components["schemas"]["NearbyResponse"];
 export type Place = components["schemas"]["PlaceResponse"];

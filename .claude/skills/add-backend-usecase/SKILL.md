@@ -45,7 +45,7 @@ description: 백엔드에 새 기능(유스케이스)을 기능별 패키지 + �
 - `events/<이름>.v1.json` 에 예시를 만들고 `events/README.md` 표에 더한다. 좌표는 싣지 않는다.
 - 보내기: `port.out` + `adapter/out/event/` 에서 `Outbox.append`. 토픽은 `NewTopic` Bean 으로 만들고 보관 기간을 정한다 (`chat` 참고).
 - 받기: `adapter/in/kafka/` 의 `@KafkaListener`. 읽지 못하는 이벤트는 내용 없이 로그만 남기고 넘어간다 (`push` 참고).
-- 테스트: 보내는 쪽은 `MessageEventTests`, 받는 쪽은 `PushFlowTests` 처럼 같은 예시로.
+- 테스트: 보내는 쪽은 `OutboxEventTests`, 받는 쪽은 `PushFlowTests` 처럼 같은 예시로.
 
 ## 7. 검증
 ```bash

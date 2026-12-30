@@ -2,6 +2,7 @@ package com.klmin.eodiya.location.application.service
 
 import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.error.UnavailableException
 import com.klmin.eodiya.location.application.LiveRoomNotFoundException
 import com.klmin.eodiya.location.application.port.`in`.HandleRoomChangeUseCase
 import com.klmin.eodiya.location.application.port.`in`.ShareLocationUseCase
@@ -14,6 +15,7 @@ import com.klmin.eodiya.location.domain.Coordinate
 import com.klmin.eodiya.location.domain.Destination
 import com.klmin.eodiya.location.domain.LiveRoom
 import com.klmin.eodiya.location.domain.LiveView
+import com.klmin.eodiya.location.domain.Participant
 import com.klmin.eodiya.location.domain.Sharing
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -39,11 +41,14 @@ class LiveLocationService(
         val expiresAt = command.period.expiresAt(now, zoneOf(command.timeZone))
         val sharing = Sharing(command.roomId, command.memberId, joinedAt, expiresAt)
         liveLocationPort.startSharing(sharing, now)
-        // 켜는 사이에 방을 나갔다면 나감 이벤트의 정리가 이미 지나갔을 수 있어 여기서 되돌린다
-        if (joinedAt(command.roomId, command.memberId) != joinedAt) {
-            liveLocationPort.stopSharing(command.roomId, command.memberId, clock.instant())
-            throw LiveRoomNotFoundException()
+        // 켜는 사이에 방을 나갔다면 나감 이벤트의 정리가 이미 지나갔을 수 있어 여기서 되돌린다. 묻지 못했을 때도 켜진 채로 두지 않는다
+        var stillHere = false
+        try {
+            stillHere = joinedAt(command.roomId, command.memberId) == joinedAt
+        } finally {
+            if (!stillHere) stop(command.roomId, command.memberId)
         }
+        if (!stillHere) throw LiveRoomNotFoundException()
         notifyLiveRoomPort.changed(command.roomId)
         return sharing
     }
@@ -62,10 +67,22 @@ class LiveLocationService(
     override fun getActiveSharings(memberId: UUID): List<Sharing> = liveLocationPort.findActiveSharings(memberId, clock.instant())
 
     override fun updateLocation(memberId: UUID, deviceId: String, coordinate: Coordinate) {
+        forgetEndedParticipations(memberId)
         val rooms = liveLocationPort.saveIfSharing(memberId, coordinate, clock.instant())
         if (rooms.isEmpty()) throw ConflictException("위치 공유가 꺼져 있습니다.")
         rooms.keys.forEach(notifyLiveRoomPort::changed)
         rooms.forEach { (roomId, destination) -> if (destination?.isReachedBy(coordinate, deviceId) == true) arrive(roomId, memberId, destination) }
+    }
+
+    // 나감 이벤트가 늦거나 빠져도, 나간 방 때문에 위치를 저장하거나 예전 목적지에 도착했다고 말하지 않는다
+    private fun forgetEndedParticipations(memberId: UUID) = getActiveSharings(memberId).forEach { sharing ->
+        val joinedAt = try {
+            joinedAt(sharing.roomId, memberId)
+        } catch (_: UnavailableException) {
+            // 모르면 끄지 않는다. 보여 줄 때도 묻지 못하므로 그동안 위치가 나가지는 않는다
+            return@forEach
+        }
+        if (joinedAt != sharing.joinedAt) liveLocationPort.endParticipation(sharing.roomId, Participant(memberId, sharing.joinedAt), clock.instant())
     }
 
     // 먼저 끈 한 번만 알린다. 알리는 데 실패하더라도 도착한 뒤에 계속 공유되는 것보다 낫다
@@ -90,8 +107,8 @@ class LiveLocationService(
 
     override fun changed(roomId: UUID) = notifyLiveRoomPort.changed(roomId)
 
-    override fun left(roomId: UUID, memberIds: List<UUID>) {
-        memberIds.forEach { liveLocationPort.stopSharing(roomId, it, clock.instant()) }
+    override fun left(roomId: UUID, participants: List<Participant>) {
+        participants.forEach { liveLocationPort.endParticipation(roomId, it, clock.instant()) }
         notifyLiveRoomPort.changed(roomId)
     }
 
