@@ -3,6 +3,7 @@
 ## 스킬
 
 - `add-backend-usecase` - 백엔드 기능 추가
+- `add-service` - 새 백엔드 서비스 추가
 - `add-frontend-feature` - 백엔드 API를 쓰는 화면 추가
 - `verify` - 백엔드, 프론트 전체 검증
 - `ship-pr` - 커밋, PR, 머지 절차
