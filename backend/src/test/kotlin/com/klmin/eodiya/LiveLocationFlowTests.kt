@@ -16,6 +16,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.data.redis.core.script.RedisScript
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -223,6 +224,69 @@ class LiveLocationFlowTests {
     }
 
     @Test
+    fun arrivingTellsTheRoomOnceAndTurnsSharingOff(output: CapturedOutput) {
+        val (owner, friend, roomId) = roomOfTwo()
+        val otherRoom = owner.openRoom().id()
+        assertThat(owner.setDestination(roomId, LAT).statusCode()).isEqualTo(409)
+        owner.startSharing(roomId)
+        owner.startSharing(otherRoom)
+        friend.startSharing(roomId)
+        assertThat(owner.setDestination(roomId, LAT).statusCode()).isEqualTo(204)
+
+        // 정한 사람에게만 보인다
+        assertThat(owner.call("GET", "/api/me/sharings").body()).contains("destination", LAT.toString())
+        owner.sendLocation(LAT + 0.1)
+        listOf("/api/rooms/$roomId/live", "/api/me/sharings").forEach { assertThat(friend.call("GET", it).body()).doesNotContain(LAT.toString()) }
+        assertThat(friend.messages(roomId)).isEmpty()
+
+        // 목적지에 켜 둔 다른 기기가 보낸 위치는 도착이 아니다
+        assertThat(login(owner).sendLocation(LAT).statusCode()).isEqualTo(204)
+        assertThat(friend.messages(roomId)).isEmpty()
+
+        // 거의 동시에 여러 번 보내도 한 번만 알린다
+        Executors.newFixedThreadPool(4).use { pool ->
+            (1..8).map { pool.submit { owner.sendLocation(LAT) } }.forEach { it.get(10, TimeUnit.SECONDS) }
+        }
+        assertThat(friend.messages(roomId)).singleElement().asString().contains("도착")
+        assertThat(friend.locationOf(owner, roomId)).isNull()
+        assertThat(owner.sharedRooms()).containsExactly(otherRoom)
+        assertThat(redis.hasKey("eodiya:destination:${owner.id}")).isFalse()
+        assertThat(output.all).doesNotContain(LAT.toString())
+    }
+
+    @Test
+    fun destinationDisappearsWithTheSharing() {
+        val owner = user()
+        val roomId = owner.openRoom().id()
+        fun destinationTtl(room: String = roomId) = redis.execute(HTTL, listOf("eodiya:destination:${owner.id}"), room)
+        owner.startSharing(roomId)
+        owner.setDestination(roomId, LAT)
+        assertThat(destinationTtl()).isBetween(3_500, 3_600)
+
+        owner.call("DELETE", "/api/rooms/$roomId/sharing/destination")
+        assertThat(destinationTtl()).isEqualTo(NO_KEY)
+        owner.setDestination(roomId, LAT)
+        owner.call("DELETE", "/api/rooms/$roomId/sharing")
+        assertThat(destinationTtl()).isEqualTo(NO_KEY)
+
+        // 끝나지 않는 다른 방이 있어도 이 방의 공유보다 오래 남지 않는다
+        val untilOff = owner.openRoom().id()
+        owner.call("PUT", "/api/rooms/$untilOff/sharing", """{"period":"UNTIL_OFF","timeZone":"Asia/Seoul"}""")
+        owner.startSharing(roomId)
+        owner.setDestination(roomId, LAT)
+        owner.setDestination(untilOff, LAT)
+        assertThat(destinationTtl()).isBetween(3_500, 3_600)
+        assertThat(destinationTtl(untilOff)).isBetween(86_300, 86_400)
+        listOf(roomId, untilOff).forEach { owner.call("DELETE", "/api/rooms/$it/sharing") }
+
+        // 다시 켜면 목적지 없이 시작한다
+        owner.startSharing(roomId)
+        owner.sendLocation(LAT)
+        assertThat(owner.sharedRooms()).containsExactly(roomId)
+        assertThat(owner.messages(roomId)).isEmpty()
+    }
+
+    @Test
     fun socketPushesOnlyWhatTheViewerMaySee() {
         val (owner, friend, roomId) = roomOfTwo()
         val socket = friend.connect(roomId)
@@ -310,13 +374,19 @@ class LiveLocationFlowTests {
 
     private fun user(): User {
         val email = "${UUID.randomUUID()}@example.com"
-        val id = testMembers.signUp(email = email)
-        val login = User(id, "").call("POST", "/api/session", """{"email":"$email","password":"correct-horse"}""")
-        val session = login.headers().allValues("Set-Cookie").first { it.startsWith("EODIYA_SESSION=") }.substringBefore(";")
-        return User(id, session)
+        return login(testMembers.signUp(email = email), email)
     }
 
-    private inner class User(val id: UUID, private val session: String) {
+    /** 같은 회원이 다른 기기로 로그인한다. */
+    private fun login(user: User) = login(user.id, user.email)
+
+    private fun login(id: UUID, email: String): User {
+        val login = User(id, "").call("POST", "/api/session", """{"email":"$email","password":"correct-horse"}""")
+        val session = login.headers().allValues("Set-Cookie").first { it.startsWith("EODIYA_SESSION=") }.substringBefore(";")
+        return User(id, session, email)
+    }
+
+    private inner class User(val id: UUID, private val session: String, val email: String = "") {
         fun call(method: String, path: String, body: String? = null): HttpResponse<String> = http.send(
             HttpRequest.newBuilder(URI("http://localhost:$port$path"))
                 .header("Cookie", "XSRF-TOKEN=t; $session")
@@ -336,6 +406,12 @@ class LiveLocationFlowTests {
         fun sendLocation(latitude: Double) = call("PUT", "/api/me/location", """{"latitude":$latitude,"longitude":127.0276,"accuracy":10}""")
 
         fun locationOf(other: User, roomId: String): JsonNode? = jsonMapper.readTree(call("GET", "/api/rooms/$roomId/live").body()).participant(other).location()
+
+        fun setDestination(roomId: String, latitude: Double) = call("PUT", "/api/rooms/$roomId/sharing/destination", """{"latitude":$latitude,"longitude":127.0276}""")
+
+        fun sharedRooms(): List<String> = jsonMapper.readTree(call("GET", "/api/me/sharings").body())["sharings"].toList().map { it["roomId"].asString() }
+
+        fun messages(roomId: String): List<String> = jsonMapper.readTree(call("GET", "/api/rooms/$roomId/messages?after=0").body())["messages"].toList().map { it["text"].asString() }
 
         fun storedLocationTtl(): Long = redis.getExpire("eodiya:location:$id")!!
 
@@ -389,6 +465,7 @@ class LiveLocationFlowTests {
     private companion object {
         const val LAT = 37.49791
         const val SHARE = """{"period":"ONE_HOUR","timeZone":"Asia/Seoul"}"""
+        val HTTL: RedisScript<Long> = RedisScript.of("return redis.call('HTTL', KEYS[1], 'FIELDS', 1, ARGV[1])[1]", Long::class.javaObjectType)
         const val NO_KEY = -2L
         const val POLICY_VIOLATION = 1008
     }

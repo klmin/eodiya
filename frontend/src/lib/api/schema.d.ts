@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/sharing/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setDestination"];
+        post?: never;
+        delete: operations["clearDestination"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages/read": {
         parameters: {
             query?: never;
@@ -349,6 +365,12 @@ export interface components {
             period: "ONE_HOUR" | "TODAY" | "UNTIL_OFF";
             timeZone: string;
         };
+        DestinationResponse: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
         SharingResponse: {
             /** Format: uuid */
             roomId: string;
@@ -357,6 +379,14 @@ export interface components {
              * @description null 이면 끌 때까지
              */
             expiresAt?: string | null;
+            /** @description 도착하면 알리려고 내가 정한 곳. 남에게는 보이지 않는다 */
+            destination?: components["schemas"]["DestinationResponse"];
+        };
+        DestinationRequest: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
         };
         MarkReadRequest: {
             /** Format: int64 */
@@ -586,6 +616,50 @@ export interface operations {
         };
     };
     stopSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clearDestination: {
         parameters: {
             query?: never;
             header?: never;

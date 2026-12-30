@@ -71,7 +71,16 @@ test("서로 켠 동안에만 위치가 보인다", async ({ browser }) => {
   await friend.getByRole("button", { name: "모두 끄기" }).click();
   await expect(friendRow).toContainText("공유 꺼짐");
   await expect(owner.getByRole("heading", { name: "2명의 중간 지점" })).toBeHidden();
-  await expect(owner.getByRole("region", { name: "지도" })).toBeVisible();
+  const map = owner.getByRole("region", { name: "지도" });
+  await expect(map).toBeVisible();
+
+  // 지도의 가운데(둘의 중간이었던 곳)를 목적지로 정하고 그리로 가면, 방에 알리고 공유가 꺼진다
+  await owner.getByRole("button", { name: "목적지 정하기" }).click();
+  await map.click();
+  await expect(map.getByText("🏁 목적지")).toBeVisible();
+  await ownerContext.setGeolocation({ latitude: 37.4992, longitude: 127.0276 });
+  await expect(friend.getByRole("log")).toContainText("도착했어요", { timeout: 15_000 });
+  await expect(map).toBeHidden();
   expect(workerErrors).toEqual([]);
   await ownerContext.close();
   await friendContext.close();

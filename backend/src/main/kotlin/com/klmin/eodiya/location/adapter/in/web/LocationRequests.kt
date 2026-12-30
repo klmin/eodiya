@@ -2,6 +2,7 @@ package com.klmin.eodiya.location.adapter.`in`.web
 
 import com.klmin.eodiya.location.application.port.`in`.StartSharingCommand
 import com.klmin.eodiya.location.domain.Coordinate
+import com.klmin.eodiya.location.domain.Destination
 import com.klmin.eodiya.location.domain.SharingPeriod
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -23,4 +24,13 @@ data class UpdateLocationRequest(
     fun toCoordinate() = Coordinate(latitude!!, longitude!!, accuracy!!)
 
     override fun toString() = "UpdateLocationRequest(****)"
+}
+
+data class DestinationRequest(
+    @field:NotNull val latitude: Double?,
+    @field:NotNull val longitude: Double?,
+) {
+    fun toDestination(deviceId: String) = Destination(latitude!!, longitude!!, deviceId)
+
+    override fun toString() = "DestinationRequest(****)"
 }

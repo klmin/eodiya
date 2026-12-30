@@ -11,10 +11,18 @@ import java.util.UUID
 data class SharingResponse(
     @field:Schema(requiredMode = REQUIRED) val roomId: UUID,
     @field:Schema(types = ["string", "null"], format = "date-time", description = "null 이면 끌 때까지") val expiresAt: Instant?,
+    @field:Schema(description = "도착하면 알리려고 내가 정한 곳. 남에게는 보이지 않는다") val destination: DestinationResponse?,
 ) {
     companion object {
-        fun from(sharing: Sharing) = SharingResponse(sharing.roomId, sharing.expiresAt)
+        fun from(sharing: Sharing) = SharingResponse(sharing.roomId, sharing.expiresAt, sharing.destination?.let { DestinationResponse(it.latitude, it.longitude) })
     }
+}
+
+data class DestinationResponse(
+    @field:Schema(requiredMode = REQUIRED) val latitude: Double,
+    @field:Schema(requiredMode = REQUIRED) val longitude: Double,
+) {
+    override fun toString() = "DestinationResponse(****)"
 }
 
 data class SharingListResponse(@field:Schema(requiredMode = REQUIRED) val sharings: List<SharingResponse>)

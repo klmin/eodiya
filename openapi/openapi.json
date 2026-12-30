@@ -63,6 +63,54 @@
         }
       }
     },
+    "/api/rooms/{roomId}/sharing/destination" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "setDestination",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DestinationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "clearDestination",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/read" : {
       "put" : {
         "tags" : [ "chat-controller" ],
@@ -717,6 +765,20 @@
         },
         "required" : [ "period", "timeZone" ]
       },
+      "DestinationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
       "SharingResponse" : {
         "type" : "object",
         "properties" : {
@@ -728,9 +790,27 @@
             "type" : [ "string", "null" ],
             "format" : "date-time",
             "description" : "null 이면 끌 때까지"
+          },
+          "destination" : {
+            "$ref" : "#/components/schemas/DestinationResponse",
+            "description" : "도착하면 알리려고 내가 정한 곳. 남에게는 보이지 않는다"
           }
         },
         "required" : [ "roomId" ]
+      },
+      "DestinationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
       },
       "MarkReadRequest" : {
         "type" : "object",

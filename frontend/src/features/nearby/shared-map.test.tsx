@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { type Destination, getMySharings, saveDestination } from "@/lib/api/live";
 import { getNearby, type Nearby } from "@/lib/api/nearby";
 import { renderWithQuery } from "@/test/render";
 
@@ -10,10 +11,21 @@ import { SharedMap } from "./shared-map";
 
 vi.mock("@/lib/api/nearby", () => ({ getNearby: vi.fn() }));
 vi.mock("@/features/location/room-map", () => ({
-  default: ({ people }: { people: { name: string }[] }) => (
-    <p>지도: {people.map((p) => p.name).join()}</p>
+  default: ({ people, onPick }: { people: { name: string }[]; onPick?: (p: object) => void }) => (
+    <>
+      <p>지도: {people.map((p) => p.name).join()}</p>
+      {onPick && (
+        <button onClick={() => onPick({ latitude: 37.4, longitude: 127.1 })}>지도 누르기</button>
+      )}
+    </>
   ),
 }));
+vi.mock("@/lib/api/live", () => ({
+  sharingKey: ["sharings"],
+  getMySharings: vi.fn(),
+  saveDestination: vi.fn(),
+}));
+const save = vi.mocked(saveDestination);
 const get = vi.mocked(getNearby);
 
 const me = { id: "a", name: "나", latitude: 37.498, longitude: 127.027 };
@@ -36,7 +48,18 @@ const NEARBY: Nearby = {
   ],
 };
 
-beforeEach(() => void get.mockReset().mockResolvedValue(NEARBY));
+let destination: Destination | null;
+beforeEach(() => {
+  destination = null;
+  get.mockReset().mockResolvedValue(NEARBY);
+  vi.mocked(getMySharings).mockImplementation(() =>
+    Promise.resolve([{ roomId: "room", destination: destination ?? undefined }]),
+  );
+  save.mockReset().mockImplementation((_, next) => {
+    destination = next;
+    return Promise.resolve();
+  });
+});
 
 it("누르기 전에는 찾지 않고, 누르면 중간 지점의 날씨와 장소를 보여 준다", async () => {
   renderWithQuery(<SharedMap roomId="room" myId="a" people={[me, friend]} />);
@@ -97,4 +120,23 @@ it("지도에 없는 사람이 섞인 결과는 보여 주지 않는다", async 
 
   expect(await screen.findByText(/공유 중인 사람이 바뀌었어요/)).toBeInTheDocument();
   expect(screen.getByText("지도: 나,친구")).toBeInTheDocument();
+});
+
+it("지도나 장소에서 목적지를 정하고 지운다", async () => {
+  renderWithQuery(<SharedMap roomId="room" myId="a" people={[me, friend]} />);
+  await screen.findByText("지도: 나,친구");
+  expect(screen.queryByRole("button", { name: "지도 누르기" })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "목적지 정하기" }));
+  await userEvent.click(screen.getByRole("button", { name: "지도 누르기" }));
+  expect(save).toHaveBeenLastCalledWith("room", { latitude: 37.4, longitude: 127.1 });
+  expect(await screen.findByText("지도: 나,친구,🏁 목적지")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "지도 누르기" })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "지우기" }));
+  expect(await screen.findByText("지도: 나,친구")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "중간 지점 찾기" }));
+  await userEvent.click(await screen.findByRole("button", { name: "목적지로" }));
+  expect(save).toHaveBeenLastCalledWith("room", { latitude: 37.4992, longitude: 127.0321 });
 });
