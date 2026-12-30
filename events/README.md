@@ -11,6 +11,7 @@
 | [`member-withdrawn.v1`](member-withdrawn.v1.json) | `eodiya.member` | 회원 id | member | room | 탈퇴했다. 모든 방에서 나가고 이름을 지운다. 이 뒤로 그 회원의 이벤트는 없다 |
 | [`participant-joined.v1`](participant-joined.v1.json) | `eodiya.room` (7일 보관) | 방 id | room | location | 방에 새로 들어왔다. 이미 있는 사람이 링크를 다시 누른 것은 알리지 않는다 |
 | [`participants-left.v1`](participants-left.v1.json) | `eodiya.room` | 방 id | room | location | 나감, 내보냄, 방 삭제, 탈퇴로 방에서 빠졌다. 방이 없어지면 모두가 들어간다. `joinedAt` 은 끝난 참여가 언제 시작한 것인지. 다시 들어온 뒤의 것과 가린다 |
+| [`visibility-changed.v1`](visibility-changed.v1.json) | `eodiya.room` | 방 id | room | location | 같은 방의 누가 누구를 차단했거나 풀었다. 열려 있는 화면을 다시 계산한다. 누구인지는 싣지 않는다 |
 
 - 헤더: `id`(이벤트 id), `eventType`(`message-sent.v1`)
 - 보내기: 데이터를 바꾸는 트랜잭션에서 `Outbox.append` 를 부른다. 토픽은 보내는 쪽이 `NewTopic` Bean 으로 만든다. 자동으로 생기지 않는다

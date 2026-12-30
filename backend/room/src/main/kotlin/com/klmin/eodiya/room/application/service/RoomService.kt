@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.application.service
 
+import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
@@ -15,6 +16,7 @@ import com.klmin.eodiya.room.application.port.`in`.NextMessageResult
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.PresenceResult
+import com.klmin.eodiya.room.application.port.`in`.RefreshRoomsUseCase
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
 import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
@@ -25,6 +27,7 @@ import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -36,6 +39,7 @@ class RoomService(
     private val loadRoomPort: LoadRoomPort,
     private val saveRoomPort: SaveRoomPort,
     private val getMembersUseCase: GetMembersUseCase,
+    private val getBlocksUseCase: GetBlocksUseCase,
     private val events: PublishRoomEventPort,
     private val clock: Clock,
 ) : OpenRoomUseCase,
@@ -44,6 +48,7 @@ class RoomService(
     LeaveRoomUseCase,
     ManageRoomUseCase,
     GetPresenceUseCase,
+    RefreshRoomsUseCase,
     MessageSequenceUseCase {
 
     @Transactional
@@ -52,10 +57,10 @@ class RoomService(
         val room = Room.open(newId(), command.name, command.ownerId, clock.instant())
         saveRoomPort.save(room)
         log.info("room opened: id={}", room.id)
-        return room.toDetail()
+        return room.toDetail(command.ownerId)
     }
 
-    override fun getRoom(roomId: UUID, memberId: UUID): RoomDetailResult = loadRoomPort.findById(roomId).visibleTo(memberId).toDetail()
+    override fun getRoom(roomId: UUID, memberId: UUID): RoomDetailResult = loadRoomPort.findById(roomId).visibleTo(memberId).toDetail(memberId)
 
     override fun listMyRooms(query: ListMyRoomsQuery): RoomListResult {
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
@@ -79,7 +84,7 @@ class RoomService(
             saveRoomPort.update(joined)
             events.joined(room.id, memberId)
         }
-        return joined.toDetail()
+        return joined.toDetail(memberId)
     }
 
     @Transactional
@@ -115,17 +120,25 @@ class RoomService(
         saveRoomPort.update(removed)
         events.left(roomId, room.participants.filter { it.memberId == memberId })
         log.info("participant removed: roomId={}", roomId)
-        return removed.toDetail()
+        return removed.toDetail(requesterId)
     }
 
     @Transactional
     override fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult {
         val renewed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).renewInviteCode(requesterId)
         saveRoomPort.update(renewed)
-        return renewed.toDetail()
+        return renewed.toDetail(requesterId)
     }
 
-    override fun getPresence(roomId: UUID): PresenceResult = loadRoomPort.findById(roomId)?.let { PresenceResult(it.participants, it.lastMessageSeq) } ?: PresenceResult(emptyList(), 0)
+    // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun getPresence(roomId: UUID): PresenceResult {
+        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), 0)
+        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.lastMessageSeq)
+    }
+
+    @Transactional
+    override fun refreshShared(memberId: UUID, otherId: UUID) = loadRoomPort.findIdsByMember(memberId).intersect(loadRoomPort.findIdsByMember(otherId).toSet()).forEach(events::visibilityChanged)
 
     override fun getJoinedSeq(roomId: UUID, memberId: UUID): Long = loadRoomPort.findById(roomId).visibleTo(memberId).participants.first { it.memberId == memberId }.joinedSeq
 
@@ -149,10 +162,10 @@ class RoomService(
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 
-    private fun Room.toDetail() = RoomDetailResult(
-        this,
-        getMembersUseCase.getNicknames(participants.map { it.memberId }),
-    )
+    private fun Room.toDetail(viewerId: UUID): RoomDetailResult {
+        val memberIds = participants.map { it.memberId }
+        return RoomDetailResult(this, getMembersUseCase.getNicknames(memberIds), getBlocksUseCase.getBlockedBy(viewerId, memberIds))
+    }
 
     private companion object {
         private val log = LoggerFactory.getLogger(RoomService::class.java)

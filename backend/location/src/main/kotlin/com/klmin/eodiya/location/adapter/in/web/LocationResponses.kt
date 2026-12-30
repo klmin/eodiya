@@ -39,7 +39,7 @@ data class LiveRoomResponse(
             view.sharing,
             view.sharingExpiresAt,
             view.latestMessageSeq,
-            view.participants.map { LiveParticipantResponse(it.memberId, it.sharing, it.location?.let(LocationResponse::from)) },
+            view.participants.map { LiveParticipantResponse(it.memberId, it.sharing, it.location?.let(LocationResponse::from), it.blocked) },
         )
     }
 }
@@ -48,6 +48,7 @@ data class LiveParticipantResponse(
     @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
     @field:Schema(requiredMode = REQUIRED) val sharing: Boolean,
     @field:Schema(description = "나와 상대가 모두 공유 중일 때만 있다") val location: LocationResponse?,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 차단했는지. 다른 기기에서 바꾼 것을 알아챈다") val blocked: Boolean,
 )
 
 data class LocationResponse(

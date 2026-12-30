@@ -1,5 +1,6 @@
 package com.klmin.eodiya.chat.application.service
 
+import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
@@ -24,6 +25,7 @@ import java.util.UUID
 class ChatService(
     private val messageSequenceUseCase: MessageSequenceUseCase,
     private val getMembersUseCase: GetMembersUseCase,
+    private val getBlocksUseCase: GetBlocksUseCase,
     private val chatMessagePort: ChatMessagePort,
     private val publishMessagePort: PublishMessagePort,
     private val clock: Clock,
@@ -36,7 +38,9 @@ class ChatService(
         val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant())
         chatMessagePort.save(message)
         val nickname = getMembersUseCase.getNickname(command.senderId)
-        publishMessagePort.publish(message, next.roomName, nickname, next.recipientIds)
+        // 차단한 사람에게는 알림이 가지 않게 뺀다
+        val recipientIds = next.recipientIds - getBlocksUseCase.getBlockersOf(command.senderId, next.recipientIds)
+        publishMessagePort.publish(message, next.roomName, nickname, recipientIds)
         return MessageResult(message, nickname)
     }
 
@@ -50,15 +54,17 @@ class ChatService(
             is MessageCursor.After -> chatMessagePort.findAfter(roomId, maxOf(cursor.seq, joinedSeq), size + 1)
         }
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.withNicknames(), page.lastOrNull()?.seq?.takeIf { found.size > size })
+        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size })
     }
 
     @Transactional
     override fun markRead(roomId: UUID, memberId: UUID, seq: Long) = messageSequenceUseCase.markRead(roomId, memberId, seq)
 
     // 방을 나간 사람의 메시지도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
-    private fun List<ChatMessage>.withNicknames(): List<MessageResult> {
-        val nicknames = getMembersUseCase.getNicknames(map { it.senderId }.toSet())
-        return map { MessageResult(it, nicknames.getValue(it.senderId)) }
+    private fun List<ChatMessage>.shownTo(viewerId: UUID): List<MessageResult> {
+        val senderIds = map { it.senderId }.toSet()
+        val nicknames = getMembersUseCase.getNicknames(senderIds)
+        val blockedIds = getBlocksUseCase.getBlockedBy(viewerId, senderIds)
+        return map { MessageResult(it, nicknames.getValue(it.senderId), it.senderId in blockedIds) }
     }
 }

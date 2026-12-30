@@ -4,7 +4,12 @@ import java.time.Instant
 import java.util.UUID
 
 /** 한 시점의 방: 지금 참여 중인 사람과 각자의 공유 상태. 누가 무엇을 볼 수 있는지는 여기서만 정한다. */
-class LiveRoom(private val participants: List<LiveParticipant>, private val latestMessageSeq: Long, private val now: Instant) {
+class LiveRoom(
+    private val participants: List<LiveParticipant>,
+    private val blocks: List<Block>,
+    private val latestMessageSeq: Long,
+    private val now: Instant,
+) {
 
     /** 참여자가 아니면 null. 공유를 켜지 않은 사람에게는 누가 켰는지만 보이고 위치는 보이지 않는다 (ADR 0001). */
     fun viewedBy(viewerId: UUID): LiveView? {
@@ -13,16 +18,22 @@ class LiveRoom(private val participants: List<LiveParticipant>, private val late
             sharing = viewer.isSharing(now),
             sharingExpiresAt = viewer.sharing?.takeIf { viewer.isSharing(now) }?.expiresAt,
             latestMessageSeq = latestMessageSeq,
-            participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer)) },
+            participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer), Block(viewerId, it.memberId) in blocks) },
         )
     }
 
     // 둘 중 하나의 공유가 끝나면 화면에서도 지워지게, 위치의 만료를 두 사람의 공유가 끝나는 시각까지로 줄인다
     private fun LiveParticipant.locationFor(viewer: LiveParticipant): LiveLocation? {
         if (location == null || !isSharing(now) || !viewer.isSharing(now)) return null
+        // 어느 쪽이 차단했든 서로 보이지 않는다
+        if (blocks.any { it.isBetween(memberId, viewer.memberId) }) return null
         val expiresAt = listOfNotNull(location.expiresAt, sharing?.expiresAt, viewer.sharing?.expiresAt).min()
         return location.copy(expiresAt = expiresAt).takeIf { now < expiresAt }
     }
+}
+
+data class Block(val blockerId: UUID, val blockedId: UUID) {
+    fun isBetween(one: UUID, other: UUID) = (blockerId == one && blockedId == other) || (blockerId == other && blockedId == one)
 }
 
 /** 지금 방에 있는 사람. joinedAt 은 이번에 들어온 때다. */
@@ -43,4 +54,5 @@ data class LiveView(
     val participants: List<VisibleParticipant>,
 )
 
-data class VisibleParticipant(val memberId: UUID, val sharing: Boolean, val location: LiveLocation?)
+/** blocked 는 보는 사람이 차단했는지다. 상대가 나를 차단한 것은 알리지 않는다. */
+data class VisibleParticipant(val memberId: UUID, val sharing: Boolean, val location: LiveLocation?, val blocked: Boolean = false)

@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { NotFoundMessage } from "@/components/not-found-message";
 import { LoadError, Loading } from "@/components/query-state";
 import { useMe } from "@/features/auth/use-me";
+import { BlockButton } from "@/features/blocks/block-button";
 import { ChatSection } from "@/features/chat/chat-section";
 import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
@@ -49,6 +50,8 @@ function RoomDetail({ id }: { id: string }) {
 // 위치와 대화가 연결 하나를 같이 쓴다
 function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
+  // 차단이 바뀌면 이미 읽은 대화에서도 가리거나 다시 보여야 하므로 처음부터 읽는다
+  const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
   return (
     <>
       <LiveSection
@@ -57,13 +60,17 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
         live={live}
         connected={connected}
         renderAction={(participant) =>
-          room.ownerId === myId &&
           participant.memberId !== myId && (
-            <RemoveParticipant roomId={room.id} participant={participant} />
+            <>
+              <BlockButton {...participant} />
+              {room.ownerId === myId && (
+                <RemoveParticipant roomId={room.id} participant={participant} />
+              )}
+            </>
           )
         }
       />
-      <ChatSection roomId={room.id} myId={myId} live={live} />
+      <ChatSection key={blockedIds.join()} roomId={room.id} myId={myId} live={live} />
     </>
   );
 }

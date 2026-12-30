@@ -22,7 +22,7 @@ data class RoomResponse(
                 name,
                 ownerId,
                 inviteCode.value,
-                participants.map { ParticipantResponse(it.memberId, result.nicknames.getValue(it.memberId)) },
+                participants.map { ParticipantResponse(it.memberId, result.nicknames.getValue(it.memberId), it.memberId in result.blockedIds) },
             )
         }
     }
@@ -31,6 +31,7 @@ data class RoomResponse(
 data class ParticipantResponse(
     @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
     @field:Schema(requiredMode = REQUIRED) val nickname: String,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 차단했는지") val blocked: Boolean,
 )
 
 data class RoomSummaryResponse(

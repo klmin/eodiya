@@ -1,5 +1,6 @@
 package com.klmin.eodiya.location.application.port.out
 
+import com.klmin.eodiya.location.domain.Block
 import com.klmin.eodiya.location.domain.Participant
 import java.util.UUID
 
@@ -11,5 +12,5 @@ interface RoomPort {
     fun say(roomId: UUID, memberId: UUID, text: String)
 }
 
-/** 방이 없으면 participants 가 비어 있다. */
-data class PresenceResult(val participants: List<Participant>, val latestMessageSeq: Long)
+/** 방이 없으면 participants 가 비어 있다. blocks 에 기본값을 두지 않는다. 빠진 답을 차단이 없는 것으로 읽으면 안 된다. */
+data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val latestMessageSeq: Long)

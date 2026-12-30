@@ -26,14 +26,14 @@ export function LiveSection({
   const now = useNow();
   const queryClient = useQueryClient();
 
-  const memberIds = room.participants.map((p) => p.memberId).join();
-  const liveIds = live?.participants.map((p) => p.memberId).join();
+  const members = membersOf(room.participants);
+  const liveMembers = live && membersOf(live.participants);
   useEffect(() => {
-    // 누가 들어오거나 나갔다. 이름은 방 조회에만 있어서 다시 읽는다
-    if (liveIds !== undefined && liveIds !== memberIds) {
+    // 누가 들어오거나 나갔거나, 내가 다른 기기에서 차단을 바꿨다. 이름은 방 조회에만 있어서 다시 읽는다
+    if (liveMembers !== null && liveMembers !== members) {
       void queryClient.invalidateQueries({ queryKey: roomKeys.detail(room.id) });
     }
-  }, [liveIds, memberIds, room.id, queryClient]);
+  }, [liveMembers, members, room.id, queryClient]);
 
   const liveSharing = live?.sharing;
   useEffect(() => {
@@ -68,7 +68,7 @@ export function LiveSection({
                 )}
               </span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                {statusText(states.get(p.memberId), sharing, now)}
+                {p.blocked ? "차단함" : statusText(states.get(p.memberId), sharing, now)}
                 {renderAction?.(p)}
               </span>
             </li>
@@ -77,6 +77,10 @@ export function LiveSection({
       </section>
     </>
   );
+}
+
+function membersOf(participants: { memberId: string; blocked: boolean }[]): string {
+  return participants.map((p) => `${p.memberId}:${p.blocked}`).join();
 }
 
 // 서버의 다음 소식을 기다리지 않고 만료된 위치를 화면에서 지운다

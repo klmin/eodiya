@@ -12,13 +12,18 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** 형식은 events/participant-joined.v1.json, events/participants-left.v1.json */
+/** 형식은 events/ 의 participant-joined.v1, participants-left.v1, visibility-changed.v1 */
 @Component
 internal class RoomEventAdapter(private val outbox: Outbox) : PublishRoomEventPort {
 
     override fun joined(roomId: UUID, memberId: UUID) = outbox.append(CHANNEL, roomId, "participant-joined.v1", ParticipantJoined(roomId, memberId))
 
     override fun left(roomId: UUID, participants: List<Participant>) = outbox.append(CHANNEL, roomId, "participants-left.v1", ParticipantsLeft(roomId, participants.map { Left(it.memberId, it.joinedAt) }))
+
+    // 누가 누구를 차단했는지는 싣지 않는다
+    override fun visibilityChanged(roomId: UUID) = outbox.append(CHANNEL, roomId, "visibility-changed.v1", VisibilityChanged(roomId))
+
+    private data class VisibilityChanged(val roomId: UUID)
 
     private data class ParticipantJoined(val roomId: UUID, val memberId: UUID)
 

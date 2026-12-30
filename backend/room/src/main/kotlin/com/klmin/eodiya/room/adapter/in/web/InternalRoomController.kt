@@ -15,11 +15,13 @@ class InternalRoomController(private val getPresenceUseCase: GetPresenceUseCase)
 
     @GetMapping("/internal/rooms/{roomId}/presence")
     fun presence(@PathVariable roomId: UUID): PresenceResponse = with(getPresenceUseCase.getPresence(roomId)) {
-        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, latestMessageSeq)
+        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, blocks.map { BlockResponse(it.blockerId, it.blockedId) }, latestMessageSeq)
     }
 }
 
-data class PresenceResponse(val participants: List<PresentResponse>, val latestMessageSeq: Long)
+data class PresenceResponse(val participants: List<PresentResponse>, val blocks: List<BlockResponse>, val latestMessageSeq: Long)
+
+data class BlockResponse(val blockerId: UUID, val blockedId: UUID)
 
 /** 나갔다 다시 들어오면 joinedAt 이 바뀐다. 그 전에 켠 공유는 이 참여의 것이 아니다. */
 data class PresentResponse(val memberId: UUID, val joinedAt: Instant)

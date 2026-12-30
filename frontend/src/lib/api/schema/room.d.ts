@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/blocks/{blockedId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["block"];
+        post?: never;
+        delete: operations["unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms": {
         parameters: {
             query?: never;
@@ -100,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBlocked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invitations/{code}": {
         parameters: {
             query?: never;
@@ -163,6 +195,8 @@ export interface components {
             /** Format: uuid */
             memberId: string;
             nickname: string;
+            /** @description 내가 차단했는지 */
+            blocked: boolean;
         };
         RoomResponse: {
             /** Format: uuid */
@@ -186,6 +220,8 @@ export interface components {
             senderId: string;
             senderNickname: string;
             text: string;
+            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
+            blocked: boolean;
             /** Format: date-time */
             sentAt: string;
         };
@@ -211,6 +247,16 @@ export interface components {
              * @description 같은 방향으로 더 있으면 다음에 넘길 값
              */
             nextCursor?: number | null;
+        };
+        BlockedListResponse: {
+            members: components["schemas"]["BlockedMemberResponse"][];
+            /** Format: uuid */
+            nextCursor?: string | null;
+        };
+        BlockedMemberResponse: {
+            /** Format: uuid */
+            memberId: string;
+            nickname: string;
         };
         InvitationResponse: {
             roomName: string;
@@ -241,6 +287,46 @@ export interface operations {
                 "application/json": components["schemas"]["MarkReadRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -433,6 +519,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listBlocked: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedListResponse"];
+                };
             };
         };
     };
