@@ -6,9 +6,6 @@ interface ReadMessagesUseCase {
     /** 들어온 뒤에 오간 메시지만 보인다. 나갔다 다시 들어오면 그때부터다. */
     fun list(query: ListMessagesQuery): MessageListResult
 
-    /** 방의 마지막 메시지 번호. 메시지가 없으면 0. */
-    fun getLatestSeq(roomId: UUID): Long
-
     /** seq 까지 읽었다고 남긴다. */
     fun markRead(roomId: UUID, memberId: UUID, seq: Long)
 }

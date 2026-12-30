@@ -6,9 +6,6 @@ import org.springframework.data.jpa.repository.Query
 import java.util.UUID
 
 internal interface ChatMessageJpaRepository : JpaRepository<ChatMessageJpaEntity, UUID> {
-    @Query("select max(m.seq) from ChatMessageJpaEntity m where m.roomId = :roomId")
-    fun findLatestSeq(roomId: UUID): Long?
-
     @Query("select m from ChatMessageJpaEntity m where m.roomId = :roomId and m.seq < :before and m.seq > :after order by m.seq desc")
     fun findBefore(roomId: UUID, before: Long, after: Long, limit: Limit): List<ChatMessageJpaEntity>
 

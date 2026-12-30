@@ -18,8 +18,6 @@ internal class ChatMessagePersistenceAdapter(
         with(message) { ChatMessageJpaEntity(id, roomId, seq, senderId, text, sentAt) },
     )
 
-    override fun findLatestSeq(roomId: UUID): Long? = repository.findLatestSeq(roomId)
-
     override fun findBefore(roomId: UUID, before: Long?, after: Long, limit: Int): List<ChatMessage> = repository.findBefore(roomId, before ?: Long.MAX_VALUE, after, Limit.of(limit)).map { it.toDomain() }
 
     override fun findAfter(roomId: UUID, after: Long, limit: Int): List<ChatMessage> = repository.findAfter(roomId, after, Limit.of(limit)).map { it.toDomain() }

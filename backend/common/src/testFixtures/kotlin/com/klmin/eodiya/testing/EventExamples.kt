@@ -8,6 +8,8 @@ import kotlin.io.path.readText
 object EventExamples {
     private val messageSent = read("message-sent.v1.json")
     private val loginEnded = read("login-ended.v1.json")
+    private val participantJoined = read("participant-joined.v1.json")
+    private val participantsLeft = read("participants-left.v1.json")
 
     fun messageSent(roomId: UUID, sender: UUID, recipients: List<UUID>, seq: Long = 12, preview: String = "어디야?"): String = messageSent
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
@@ -19,6 +21,14 @@ object EventExamples {
     fun loginEnded(memberId: UUID, loginIds: List<String>): String = loginEnded
         .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())
         .replace("\"${"1".padStart(64, '0')}\"", loginIds.joinToString { "\"$it\"" })
+
+    fun participantJoined(roomId: UUID, memberId: UUID): String = participantJoined
+        .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
+        .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())
+
+    fun participantsLeft(roomId: UUID, memberIds: List<UUID>): String = participantsLeft
+        .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
+        .replace("\"019b0000-0000-7000-8000-000000000003\"", memberIds.joinToString { "\"$it\"" })
 
     private fun read(name: String) = Path.of("..", "..", "events", name).readText()
 }
