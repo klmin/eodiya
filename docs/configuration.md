@@ -29,31 +29,32 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
-| `CORE_URL` | http://localhost:8090 | - | **필수** | `/api` 요청을 넘기고 신원을 물어볼 core 의 주소. 경로 없이 `http://host:port` |
+| `MEMBER_URL` | http://localhost:8090 | - | **필수** | 계정 요청을 넘기고 신원을 물어볼 member 의 주소. 경로 없이 `http://host:port` |
+| `ROOM_URL` | http://localhost:8120 | - | **필수** | 방과 대화 요청을 넘길 room 의 주소 |
 | `PUSH_URL` | http://localhost:8100 | - | **필수** | 푸시 구독 요청을 넘길 push 의 주소 |
 | `LOCATION_URL` | http://localhost:8110 | - | **필수** | 위치 요청과 WebSocket 을 넘길 location 의 주소 |
 | `SERVER_PORT` | 8080 | - | 선택 | nginx 가 붙는 포트. nginx 는 내부망에서 붙어야 한다(접속 주소를 믿는 기준) |
 | `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator. 외부에 열지 않는다 |
 
-`OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 아래 core 와 같다.
+`OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 아래 member 와 같다.
 
-## core
+## member
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
-| `SPRING_DATASOURCE_URL` | (없음) | 불필요 | **필수** | 예: `jdbc:postgresql://db:5432/app`. 로컬은 `compose.yaml`의 PostgreSQL이 자동 연결 |
+| `SPRING_DATASOURCE_URL` | (없음) | 불필요 | **필수** | 예: `jdbc:postgresql://db:5432/member`. 로컬은 `bootRun` 이 넣어 준다 |
 | `SPRING_DATASOURCE_USERNAME` | (없음) | 불필요 | **필수** | |
 | `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수 (비밀)** | Secret으로 넣는다 |
-| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `compose.yaml`이 자동 연결. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
-| `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 서비스 사이의 이벤트([events/](../events/README.md)). 닿지 않으면 새 메시지 알림만 멈춘다 |
+| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `bootRun` 이 넣어 준다. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
+| `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 서비스 사이의 이벤트([events/](../events/README.md)). 닿지 않는 동안의 이벤트는 다시 붙으면 간다 |
 | `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 보거나, 앱 에뮬레이터에서 http 로 붙을 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
 | `MAIL_PROVIDER` | mailpit | - | **필수**: `ses` 또는 `resend` | 인증 코드 메일을 보낼 서비스. `mailpit` 은 밖으로 보내지 않고 http://localhost:8025 에 모아 보여 준다 |
 | `MAIL_FROM` | (없음) | - | **필수** | 보내는 주소. 예: `어디야 <no-reply@example.com>`. SES 나 Resend 에서 도메인을 먼저 인증한다 |
 | `RESEND_API_KEY` | (없음) | - | `resend` 면 **필수 (비밀)** | |
 | `AWS_REGION` | (없음) | - | `ses` 면 필요할 수 있음 | SES 리전. 권한은 키 대신 EC2 인스턴스의 IAM 역할(`ses:SendEmail`)로 준다. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
 | `MAILPIT_URL` | http://localhost:8025 | - | - | `mailpit` 일 때만 |
-| `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | location 이 `/internal` 을 부를 때 내는 열쇠. location 과 같은 값. 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다. 예: `openssl rand -hex 32` |
-| `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입·위치·메시지 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
+| `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | room 이 `/internal` 을 부를 때 내는 열쇠. room, location 과 같은 값. 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다. 예: `openssl rand -hex 32` |
+| `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8090 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8091 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
 | `API_DOCS_ENABLED` | true | - | **false 권장** | Swagger UI, `/v3/api-docs` |
@@ -72,42 +73,58 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 에이전트는 `backend/.env`를 읽지 않지만, `./gradlew bootRun`은 `.env`의 `OTEL_*` 줄을 환경변수로 넘겨 준다.
 그 밖의 에이전트 설정은 [에이전트 설정 문서](https://opentelemetry.io/docs/zero-code/java/agent/configuration/) 참고.
 
+## room
+
+| 변수 | 기본값 | 로컬 | 운영 | 설명 |
+|---|---|---|---|---|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수** (비밀번호는 비밀) | member 와 다른 데이터베이스를 쓴다. 로컬은 `bootRun` 이 넣어 준다 |
+| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 횟수 제한. member 와 같은 서버여도 된다(2번을 쓴다) |
+| `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 회원 이벤트를 받고 방 이벤트의 토픽을 만든다 |
+| `MEMBER_URL` | http://localhost:8090 | - | **필수** | 신원의 공개키를 받고, 이름의 사본이 아직 없는 회원을 묻는 곳 |
+| `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | member, location 과 같은 값 |
+| `RATE_LIMIT_ENABLED` | true | - | true 유지 | member 와 같다 |
+| `SERVER_PORT` | 8120 | - | 선택 | API 포트. gateway 와 location 만 붙는다. 외부에 열지 않는다 |
+| `MANAGEMENT_PORT` | 8121 | - | 선택 | Actuator. 외부에 열지 않는다 |
+
+`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 member 와 같다.
+
 ## push
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
-| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수** (비밀번호는 비밀) | core 와 다른 데이터베이스를 쓴다. 로컬은 `bootRun` 이 넣어 준다 |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수** (비밀번호는 비밀) | member, room 과 다른 데이터베이스를 쓴다. 로컬은 `bootRun` 이 넣어 준다 |
 | `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 새 메시지와 로그인 끝남을 받는다 |
-| `CORE_URL` | http://localhost:8090 | - | **필수** | 신원의 서명을 확인할 공개키를 받는 곳 |
+| `MEMBER_URL` | http://localhost:8090 | - | **필수** | 신원의 서명을 확인할 공개키를 받는 곳 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | (없음) | 알림을 볼 때 | 권장 (개인키는 **비밀**) | 새 메시지 푸시 알림의 서버 키. `npx web-push generate-vapid-keys` 로 한 번 만든다. 없으면 알림을 끈다. 바꾸면 모두 다시 켜야 한다 |
 | `VAPID_SUBJECT` | (없음) | 위와 같음 | 키가 있으면 **필수** | 푸시 서비스가 연락할 곳. `mailto:` 나 `https://` 로 시작한다 |
 | `SERVER_PORT` | 8100 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8101 | - | 선택 | Actuator. 외부에 열지 않는다 |
 
-`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 core 와 같다.
+`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 member 와 같다.
 
 ## location
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
-| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 현재 위치와 공유 상태. core 와 같은 서버여도 된다(1번을 쓴다) |
+| `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 현재 위치와 공유 상태. member 와 같은 서버여도 된다(1번을 쓴다) |
 | `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 참여·나감, 새 메시지, 로그인 끝남을 받는다. 닿지 않으면 화면의 새 메시지 신호가 멈춘다 |
-| `CORE_URL` | http://localhost:8090 | - | **필수** | 신원의 공개키를 받고, 방에 누가 있는지 묻는 곳 |
-| `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | core 와 같은 값 |
+| `MEMBER_URL` | http://localhost:8090 | - | **필수** | 신원의 공개키를 받는 곳 |
+| `ROOM_URL` | http://localhost:8120 | - | **필수** | 방에 누가 있는지 묻고 도착을 알리는 곳 |
+| `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | member, room 과 같은 값 |
 | `KAKAO_REST_API_KEY` | (없음) | 장소를 볼 때 | 권장 (비밀) | 중간 지점 주변의 맛집·카페·지하철역(카카오 로컬 API). 없으면 날씨만 나온다 |
-| `RATE_LIMIT_ENABLED` | true | - | true 유지 | core 와 같다 |
+| `RATE_LIMIT_ENABLED` | true | - | true 유지 | member 와 같다 |
 | `SERVER_PORT` | 8110 | - | 선택 | API 와 WebSocket 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8111 | - | 선택 | Actuator. 외부에 열지 않는다 |
 
-`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 core 와 같다.
+`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 member 와 같다.
 
 ## 이벤트 (infra/events)
 
-`outbox` 표를 읽어 Kafka 로 보내는 Debezium 의 설정은 `infra/events/debezium.properties` 에 있고, 아래 값만 환경변수로 받는다. 로컬은 compose 가 넣어 준다.
+`outbox` 표를 읽어 Kafka 로 보내는 Debezium 은 `outbox` 가 있는 데이터베이스(member, room)마다 하나씩 띄운다. 설정은 `infra/events/debezium.properties` 를 같이 쓰고, 아래 값만 환경변수로 받는다. 로컬은 compose 가 넣어 준다.
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `OUTBOX_DB_HOST`, `OUTBOX_DB_PORT`, `OUTBOX_DB_NAME` | 포트만 5432 | core 의 PostgreSQL |
+| `OUTBOX_DB_HOST`, `OUTBOX_DB_PORT`, `OUTBOX_DB_NAME` | 포트만 5432 | 서비스의 데이터베이스. 이름(`member`, `room`)이 복제 슬롯과 심박 토픽의 이름에도 들어간다 |
 | `OUTBOX_DB_USER`, `OUTBOX_DB_PASSWORD` | (없음) | 복제 권한(`REPLICATION`)과 `outbox` 읽기 권한이 있는 계정 (**비밀**) |
 | `KAFKA_BOOTSTRAP_SERVERS` | (없음) | |
 
@@ -132,7 +149,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
 | `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | (없음) | 새 메시지 푸시 알림 (개인키는 비밀) |
-| `POSTGRES_DB` | app | 이 스택 안 PostgreSQL |
+| `POSTGRES_DB` | app | 이 스택 안 PostgreSQL 의 관리용 데이터베이스. 서비스의 것은 따로 만든다 |
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |
 
@@ -155,10 +172,10 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | gateway: `CORE_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `CORE_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `CORE_URL`, `VAPID_*`. core: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | gateway: `MEMBER_URL`, `ROOM_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `ROOM_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `VAPID_*`. room: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `INTERNAL_API_KEY`. member: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 
-- 앱은 항상 콘솔(표준출력)에 로그를 쓴다. Docker는 이걸 그대로 모으므로 `docker compose logs core`로 볼 수 있다.
+- 앱은 항상 콘솔(표준출력)에 로그를 쓴다. Docker는 이걸 그대로 모으므로 `docker compose logs room`로 볼 수 있다.
 - 로그 수집기(Loki 등)로 보낼 때는 콘솔을 JSON으로 바꾼다: `LOG_CONSOLE_FORMAT=logstash`. Docker, k8s 모두 이 방식이 일반적이다.
 - `LOG_FILE`은 앱을 호스트에서 직접 띄우고 `infra/observability`의 Alloy가 파일을 읽는 로컬 구성용이다.

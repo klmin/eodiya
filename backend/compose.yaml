@@ -25,10 +25,17 @@ services:
     extends: {file: ../infra/events/compose.yaml, service: kafka}
     ports:
       - '9092:9092'
-  debezium:
+  # outbox 가 있는 데이터베이스마다 하나씩
+  debezium-member:
     extends: {file: ../infra/events/compose.yaml, service: debezium}
     environment:
-      OUTBOX_DB_NAME: eodiya
+      OUTBOX_DB_NAME: member
+      OUTBOX_DB_USER: eodiya
+      OUTBOX_DB_PASSWORD: eodiya
+  debezium-room:
+    extends: {file: ../infra/events/compose.yaml, service: debezium}
+    environment:
+      OUTBOX_DB_NAME: room
       OUTBOX_DB_USER: eodiya
       OUTBOX_DB_PASSWORD: eodiya
   # 메일을 밖으로 보내지 않고 모아 보여 준다. http://localhost:8025

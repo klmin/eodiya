@@ -13,26 +13,26 @@ import java.time.Duration
 import java.util.UUID
 
 @Component
-internal class HttpRoomAdapter(@Value("\${eodiya.core-url}") coreUrl: String, key: InternalApiKey) : RoomPort {
+internal class HttpRoomAdapter(@Value("\${eodiya.room-url}") roomUrl: String, key: InternalApiKey) : RoomPort {
 
-    private val core = externalRestClient(connectTimeout = Duration.ofSeconds(1), readTimeout = Duration.ofSeconds(3))
-        .baseUrl(coreUrl)
+    private val rooms = externalRestClient(connectTimeout = Duration.ofSeconds(1), readTimeout = Duration.ofSeconds(3))
+        .baseUrl(roomUrl)
         .defaultHeader(InternalApiKey.HEADER, key.value)
         .build()
 
     override fun getPresence(roomId: UUID): PresenceResult = asking {
-        checkNotNull(core.get().uri("/internal/rooms/{roomId}/presence", roomId).retrieve().body<PresenceResult>())
+        checkNotNull(rooms.get().uri("/internal/rooms/{roomId}/presence", roomId).retrieve().body<PresenceResult>())
     }
 
     override fun say(roomId: UUID, memberId: UUID, text: String) = asking {
-        core.post().uri("/internal/rooms/{roomId}/messages", roomId).body(Message(memberId, text)).retrieve().toBodilessEntity()
+        rooms.post().uri("/internal/rooms/{roomId}/messages", roomId).body(Message(memberId, text)).retrieve().toBodilessEntity()
         Unit
     }
 
     private fun <T> asking(call: () -> T): T = try {
         call()
     } catch (e: RestClientException) {
-        throw UnavailableException("잠시 후 다시 시도해 주세요.", "core: ${e.javaClass.simpleName}")
+        throw UnavailableException("잠시 후 다시 시도해 주세요.", "room: ${e.javaClass.simpleName}")
     }
 
     private data class Message(val senderId: UUID, val text: String)

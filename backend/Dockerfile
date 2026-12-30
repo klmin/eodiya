@@ -1,8 +1,8 @@
 # jar는 밖에서 먼저 만든다 (jOOQ 코드 생성에 Docker가 필요해서 이미지 안에서는 빌드하지 않음)
 # 서비스마다 같은 Dockerfile 을 쓰고 SERVICE 로 고른다
 #   ./gradlew bootJar
-#   docker build --build-arg SERVICE=core -t eodiya-core .
-#   docker run -p 8090:8090 -e SPRING_DATASOURCE_URL=... eodiya-core
+#   docker build --build-arg SERVICE=member -t eodiya-member .
+#   docker run -p 8090:8090 -e SPRING_DATASOURCE_URL=... eodiya-member
 
 FROM eclipse-temurin:25-jre-alpine AS extract
 ARG SERVICE
@@ -22,7 +22,7 @@ COPY --from=extract /app/extracted/application/ ./
 COPY ${SERVICE}/build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
 # 비워 두어, 메일 서비스를 고르지 않으면 시작하지 않게 한다 (기본값 mailpit 은 로컬 전용)
 ENV MAIL_PROVIDER=""
-# 마찬가지로, 서비스끼리 쓰는 열쇠를 정하지 않으면 core 와 location 이 시작하지 않는다
+# 마찬가지로, 서비스끼리 쓰는 열쇠를 정하지 않으면 member, room, location 이 시작하지 않는다
 ENV INTERNAL_API_KEY=""
 ENV OTEL_SERVICE_NAME=${SERVICE}
 USER app

@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { components } from "./schema/core";
+import type { components } from "./schema/room";
 
 export type Room = components["schemas"]["RoomResponse"];
 export type RoomPage = components["schemas"]["RoomListResponse"];

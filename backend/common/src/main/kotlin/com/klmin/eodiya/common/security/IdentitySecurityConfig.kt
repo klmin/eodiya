@@ -8,8 +8,8 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 
 /**
- * 세션을 모르는 서비스의 인증. gateway 가 넣어 준 서명된 신원(짧게 유효한 JWT)을 core 의 공개키로 확인한다 (ADR 0012).
- * CSRF 는 gateway 가 신원을 받을 때 core 가 쿠키와 함께 확인한다. 여기에는 쿠키가 오지 않는다.
+ * 세션을 모르는 서비스의 인증. gateway 가 넣어 준 서명된 신원(짧게 유효한 JWT)을 member 의 공개키로 확인한다 (ADR 0012).
+ * CSRF 는 gateway 가 신원을 받을 때 member 가 쿠키와 함께 확인한다. 여기에는 쿠키가 오지 않는다.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("spring.security.oauth2.resourceserver.jwt.jwk-set-uri")

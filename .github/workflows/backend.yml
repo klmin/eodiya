@@ -37,7 +37,7 @@ jobs:
 
       - name: Docker 이미지 빌드 확인
         run: |
-          for service in gateway core push location; do
+          for service in gateway member room push location; do
             docker build --build-arg SERVICE=$service -t eodiya-$service .
           done
 

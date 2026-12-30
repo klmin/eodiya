@@ -17,12 +17,12 @@ import reactor.netty.http.client.HttpClient
 
 /**
  * 세션을 모르는 서비스로 가는 요청에 붙이는 필터(`Identity`).
- * core 에 세션을 확인받아 짧게 유효한 서명된 신원으로 바꿔 넘긴다. 세션 쿠키는 core 밖의 서비스로 보내지 않는다 (ADR 0012).
+ * member 에 세션을 확인받아 짧게 유효한 서명된 신원으로 바꿔 넘긴다. 세션 쿠키는 member 밖의 서비스로 보내지 않는다 (ADR 0012).
  */
 @Component
-class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.core-url}") coreUrl: String) : AbstractGatewayFilterFactory<IdentityGatewayFilterFactory.Config>(Config::class.java) {
+class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.member-url}") memberUrl: String) : AbstractGatewayFilterFactory<IdentityGatewayFilterFactory.Config>(Config::class.java) {
 
-    private val core = WebClient.builder().baseUrl(coreUrl).clientConnector(ReactorClientHttpConnector(httpClient)).build()
+    private val member = WebClient.builder().baseUrl(memberUrl).clientConnector(ReactorClientHttpConnector(httpClient)).build()
 
     override fun apply(config: Config) = GatewayFilter { exchange, chain ->
         identify(exchange.request).flatMap { identity ->
@@ -35,8 +35,8 @@ class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.cor
         }
     }
 
-    // 원래 요청과 같은 메서드로 물어, 바꾸는 요청이면 CSRF 토큰도 core 가 확인하게 한다. HEAD 는 답에 본문(신원)이 없어 GET 으로 묻는다
-    private fun identify(request: ServerHttpRequest): Mono<ResponseEntity<String>> = core.method(request.method.takeUnless { it == HttpMethod.HEAD } ?: HttpMethod.GET)
+    // 원래 요청과 같은 메서드로 물어, 바꾸는 요청이면 CSRF 토큰도 member 가 확인하게 한다. HEAD 는 답에 본문(신원)이 없어 GET 으로 묻는다
+    private fun identify(request: ServerHttpRequest): Mono<ResponseEntity<String>> = member.method(request.method.takeUnless { it == HttpMethod.HEAD } ?: HttpMethod.GET)
         .uri("/internal/identity")
         .headers { headers -> CREDENTIALS.forEach { name -> request.headers[name]?.let { headers.addAll(name, it) } } }
         .exchangeToMono { it.toEntity<String>() }
@@ -46,7 +46,7 @@ class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.cor
         it.setBearerAuth(identity)
     }.build()
 
-    /** 로그인이 필요하다거나 CSRF 토큰이 틀렸다는 core 의 답을 그대로 준다. */
+    /** 로그인이 필요하다거나 CSRF 토큰이 틀렸다는 member 의 답을 그대로 준다. */
     private fun ServerWebExchange.answer(identity: ResponseEntity<String>): Mono<Void> {
         response.statusCode = identity.statusCode
         response.headers.contentType = identity.headers.contentType

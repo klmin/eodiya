@@ -1,5 +1,6 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.testing.FakeMemberService
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
@@ -20,8 +21,14 @@ class TestcontainersConfiguration {
     fun redisContainer(): GenericContainer<*> = GenericContainer(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379)
 
     @Bean(destroyMethod = "stop")
-    fun fakeCore() = FakeCore()
+    fun fakeRooms() = FakeRoomService()
+
+    @Bean(destroyMethod = "stop")
+    fun fakeMembers() = FakeMemberService()
 
     @Bean
-    fun coreUrl(fakeCore: FakeCore) = DynamicPropertyRegistrar { it.add("eodiya.core-url") { fakeCore.url } }
+    fun serviceUrls(fakeMembers: FakeMemberService, fakeRooms: FakeRoomService) = DynamicPropertyRegistrar {
+        it.add("MEMBER_URL") { fakeMembers.url }
+        it.add("ROOM_URL") { fakeRooms.url }
+    }
 }

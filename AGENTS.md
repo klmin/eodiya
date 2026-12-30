@@ -6,7 +6,7 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 
 **eodiya(어디야)**: 서로 동의한 사람끼리 켜고 끄는 실시간 위치 공유 방. 방은 채팅방처럼 계속 열려 있고 초대 링크로 들어온다.
 위치 공유는 방마다 각자 켜고 끄며, 그 방에서 공유를 켠 사람끼리만 서로 본다. 웹(PWA)과 앱(Capacitor)이 같은 프론트 코드를 쓴다.
-백엔드는 하나에서 시작해 서비스로 나눠 가는 중이다. 목표 구조, 이벤트 규칙, 순서는 [ADR 0012](docs/adr/0012-service-split.md).
+백엔드는 서비스 다섯 개이고 이벤트로 잇는다. 구조와 이벤트 규칙은 [ADR 0012](docs/adr/0012-service-split.md).
 진행 상황과 다음 할 일은 [docs/PROGRESS.md](docs/PROGRESS.md), 설계 결정은 `docs/adr/`.
 
 ## 구성
@@ -14,7 +14,8 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 - `backend/` - Spring Boot 4.2, Kotlin 2.4 (JDK 25), Gradle(Kotlin DSL). 서비스마다 폴더가 하나이고 공통 빌드 규칙은 `buildSrc/` ([README](backend/README.md))
   - `gateway/` - 밖에서 들어온 `/api` 를 서비스로 나눠 보낸다. 업무 규칙과 데이터를 두지 않는다
   - `common/` - API 서비스들이 같이 쓰는 기술 코드(오류 응답, 공통 Bean)와 테스트 규칙. 업무 규칙을 두지 않는다
-  - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
+  - `member/` - 가입, 로그인 세션, 계정. 신원을 내주고 회원 이벤트를 보낸다. PostgreSQL(`member`), Redis(0번)
+  - `room/` - 방, 초대, 대화. 회원의 이름은 사본(`members`)만 두고 이벤트로 맞춘다. PostgreSQL(`room`), jOOQ, Redis(2번, 횟수 제한)
   - `push/` - 기기의 알림 구독과 보내기. 자기 데이터베이스(`push`)를 쓴다
   - `location/` - 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis(1번)만 쓴다
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
@@ -54,7 +55,8 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 
 ## 서비스 분리 규칙 (ADR 0012)
 
-- 새 기능은 나중에 떼어낼 수 있게 만든다. 다른 기능의 표를 조인하거나 외래 키로 가리키지 않는다. 이미 있는 것은 떼어낼 때 없앤다
+- 새 기능은 나중에 떼어낼 수 있게 만든다. 다른 기능의 표를 조인하거나 외래 키로 가리키지 않는다
+- 다른 서비스의 데이터를 보여 줘야 하면 이벤트로 받은 사본을 둔다(room 의 `members`). 권한은 사본으로 판단하지 않고 주인에게 묻는다
 - 다른 기능에 일어난 일을 알릴 때는 직접 부르지 않고 이벤트를 내보낸다. 지금 답이 필요한 확인만 `port.in` 으로 부른다
 - 다른 서비스가 될 기능으로 가는 이벤트는 `Outbox.append`(데이터를 바꾸는 트랜잭션 안) → Kafka 로 보내고 `adapter/in/kafka` 에서 받는다. 토픽은 보내는 쪽이 보관 기간을 정해 만든다
 - 서비스는 다른 서비스의 코드에 의존하지 않는다. `common` 만 같이 쓴다. 어기면 빌드가 실패한다(`eodiya.service.gradle.kts`)
@@ -64,6 +66,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 사용자의 요청 없이 다른 서비스를 부르는 곳은 `/internal/...` 로 열고 `InternalApiKey` 로 확인한다. gateway 에 경로를 열지 않는다
 - 공유는 "한 번의 참여"(`joinedAt`)에 묶는다. 나감 이벤트가 늦거나 두 번 와도 예전 공유가 살아나지 않는다
 - 로그인에 딸린 것을 두는 서비스는 `login-ended` 이벤트로 지운다. 세션을 닫는 곳은 `LoginSession` 하나다
+- 탈퇴는 되돌아가지 않는다. 사본의 탈퇴 표시를 지우거나 이름을 되살리지 않는다
 - 놓치면 지워야 할 것이 남는 이벤트는 `KafkaConfig.UNTIL_DONE` 으로 받아 될 때까지 다시 한다
 
 ## 채팅 규칙

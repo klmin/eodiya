@@ -1,4 +1,4 @@
-// PostgreSQL 에 JPA 로 저장하는 API 서비스
+// PostgreSQL 에 JPA 로 저장하는 API 서비스. 데이터베이스 이름은 서비스 이름과 같다
 plugins {
     id("eodiya.api-service")
     // @Entity 등에 기본 생성자를 만들어 준다 (JPA 가 리플렉션으로 생성할 때 필요)

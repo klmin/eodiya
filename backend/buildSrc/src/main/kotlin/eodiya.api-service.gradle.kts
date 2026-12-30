@@ -8,8 +8,15 @@ dependencies {
     testImplementation(testFixtures(project(":common")))
 }
 
-tasks.named("bootRun") {
+// 로컬에서는 compose.yaml 의 PostgreSQL(서비스마다 데이터베이스 하나)과 Redis 를 쓴다. 환경변수를 주면 그것이 이긴다
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     dependsOn(rootProject.tasks.named("composeUp"))
+    mapOf(
+        "SPRING_DATASOURCE_URL" to "jdbc:postgresql://localhost:15432/${project.name}",
+        "SPRING_DATASOURCE_USERNAME" to "eodiya",
+        "SPRING_DATASOURCE_PASSWORD" to "eodiya",
+        "SPRING_DATA_REDIS_PORT" to "16379",
+    ).filterKeys { System.getenv(it) == null }.forEach { (name, value) -> environment(name, value) }
 }
 
 tasks.withType<Test> {

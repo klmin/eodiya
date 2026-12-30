@@ -1,4 +1,4 @@
-// 서비스마다 폴더가 하나다(core, ...). 공통 규칙은 buildSrc 의 eodiya.service 에 있다
+// 서비스마다 폴더가 하나다(member, room, ...). 공통 규칙은 buildSrc 의 eodiya.service 에 있다
 plugins {
     id("com.diffplug.spotless")
 }
