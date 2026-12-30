@@ -98,6 +98,23 @@ describe("App 경로", () => {
     expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
   });
 
+  it("가입한 뒤 자동 로그인만 실패하면 가입은 끝났다고 알린다", async () => {
+    stubApi({
+      ...guest,
+      "POST /api/members": () => Response.json(ME, { status: 201 }),
+      "POST /api/session": () =>
+        Response.json({ detail: "요청이 너무 많습니다." }, { status: 429 }),
+    });
+    renderWithQuery(<App />, { route: "/signup" });
+
+    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
+    await userEvent.type(screen.getByLabelText("닉네임"), "민");
+    await userEvent.type(screen.getByLabelText("비밀번호"), "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "가입하고 시작하기" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("가입은 끝났어요");
+  });
+
   it("초대 링크로 들어가면 방 화면으로 간다", async () => {
     stubApi({
       ...loggedIn,

@@ -53,6 +53,15 @@ class RateLimitTests {
     }
 
     @Test
+    fun toleratesAddressesWithPortAndGarbage() {
+        repeat(30) { assertThat(login("203.0.113.20:${5000 + it}").statusCode()).isEqualTo(401) }
+        assertThat(login("203.0.113.20:9999").statusCode()).isEqualTo(429)
+
+        repeat(30) { assertThat(login("garbage$it").statusCode()).isEqualTo(401) }
+        assertThat(login("garbage").statusCode()).isEqualTo(429)
+    }
+
+    @Test
     fun allowsExactlyTheLimitUnderConcurrencyThenResets() {
         val key = "test:${UUID.randomUUID()}"
         val period = Duration.ofSeconds(2)

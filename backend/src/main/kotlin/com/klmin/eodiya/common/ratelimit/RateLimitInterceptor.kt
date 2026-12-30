@@ -25,10 +25,18 @@ class RateLimitInterceptor(private val rateLimiter: RateLimiter) : HandlerInterc
         return true
     }
 
-    // IPv6 는 한 사람이 /64 를 통째로 쓰므로 주소 하나가 아니라 앞 64비트로 센다
-    private fun addressKey(remoteAddr: String): String {
-        val address = InetAddress.ofLiteral(remoteAddr)
-        return if (address is Inet6Address) HexFormat.of().formatHex(address.address, 0, 8) else address.hostAddress
+    // IPv6 는 한 사람이 /64 를 통째로 쓰므로 주소 하나가 아니라 앞 64비트로 센다.
+    // 프록시가 넘긴 값이라 주소가 아닐 수도 있다. 그대로 키로 쓰면 값을 바꿔 가며 피할 수 있어서 한데 모아 센다
+    private fun addressKey(remoteAddr: String): String = try {
+        val address = InetAddress.ofLiteral(remoteAddr.replace(IPV4_PORT, "$1"))
+        if (address is Inet6Address) HexFormat.of().formatHex(address.address, 0, 8) else address.hostAddress
+    } catch (_: IllegalArgumentException) {
+        "unknown"
+    }
+
+    private companion object {
+        // 포트를 붙여 넘기는 로드 밸런서가 있다
+        val IPV4_PORT = Regex("^([0-9.]+):[0-9]+$")
     }
 }
 
