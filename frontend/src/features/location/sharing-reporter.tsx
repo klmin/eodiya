@@ -44,9 +44,9 @@ export function SharingReporter() {
           await sendPosition(position);
         } catch (e) {
           // 백엔드에서는 이미 꺼졌다. active 가 바뀌어 멈춘다.
-          // 앱의 화면이 꺼져 있으면 다시 읽기가 늦어질 수 있어 409(켠 방 없음)는 바로 반영한다
-          if (e instanceof ApiError && e.status === 409) queryClient.setQueryData(sharingKey, []);
+          // 앱의 화면이 꺼져 있으면 다시 읽기가 늦고, 로그아웃된 뒤(401)에는 다시 읽어도 예전 목록이 남아 바로 비운다
           if (e instanceof ApiError && (e.status === 409 || e.status === 401)) {
+            queryClient.setQueryData(sharingKey, []);
             void queryClient.invalidateQueries({ queryKey: sharingKey });
           }
           throw e;

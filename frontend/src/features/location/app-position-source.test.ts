@@ -1,12 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { appPositionSource } from "./app-position-source";
+import { appPositionSource, stopLeftoverWatcher } from "./app-position-source";
 
 type Callback = (location?: object, error?: { code: string }) => void;
+const platform = vi.hoisted(() => ({ name: "android" }));
 const plugin = vi.hoisted(() => ({ addWatcher: vi.fn(), removeWatcher: vi.fn() }));
 vi.mock("@capacitor/core", () => ({
   registerPlugin: () => plugin,
-  Capacitor: { getPlatform: () => "android" },
+  Capacitor: { getPlatform: () => platform.name, isNativePlatform: () => platform.name !== "web" },
 }));
 vi.mock("@capacitor/local-notifications", () => ({
   LocalNotifications: { requestPermissions: () => Promise.resolve() },
@@ -17,6 +18,8 @@ let emit: Callback;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  localStorage.clear();
+  platform.name = "android";
   plugin.removeWatcher.mockReset().mockResolvedValue(undefined);
   plugin.addWatcher.mockReset().mockImplementation((_, callback: Callback) => {
     emit = callback;
@@ -67,4 +70,27 @@ it("켜지는 중에 멈춰도 위치를 계속 읽지 않는다", async () => {
   started("late");
   await vi.advanceTimersByTimeAsync(0);
   expect(plugin.removeWatcher).toHaveBeenCalledWith({ id: "late" });
+});
+
+it("페이지가 다시 열리면 앞에서 켜 둔 위치 읽기를 끈다", async () => {
+  platform.name = "ios";
+  // 정리하지 못하고 페이지가 사라졌다
+  appPositionSource.watch(vi.fn(), vi.fn());
+  await vi.advanceTimersByTimeAsync(0);
+
+  stopLeftoverWatcher();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(plugin.removeWatcher).toHaveBeenCalledExactlyOnceWith({ id: "id" });
+
+  stopLeftoverWatcher();
+  expect(plugin.removeWatcher).toHaveBeenCalledTimes(1);
+});
+
+it("Android 와 웹에서는 시작할 때 플러그인을 부르지 않는다", () => {
+  localStorage.setItem("position-watcher-id", "old");
+  for (const name of ["android", "web"]) {
+    platform.name = name;
+    stopLeftoverWatcher();
+  }
+  expect(plugin.removeWatcher).not.toHaveBeenCalled();
 });

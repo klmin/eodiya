@@ -47,5 +47,5 @@ jobs:
         env:
           APP_URL: https://example.com
 
-      - run: ./gradlew :app:assembleDebug :app:lintDebug
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease :app:lintDebug
         working-directory: frontend/android

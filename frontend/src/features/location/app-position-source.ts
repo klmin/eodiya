@@ -3,12 +3,13 @@ import type { BackgroundGeolocationPlugin } from "@capacitor-community/backgroun
 import { LocalNotifications } from "@capacitor/local-notifications";
 
 import type { Position } from "@/lib/api/live";
-import { isAndroidApp } from "@/lib/platform";
+import { isAndroidApp, isApp } from "@/lib/platform";
 
 import type { PositionSource } from "./position-source";
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>("BackgroundGeolocation");
 
+const WATCHER_KEY = "position-watcher-id";
 const MOVED_METERS = 10;
 const STILL_THERE_MS = 60_000;
 
@@ -45,6 +46,7 @@ export const appPositionSource: PositionSource = {
             },
           ),
     );
+    watcher.then((id) => id && localStorage.setItem(WATCHER_KEY, id)).catch(() => {});
     watcher.catch(() => {
       if (!stopped) onError("unavailable");
     });
@@ -52,14 +54,27 @@ export const appPositionSource: PositionSource = {
     return () => {
       stopped = true;
       // 켜지는 중에 멈췄어도 켜진 뒤에 꼭 끈다
-      watcher
-        .then((id) => (id ? BackgroundGeolocation.removeWatcher({ id }) : undefined))
-        .catch(() => {});
+      watcher.then((id) => (id ? remove(id) : undefined)).catch(() => {});
     };
   },
   // 가만히 있어도 watch 가 계속 알려 준다
   readOnce() {},
 };
+
+/**
+ * 앞 페이지가 켜 둔 위치 읽기를 끈다. 앱이 시작할 때 부른다.
+ * iOS 는 메모리가 부족하면 페이지를 다시 여는데, 네이티브의 위치 읽기는 그대로 남아 공유를 꺼도 끝나지 않는다.
+ * Android 는 그럴 때 앱이 함께 끝난다. 위치 서비스가 뜨기 전에 부르면 플러그인이 죽으므로 부르지 않는다.
+ */
+export function stopLeftoverWatcher() {
+  const id = localStorage.getItem(WATCHER_KEY);
+  if (id && isApp() && !isAndroidApp()) remove(id).catch(() => {});
+}
+
+async function remove(id: string) {
+  await BackgroundGeolocation.removeWatcher({ id });
+  if (localStorage.getItem(WATCHER_KEY) === id) localStorage.removeItem(WATCHER_KEY);
+}
 
 // Android 13 부터는 허락이 있어야 "위치 공유 중" 알림이 보인다. 거절해도 공유는 된다
 async function askNotification() {

@@ -30,7 +30,7 @@ APP_URL=https://배포주소 npx cap sync   # 주소는 이때 앱에 들어간�
 npx cap open android                    # 또는 ios (맥, Xcode)
 ```
 
-에뮬레이터에서 로컬 서버를 보려면 `APP_URL=http://10.0.2.2:3000`. Android 는 JDK 21 과 Android SDK 37 이 필요하다.
+에뮬레이터에서 로컬 서버를 보려면 `APP_URL=http://10.0.2.2:3000` 으로 만들고, 백엔드에 `SESSION_COOKIE_SECURE=false` 를 준다(http 에서는 로그인 쿠키가 버려진다). Android 는 JDK 21 과 Android SDK 37 이 필요하다.
 
 ## 스크립트
 
