@@ -1,6 +1,7 @@
 package com.klmin.eodiya.gateway
 
 import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpHandler
 import com.sun.net.httpserver.HttpServer
 import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
@@ -55,6 +56,42 @@ class GatewayTests {
             "x-forwarded-port=3000",
             "cookie=EODIYA_SESSION=abc",
         )
+    }
+
+    @Test
+    fun turnsTheSessionIntoAnIdentityForOtherServices() {
+        val received = raw(
+            "PUT /api/push/echo HTTP/1.1",
+            "Host: eodiya.example",
+            "Content-Length: 0",
+            "Cookie: EODIYA_SESSION=abc",
+            "X-XSRF-TOKEN: csrf",
+            "Authorization: Bearer forged",
+        )
+
+        assertThat(received).contains("authorization=Bearer signed-PUT-csrf").doesNotContain("forged", "EODIYA_SESSION")
+        assertThat(received.lowercase()).contains("set-cookie: xsrf-token=new")
+    }
+
+    @Test
+    fun answersHeadRequestsOfOtherServices() {
+        assertThat(raw("HEAD /api/push/echo HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc")).startsWith("HTTP/1.1 200")
+    }
+
+    @Test
+    fun answersForTheServiceWhenThereIsNoLogin() {
+        val response = get("/api/push/echo")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+        assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json")
+        assertThat(response.body()).isEqualTo("로그인 필요")
+    }
+
+    @Test
+    fun dropsIdentitiesSentFromOutside() {
+        val received = raw("GET /api/echo HTTP/1.1", "Host: eodiya.example", "Authorization: Bearer forged")
+
+        assertThat(received).contains("uri=/api/echo").doesNotContain("forged")
     }
 
     // HTTPS 는 앞에서 풀리므로 여기에는 http 로 온다. Origin 확인은 core 가 하니, 막지 않고 그대로 넘겨야 한다
@@ -113,10 +150,17 @@ class GatewayTests {
         private val handshakes = LinkedBlockingQueue<List<String>>()
 
         private val service = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/api/echo") { exchange ->
-                val body = (exchange.headerLines() + "uri=${exchange.requestURI}").joinToString("\n").toByteArray()
-                exchange.sendResponseHeaders(200, body.size.toLong())
-                exchange.responseBody.use { it.write(body) }
+            val echo = HttpHandler { exchange -> exchange.answer(200, (exchange.headerLines() + "uri=${exchange.requestURI}").joinToString("\n")) }
+            createContext("/api/echo", echo)
+            createContext("/api/push/echo", echo)
+            createContext("/internal/identity") { exchange ->
+                if (exchange.requestHeaders.getFirst("Cookie") == "EODIYA_SESSION=abc") {
+                    exchange.responseHeaders.add("Set-Cookie", "XSRF-TOKEN=new")
+                    exchange.answer(200, "signed-${exchange.requestMethod}-${exchange.requestHeaders.getFirst("X-XSRF-TOKEN")}")
+                } else {
+                    exchange.responseHeaders.add("Content-Type", "application/problem+json")
+                    exchange.answer(401, "로그인 필요")
+                }
             }
             createContext("/api/socket") { exchange ->
                 handshakes += exchange.headerLines()
@@ -127,12 +171,18 @@ class GatewayTests {
             start()
         }
 
+        private fun HttpExchange.answer(status: Int, body: String) {
+            val head = requestMethod == "HEAD"
+            sendResponseHeaders(status, if (head) -1 else body.toByteArray().size.toLong())
+            if (!head) responseBody.use { it.write(body.toByteArray()) }
+        }
+
         private fun HttpExchange.headerLines() = requestHeaders.map { (name, values) -> "${name.lowercase()}=${values.joinToString(",")}" }
 
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
-            registry.add("CORE_URL") { "http://127.0.0.1:${service.address.port}" }
+            listOf("CORE_URL", "PUSH_URL").forEach { registry.add(it) { "http://127.0.0.1:${service.address.port}" } }
         }
 
         @JvmStatic

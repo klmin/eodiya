@@ -29,7 +29,8 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 
 | 변수 | 기본값 | 로컬 | 운영 | 설명 |
 |---|---|---|---|---|
-| `CORE_URL` | http://localhost:8090 | - | **필수** | `/api` 요청을 넘길 core 의 주소. 경로 없이 `http://host:port` |
+| `CORE_URL` | http://localhost:8090 | - | **필수** | `/api` 요청을 넘기고 신원을 물어볼 core 의 주소. 경로 없이 `http://host:port` |
+| `PUSH_URL` | http://localhost:8100 | - | **필수** | 푸시 구독 요청을 넘길 push 의 주소 |
 | `SERVER_PORT` | 8080 | - | 선택 | nginx 가 붙는 포트. nginx 는 내부망에서 붙어야 한다(접속 주소를 믿는 기준) |
 | `MANAGEMENT_PORT` | 8081 | - | 선택 | Actuator. 외부에 열지 않는다 |
 
@@ -51,8 +52,6 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `AWS_REGION` | (없음) | - | `ses` 면 필요할 수 있음 | SES 리전. 권한은 키 대신 EC2 인스턴스의 IAM 역할(`ses:SendEmail`)로 준다. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
 | `MAILPIT_URL` | http://localhost:8025 | - | - | `mailpit` 일 때만 |
 | `KAKAO_REST_API_KEY` | (없음) | 장소를 볼 때 | 권장 (비밀) | 중간 지점 주변의 맛집·카페·지하철역(카카오 로컬 API). 없으면 날씨만 나온다 |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | (없음) | 알림을 볼 때 | 권장 (개인키는 **비밀**) | 새 메시지 푸시 알림의 서버 키. `npx web-push generate-vapid-keys` 로 한 번 만든다. 없으면 알림을 끈다. 바꾸면 모두 다시 켜야 한다 |
-| `VAPID_SUBJECT` | (없음) | 위와 같음 | 키가 있으면 **필수** | 푸시 서비스가 연락할 곳. `mailto:` 나 `https://` 로 시작한다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입·위치·메시지 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8090 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8091 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
@@ -71,6 +70,20 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 `OTEL_*`는 Spring이 아니라 OpenTelemetry Java 에이전트가 읽는다. 기본값은 `backend/otel-agent.properties`에 있고 환경변수가 이긴다.
 에이전트는 `backend/.env`를 읽지 않지만, `./gradlew bootRun`은 `.env`의 `OTEL_*` 줄을 환경변수로 넘겨 준다.
 그 밖의 에이전트 설정은 [에이전트 설정 문서](https://opentelemetry.io/docs/zero-code/java/agent/configuration/) 참고.
+
+## push
+
+| 변수 | 기본값 | 로컬 | 운영 | 설명 |
+|---|---|---|---|---|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수** (비밀번호는 비밀) | core 와 다른 데이터베이스를 쓴다. 로컬은 `bootRun` 이 넣어 준다 |
+| `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 새 메시지와 로그인 끝남을 받는다 |
+| `CORE_URL` | http://localhost:8090 | - | **필수** | 신원의 서명을 확인할 공개키를 받는 곳 |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | (없음) | 알림을 볼 때 | 권장 (개인키는 **비밀**) | 새 메시지 푸시 알림의 서버 키. `npx web-push generate-vapid-keys` 로 한 번 만든다. 없으면 알림을 끈다. 바꾸면 모두 다시 켜야 한다 |
+| `VAPID_SUBJECT` | (없음) | 위와 같음 | 키가 있으면 **필수** | 푸시 서비스가 연락할 곳. `mailto:` 나 `https://` 로 시작한다 |
+| `SERVER_PORT` | 8100 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
+| `MANAGEMENT_PORT` | 8101 | - | 선택 | Actuator. 외부에 열지 않는다 |
+
+`API_DOCS_ENABLED`, `OTEL_*`, `LOG_*`, `JAVA_TOOL_OPTIONS` 는 core 와 같다.
 
 ## 이벤트 (infra/events)
 
@@ -126,7 +139,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | gateway: `CORE_URL`. core: `SPRING_DATASOURCE_*`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | gateway: `CORE_URL`, `PUSH_URL`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `CORE_URL`, `VAPID_*`. core: `SPRING_DATASOURCE_*`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 

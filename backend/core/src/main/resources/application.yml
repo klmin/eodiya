@@ -8,16 +8,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-  # 서비스 사이의 이벤트 (events/README.md). 여기서는 받기만 하고, 보내는 것은 outbox 를 읽는 Debezium 이 한다
+  # 서비스 사이의 이벤트 (events/README.md). 보내는 것은 outbox 를 읽는 Debezium 이 하고, 여기서는 토픽만 만든다
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    consumer:
-      auto-offset-reset: earliest
-      # 가장 느릴 때(기기마다 7초)도 max.poll.interval.ms(5분) 안에 끝나는 만큼만 가져온다
-      max-poll-records: 20
-    listener:
-      ack-mode: record
-      concurrency: 3 # eodiya.chat 의 파티션 수
   mvc:
     problemdetails:
       enabled: true
@@ -81,11 +74,6 @@ logging:
 
 # 로그인·가입·위치·메시지 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
 eodiya:
-  # 새 메시지 푸시 알림(Web Push). 키가 없으면 끈다. 키 만들기: npx web-push generate-vapid-keys
-  push:
-    vapid-public-key: ${VAPID_PUBLIC_KEY:}
-    vapid-private-key: ${VAPID_PRIVATE_KEY:}
-    vapid-subject: ${VAPID_SUBJECT:}
   # 중간 지점 주변의 맛집·카페·지하철역. 키가 없으면 장소만 빼고 보여 준다
   nearby:
     kakao-rest-api-key: ${KAKAO_REST_API_KEY:}

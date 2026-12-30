@@ -36,6 +36,7 @@ prometheus.scrape "app" {
   targets = [
     { "__address__" = sys.env("APP_HOST") + ":8081", "env" = sys.env("APP_ENV") }, // gateway
     { "__address__" = sys.env("APP_HOST") + ":8091", "env" = sys.env("APP_ENV") }, // core
+    { "__address__" = sys.env("APP_HOST") + ":8101", "env" = sys.env("APP_ENV") }, // push
   ]
   job_name        = "eodiya"
   metrics_path    = "/actuator/prometheus"
