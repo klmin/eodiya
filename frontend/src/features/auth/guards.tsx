@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 
 import { Loading, LoadError } from "@/components/query-state";
 import { SharingReporter } from "@/features/location/sharing-reporter";
+import { PushKeeper } from "@/features/push/push-keeper";
 import { getMe, meKey } from "@/lib/api/members";
 
 import { forgetOtherMember } from "./me-cache";
@@ -32,6 +33,7 @@ export function MembersOnly() {
   return (
     <Fragment key={me.id}>
       <SharingReporter />
+      <PushKeeper />
       <Outlet context={me} />
     </Fragment>
   );

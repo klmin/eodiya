@@ -8,6 +8,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  # 응답 뒤에 하는 일(푸시 알림). 밀리면 버린다 (AsyncConfig)
+  task:
+    execution:
+      pool:
+        core-size: 8
+        queue-capacity: 1000
   mvc:
     problemdetails:
       enabled: true
@@ -70,6 +76,11 @@ logging:
 
 # 로그인·가입·위치·메시지 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
 eodiya:
+  # 새 메시지 푸시 알림(Web Push). 키가 없으면 끈다. 키 만들기: npx web-push generate-vapid-keys
+  push:
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    vapid-subject: ${VAPID_SUBJECT:}
   # 중간 지점 주변의 맛집·카페·지하철역. 키가 없으면 장소만 빼고 보여 준다
   nearby:
     kakao-rest-api-key: ${KAKAO_REST_API_KEY:}

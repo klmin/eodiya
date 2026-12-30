@@ -1,5 +1,6 @@
 import { LogoutButton } from "@/features/auth/logout-button";
 import { useMe } from "@/features/auth/use-me";
+import { PushToggle } from "@/features/push/push-toggle";
 import { OpenRoomForm } from "@/features/rooms/open-room-form";
 import { RoomList } from "@/features/rooms/room-list";
 
@@ -14,6 +15,7 @@ export function HomePage() {
           <LogoutButton />
         </div>
       </header>
+      <PushToggle />
       <OpenRoomForm />
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">내 방</h2>
