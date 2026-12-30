@@ -1,19 +1,5 @@
 plugins {
-    id("eodiya.api-service")
-}
-
-dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-flyway")
-    implementation("org.springframework.boot:spring-boot-starter-jdbc")
-    implementation("org.flywaydb:flyway-database-postgresql")
-    runtimeOnly("org.postgresql:postgresql")
-
-    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
-    testImplementation("org.testcontainers:testcontainers-kafka")
-    testImplementation("org.testcontainers:testcontainers-postgresql")
+    id("eodiya.jpa-service")
 }
 
 // 로컬에서는 compose.yaml 의 PostgreSQL 을 쓴다

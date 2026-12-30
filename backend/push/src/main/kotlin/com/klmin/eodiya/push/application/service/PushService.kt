@@ -9,6 +9,7 @@ import com.klmin.eodiya.push.domain.PushMessage
 import com.klmin.eodiya.push.domain.PushSubscription
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
@@ -19,6 +20,7 @@ import java.util.concurrent.Executors
 class PushService(
     private val subscriptionPort: PushSubscriptionPort,
     private val sendPushPort: SendPushPort,
+    private val transaction: TransactionOperations,
     private val clock: Clock,
 ) : ManagePushUseCase,
     NotifyMessageUseCase {
@@ -28,6 +30,7 @@ class PushService(
     @Transactional
     override fun subscribe(memberId: UUID, loginId: String, subscription: PushSubscription) = subscriptionPort.save(loginId, memberId, subscription, clock.instant() + LOGIN_LIFETIME)
 
+    @Transactional
     override fun unsubscribe(loginId: String) = subscriptionPort.remove(loginId)
 
     @Transactional
@@ -44,10 +47,12 @@ class PushService(
             .flatMap { subscriptionPort.findByMember(it, clock.instant()).entries }
             .distinctBy { it.value.endpoint }
             .map { (loginId, subscription) ->
-                Callable { if (!sendPushPort.send(subscription, push)) subscriptionPort.remove(loginId, subscription) }
+                Callable { if (sendPushPort.send(subscription, push)) null else loginId to subscription }
             }
         // 한꺼번에 보내, 느린 기기가 있어도 다음 메시지의 알림이 그만큼만 기다린다
-        Executors.newVirtualThreadPerTaskExecutor().use { executor -> executor.invokeAll(sends).forEach { it.get() } }
+        val gone = Executors.newVirtualThreadPerTaskExecutor().use { executor -> executor.invokeAll(sends).mapNotNull { it.get() } }
+        // 보내는 동안에는 DB 연결을 잡지 않는다
+        if (gone.isNotEmpty()) transaction.executeWithoutResult { gone.forEach { (loginId, subscription) -> subscriptionPort.remove(loginId, subscription) } }
     }
 
     private companion object {

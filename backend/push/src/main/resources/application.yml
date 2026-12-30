@@ -13,6 +13,10 @@ spring:
     listener:
       ack-mode: record
       concurrency: 3 # 토픽의 파티션 수
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
   mvc:
     problemdetails:
       enabled: true

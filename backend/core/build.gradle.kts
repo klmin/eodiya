@@ -1,28 +1,16 @@
 plugins {
-    id("eodiya.api-service")
-    // @Entity 등에 기본 생성자를 만들어 준다 (JPA 가 리플렉션으로 생성할 때 필요)
-    kotlin("plugin.jpa")
-}
-
-// JPA 엔티티는 지연 로딩 프록시를 만들 수 있게 open 으로 (plugin.spring 은 @Entity 를 열지 않는다)
-allOpen {
-    annotation("jakarta.persistence.Entity")
-    annotation("jakarta.persistence.MappedSuperclass")
-    annotation("jakarta.persistence.Embeddable")
+    id("eodiya.jpa-service")
 }
 
 // jOOQ 코드 생성 전용 소스셋 (src/jooqCodegen). 앱에는 포함되지 않는다.
 val jooqCodegen = sourceSets.create("jooqCodegen")
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
-    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 로그인 세션을 Redis 에 둔다. 서버를 다시 띄우거나 늘려도 로그인이 유지된다
     implementation("org.springframework.boot:spring-boot-starter-session-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
-    implementation("org.flywaydb:flyway-database-postgresql")
     // 메일 발송 (SES). HTTP 는 JDK 것을 써서 Netty, Apache 클라이언트는 뺀다
     implementation(platform("software.amazon.awssdk:bom:2.61.8"))
     implementation("software.amazon.awssdk:sesv2") {
@@ -32,18 +20,11 @@ dependencies {
     }
     implementation("software.amazon.awssdk:url-connection-client")
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
-    runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
     testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
-    testImplementation("org.testcontainers:testcontainers-kafka")
-    testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("com.ninja-squad:springmockk:5.0.1")
 
     "jooqCodegenImplementation"("org.jooq:jooq-codegen")

@@ -20,11 +20,11 @@ import reactor.netty.http.client.HttpClient
  * core 에 세션을 확인받아 짧게 유효한 서명된 신원으로 바꿔 넘긴다. 세션 쿠키는 core 밖의 서비스로 보내지 않는다 (ADR 0012).
  */
 @Component
-class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.core-url}") coreUrl: String) : AbstractGatewayFilterFactory<Any>(Any::class.java) {
+class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.core-url}") coreUrl: String) : AbstractGatewayFilterFactory<IdentityGatewayFilterFactory.Config>(Config::class.java) {
 
     private val core = WebClient.builder().baseUrl(coreUrl).clientConnector(ReactorClientHttpConnector(httpClient)).build()
 
-    override fun apply(config: Any) = GatewayFilter { exchange, chain ->
+    override fun apply(config: Config) = GatewayFilter { exchange, chain ->
         identify(exchange.request).flatMap { identity ->
             identity.headers[HttpHeaders.SET_COOKIE]?.let { exchange.response.headers.addAll(HttpHeaders.SET_COOKIE, it) }
             if (identity.statusCode.is2xxSuccessful) {
@@ -52,6 +52,9 @@ class IdentityGatewayFilterFactory(httpClient: HttpClient, @Value("\${eodiya.cor
         response.headers.contentType = identity.headers.contentType
         return response.writeWith(Mono.justOrEmpty(identity.body).map { response.bufferFactory().wrap(it.toByteArray()) })
     }
+
+    /** 정할 것이 없다. */
+    class Config
 
     private companion object {
         val CREDENTIALS = listOf(HttpHeaders.COOKIE, "X-XSRF-TOKEN")
