@@ -1,0 +1,465 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Backend API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/rooms/{roomId}/sharing" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "startSharing",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartSharingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharingResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "stopSharing",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/sharing/destination" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "setDestination",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DestinationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "clearDestination",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/me/location" : {
+      "put" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "updateLocation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateLocationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/nearby" : {
+      "get" : {
+        "tags" : [ "nearby-controller" ],
+        "operationId" : "nearby",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "FOOD", "CAFE", "SUBWAY" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NearbyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/live" : {
+      "get" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "live",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveRoomResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/sharings" : {
+      "get" : {
+        "tags" : [ "location-controller" ],
+        "operationId" : "mySharings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharingListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "StartSharingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string",
+            "enum" : [ "ONE_HOUR", "TODAY", "UNTIL_OFF" ]
+          },
+          "timeZone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "period", "timeZone" ]
+      },
+      "DestinationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
+      "SharingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "roomId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "null 이면 끌 때까지"
+          },
+          "destination" : {
+            "$ref" : "#/components/schemas/DestinationResponse",
+            "description" : "도착하면 알리려고 내가 정한 곳. 남에게는 보이지 않는다"
+          }
+        },
+        "required" : [ "roomId" ]
+      },
+      "DestinationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
+      "UpdateLocationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "accuracy" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "accuracy", "latitude", "longitude" ]
+      },
+      "NearbyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "peopleCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "가운데를 구하는 데 쓴 사람 수. 1이면 내 주변이다"
+          },
+          "weather" : {
+            "$ref" : "#/components/schemas/WeatherResponse",
+            "description" : "지금 가져올 수 없으면 없다"
+          },
+          "places" : {
+            "type" : "array",
+            "description" : "지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaceResponse"
+            }
+          }
+        },
+        "required" : [ "latitude", "longitude", "peopleCount" ]
+      },
+      "PlaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "distance" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "미터"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "category", "distance", "latitude", "longitude", "name", "url" ]
+      },
+      "WeatherResponse" : {
+        "type" : "object",
+        "properties" : {
+          "condition" : {
+            "type" : "string",
+            "enum" : [ "CLEAR", "CLOUDY", "FOG", "RAIN", "SNOW", "THUNDERSTORM" ]
+          },
+          "temperature" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "feelsLike" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "rainChance" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "3시간 안에 비나 눈이 올 확률(%)"
+          }
+        },
+        "required" : [ "condition", "feelsLike", "rainChance", "temperature" ]
+      },
+      "LiveParticipantResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sharing" : {
+            "type" : "boolean"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/LocationResponse",
+            "description" : "나와 상대가 모두 공유 중일 때만 있다"
+          }
+        },
+        "required" : [ "memberId", "sharing" ]
+      },
+      "LiveRoomResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sharing" : {
+            "type" : "boolean",
+            "description" : "내가 이 방에서 공유 중인지"
+          },
+          "sharingExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "latestMessageSeq" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "방의 마지막 메시지 번호. 없으면 0"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveParticipantResponse"
+            }
+          }
+        },
+        "required" : [ "latestMessageSeq", "participants", "sharing" ]
+      },
+      "LocationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "accuracy" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "이 시각이 지나면 화면에서 지운다"
+          }
+        },
+        "required" : [ "accuracy", "expiresAt", "latitude", "longitude", "receivedAt" ]
+      },
+      "SharingListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sharings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SharingResponse"
+            }
+          }
+        },
+        "required" : [ "sharings" ]
+      }
+    }
+  }
+}

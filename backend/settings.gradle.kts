@@ -5,4 +5,4 @@ plugins {
 
 rootProject.name = "backend"
 
-include("common", "core", "gateway", "push")
+include("common", "core", "gateway", "location", "push")

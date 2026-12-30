@@ -7,6 +7,7 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
@@ -72,6 +73,9 @@ class ChatFlowTests {
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
     @Autowired
+    private lateinit var getPresenceUseCase: GetPresenceUseCase
+
+    @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
     @Autowired
@@ -84,7 +88,7 @@ class ChatFlowTests {
 
         assertThat(get(room.id, outsider, "")).isEqualTo(404)
         assertThat(post(room.id, outsider, """{"text":"안녕"}""")).isEqualTo(404)
-        assertThat(readMessagesUseCase.getLatestSeq(room.id)).isZero()
+        assertThat(getPresenceUseCase.getPresence(room.id).latestMessageSeq).isZero()
     }
 
     @Test
@@ -201,7 +205,7 @@ class ChatFlowTests {
 
         manageRoomUseCase.delete(room.id, owner)
 
-        assertThat(readMessagesUseCase.getLatestSeq(room.id)).isZero()
+        assertThat(getPresenceUseCase.getPresence(room.id).latestMessageSeq).isZero()
     }
 
     @Test

@@ -4,38 +4,6 @@
  */
 
 export interface paths {
-    "/api/rooms/{roomId}/sharing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["startSharing"];
-        post?: never;
-        delete: operations["stopSharing"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{roomId}/sharing/destination": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["setDestination"];
-        post?: never;
-        delete: operations["clearDestination"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/rooms/{roomId}/messages/read": {
         parameters: {
             query?: never;
@@ -61,22 +29,6 @@ export interface paths {
         };
         get?: never;
         put: operations["rename"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/location": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateLocation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -228,38 +180,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{roomId}/nearby": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["nearby"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{roomId}/live": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["live"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/rooms/{id}": {
         parameters: {
             query?: never;
@@ -284,22 +204,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/sharings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["mySharings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -360,34 +264,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        StartSharingRequest: {
-            /** @enum {string} */
-            period: "ONE_HOUR" | "TODAY" | "UNTIL_OFF";
-            timeZone: string;
-        };
-        DestinationResponse: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-        };
-        SharingResponse: {
-            /** Format: uuid */
-            roomId: string;
-            /**
-             * Format: date-time
-             * @description null 이면 끌 때까지
-             */
-            expiresAt?: string | null;
-            /** @description 도착하면 알리려고 내가 정한 곳. 남에게는 보이지 않는다 */
-            destination?: components["schemas"]["DestinationResponse"];
-        };
-        DestinationRequest: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-        };
         MarkReadRequest: {
             /** Format: int64 */
             seq: number;
@@ -400,14 +276,6 @@ export interface components {
             id: string;
             email: string;
             nickname: string;
-        };
-        UpdateLocationRequest: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /** Format: double */
-            accuracy: number;
         };
         LoginRequest: {
             email: string;
@@ -482,49 +350,6 @@ export interface components {
             /** Format: int64 */
             unreadCount: number;
         };
-        NearbyResponse: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /**
-             * Format: int32
-             * @description 가운데를 구하는 데 쓴 사람 수. 1이면 내 주변이다
-             */
-            peopleCount: number;
-            /** @description 지금 가져올 수 없으면 없다 */
-            weather?: components["schemas"]["WeatherResponse"];
-            /** @description 지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록 */
-            places?: components["schemas"]["PlaceResponse"][];
-        };
-        PlaceResponse: {
-            name: string;
-            category: string;
-            address: string;
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /**
-             * Format: int32
-             * @description 미터
-             */
-            distance: number;
-            url: string;
-        };
-        WeatherResponse: {
-            /** @enum {string} */
-            condition: "CLEAR" | "CLOUDY" | "FOG" | "RAIN" | "SNOW" | "THUNDERSTORM";
-            /** Format: double */
-            temperature: number;
-            /** Format: double */
-            feelsLike: number;
-            /**
-             * Format: int32
-             * @description 3시간 안에 비나 눈이 올 확률(%)
-             */
-            rainChance: number;
-        };
         MessageListResponse: {
             /** @description 오래된 것부터 */
             messages: components["schemas"]["MessageResponse"][];
@@ -533,43 +358,6 @@ export interface components {
              * @description 같은 방향으로 더 있으면 다음에 넘길 값
              */
             nextCursor?: number | null;
-        };
-        LiveParticipantResponse: {
-            /** Format: uuid */
-            memberId: string;
-            sharing: boolean;
-            /** @description 나와 상대가 모두 공유 중일 때만 있다 */
-            location?: components["schemas"]["LocationResponse"];
-        };
-        LiveRoomResponse: {
-            /** @description 내가 이 방에서 공유 중인지 */
-            sharing: boolean;
-            /** Format: date-time */
-            sharingExpiresAt?: string | null;
-            /**
-             * Format: int64
-             * @description 방의 마지막 메시지 번호. 없으면 0
-             */
-            latestMessageSeq: number;
-            participants: components["schemas"]["LiveParticipantResponse"][];
-        };
-        LocationResponse: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /** Format: double */
-            accuracy: number;
-            /** Format: date-time */
-            receivedAt: string;
-            /**
-             * Format: date-time
-             * @description 이 시각이 지나면 화면에서 지운다
-             */
-            expiresAt: string;
-        };
-        SharingListResponse: {
-            sharings: components["schemas"]["SharingResponse"][];
         };
         InvitationResponse: {
             roomName: string;
@@ -586,96 +374,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    startSharing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StartSharingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharingResponse"];
-                };
-            };
-        };
-    };
-    stopSharing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setDestination: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DestinationRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clearDestination: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     markRead: {
         parameters: {
             query?: never;
@@ -721,28 +419,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
                 };
-            };
-        };
-    };
-    updateLocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateLocationRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -1021,52 +697,6 @@ export interface operations {
             };
         };
     };
-    nearby: {
-        parameters: {
-            query: {
-                category: "FOOD" | "CAFE" | "SUBWAY";
-            };
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NearbyResponse"];
-                };
-            };
-        };
-    };
-    live: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LiveRoomResponse"];
-                };
-            };
-        };
-    };
     get: {
         parameters: {
             query?: never;
@@ -1125,26 +755,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
-                };
-            };
-        };
-    };
-    mySharings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharingListResponse"];
                 };
             };
         };

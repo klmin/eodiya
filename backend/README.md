@@ -14,6 +14,7 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 | `common/` | API 서비스들이 같이 쓰는 기술 코드와 테스트 규칙. 혼자 실행되지 않는다 |
 | `core/` | 아직 나누지 않은 기능 모두 |
 | `push/` | 기기의 알림 구독과 보내기. 새 메시지와 로그인 끝남을 이벤트로 받는다 |
+| `location/` | 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis 만 쓴다 |
 | `buildSrc/` | 공통 빌드 규칙과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
 
 `.env`, `compose.yaml`, `Dockerfile`, `otel-agent.properties` 는 서비스들이 같이 쓴다. `./gradlew` 명령은 모두 `backend/` 에서 돌린다.
@@ -60,7 +61,7 @@ jOOQ 코드가 이미 생성돼 있으면 Docker가 꺼져 있어도 빌드되�
 ## DB 설정
 
 로컬에서는 `application.yml`에 datasource 설정이 없다.
-core 는 `spring-boot-docker-compose`가 `compose.yaml`의 접속 정보를 자동으로 넣어 준다. push 는 `bootRun`이 넣는다.
+core 는 `spring-boot-docker-compose`가 `compose.yaml`의 접속 정보를 자동으로 넣어 준다. push 와 location 은 `bootRun`이 넣는다.
 PostgreSQL 한 대에 서비스마다 데이터베이스를 따로 둔다(`infra/postgres/databases.sql`).
 이 의존성은 `developmentOnly`라서 빌드된 jar에는 포함되지 않는다.
 
@@ -123,7 +124,7 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 ## 모니터링
 
-- 메트릭: Micrometer. 관리 포트(gateway 8081, core 8091, push 8101)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
+- 메트릭: Micrometer. 관리 포트(gateway 8081, core 8091, push 8101, location 8111)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
 - 트레이스: OpenTelemetry Java 에이전트(`-javaagent`)가 HTTP, JDBC, Hibernate, Spring Data 구간을 코드 수정 없이 span으로 만든다.
   `bootRun`과 Docker 이미지에 붙어 있고 설정은 `otel-agent.properties`. `OTEL_TRACES_EXPORTER=otlp`면 OTLP로 전송.
   메트릭 exemplar에는 `OpenTelemetrySpanContext`가 에이전트의 트레이스 id를 넣는다. 에이전트 메트릭, 로그 전송은 꺼 두었다(Micrometer와 중복)
@@ -140,7 +141,7 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 ## API 문서
 
 - Swagger UI: http://localhost:8090/swagger-ui.html (core 에 바로 붙는다. gateway 는 `/api` 만 넘긴다)
-- push 는 http://localhost:8100/swagger-ui.html
+- push 는 http://localhost:8100/swagger-ui.html, location 은 http://localhost:8110/swagger-ui.html
 - 스펙: http://localhost:8090/v3/api-docs (운영에서 끄려면 `API_DOCS_ENABLED=false`)
 
 `openapi/<서비스>.json`(저장소 루트)은 프론트 타입 생성에 쓰는 API 계약 파일이다.

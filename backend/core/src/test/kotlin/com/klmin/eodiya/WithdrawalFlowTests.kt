@@ -7,9 +7,6 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.error.NotFoundException
-import com.klmin.eodiya.location.application.port.`in`.ShareLocationUseCase
-import com.klmin.eodiya.location.application.port.`in`.StartSharingCommand
-import com.klmin.eodiya.location.domain.SharingPeriod
 import com.klmin.eodiya.member.application.MemberNotFoundException
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
 import com.klmin.eodiya.member.application.port.`in`.WithdrawCommand
@@ -39,7 +36,7 @@ import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
-/** 탈퇴가 방, 위치, 대화, 로그인에 미치는 일을 DB 와 Redis 까지 이어서 확인한다. */
+/** 탈퇴가 방, 대화, 로그인에 미치는 일을 DB 와 Redis 까지 이어서 확인한다. */
 // 세션 쿠키 이름은 내장 톰캣에 적용되므로 실제 서버 환경으로 띄운다
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -66,23 +63,19 @@ class WithdrawalFlowTests {
     private lateinit var getRoomUseCase: GetRoomUseCase
 
     @Autowired
-    private lateinit var shareLocationUseCase: ShareLocationUseCase
-
-    @Autowired
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
     @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
     @Test
-    fun withdrawingLeavesEveryRoomStopsSharingAndLogsOut() {
+    fun withdrawingLeavesEveryRoomAndLogsOut() {
         val email = "${UUID.randomUUID()}@example.com"
         val member = testMembers.signUp(email = email)
         val friend = testMembers.signUp("친구")
         val shared = open(member)
         joinRoomUseCase.join(shared.inviteCode.value, friend)
         val alone = open(member)
-        shareLocationUseCase.start(StartSharingCommand(shared.id, member, SharingPeriod.ONE_HOUR, "Asia/Seoul"))
         sendMessageUseCase.send(SendMessageCommand(shared.id, member, "안녕"))
         val devices = List(2) { checkNotNull(login(email).getCookie("EODIYA_SESSION")) }
         fun withdraw(password: String) = mockMvc.post("/api/me/withdrawal") {
@@ -100,7 +93,6 @@ class WithdrawalFlowTests {
             assertThat(it.participants).hasSize(1)
         })
         assertThatThrownBy { joinRoomUseCase.getInvitation(alone.inviteCode.value) }.hasMessageContaining("방을 찾을 수 없습니다")
-        assertThat(shareLocationUseCase.getActiveSharings(member)).isEmpty()
         val message = readMessagesUseCase.list(ListMessagesQuery(shared.id, friend, MessageCursor.Before(null), 10)).messages.single()
         assertThat(message.message.text).isEqualTo("안녕")
         assertThat(message.senderNickname).isEqualTo("탈퇴한 회원")

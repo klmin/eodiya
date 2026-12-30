@@ -20,7 +20,7 @@ services:
   redis:
     image: 'redis:8-alpine'
     ports:
-      - '6379'
+      - '16379:6379'
   kafka:
     extends: {file: ../infra/events/compose.yaml, service: kafka}
     ports:

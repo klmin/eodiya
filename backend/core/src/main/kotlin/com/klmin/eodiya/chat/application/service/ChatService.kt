@@ -10,11 +10,9 @@ import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
-import com.klmin.eodiya.chat.domain.MessageSent
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -28,7 +26,6 @@ class ChatService(
     private val getMembersUseCase: GetMembersUseCase,
     private val chatMessagePort: ChatMessagePort,
     private val publishMessagePort: PublishMessagePort,
-    private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : SendMessageUseCase,
     ReadMessagesUseCase {
@@ -40,7 +37,6 @@ class ChatService(
         chatMessagePort.save(message)
         val nickname = getMembersUseCase.getMember(command.senderId).nickname
         publishMessagePort.publish(message, next.roomName, nickname, next.recipientIds)
-        events.publishEvent(MessageSent(command.roomId))
         return MessageResult(message, nickname)
     }
 
@@ -56,8 +52,6 @@ class ChatService(
         val page = found.take(size)
         MessageListResult(page.sortedBy { it.seq }.withNicknames(), page.lastOrNull()?.seq?.takeIf { found.size > size })
     }
-
-    override fun getLatestSeq(roomId: UUID): Long = chatMessagePort.findLatestSeq(roomId) ?: 0
 
     @Transactional
     override fun markRead(roomId: UUID, memberId: UUID, seq: Long) = messageSequenceUseCase.markRead(roomId, memberId, seq)

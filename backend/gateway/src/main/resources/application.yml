@@ -23,7 +23,7 @@ spring:
           forwarded:
             enabled: false
           websocket:
-            # Origin 은 원래 주소를 아는 core 가 확인한다. 여기서는 HTTPS 를 푼 뒤의 http 주소와 비교하게 되어 정상 연결도 막는다
+            # Origin 은 원래 주소를 아는 location 이 확인한다. 여기서는 HTTPS 를 푼 뒤의 http 주소와 비교하게 되어 정상 연결도 막는다
             allowed-origin-patterns: "*"
           default-filters:
             # 신원은 gateway 만 적는다. 밖에서 온 것은 지운다 (Identity 필터보다 먼저)
@@ -35,6 +35,12 @@ spring:
               uri: ${PUSH_URL:http://localhost:8100}
               predicates:
                 - Path=/api/push/**,/api/me/push-subscription
+              filters:
+                - Identity
+            - id: location
+              uri: ${LOCATION_URL:http://localhost:8110}
+              predicates:
+                - Path=/api/ws/**,/api/rooms/*/live,/api/rooms/*/sharing/**,/api/rooms/*/nearby,/api/me/sharings,/api/me/location
               filters:
                 - Identity
             # 아직 나누지 않은 기능 모두. 세션 쿠키를 직접 확인한다

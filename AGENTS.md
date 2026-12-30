@@ -16,6 +16,7 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
   - `common/` - API 서비스들이 같이 쓰는 기술 코드(오류 응답, 공통 Bean)와 테스트 규칙. 업무 규칙을 두지 않는다
   - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
   - `push/` - 기기의 알림 구독과 보내기. 자기 데이터베이스(`push`)를 쓴다
+  - `location/` - 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis(1번)만 쓴다
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
 - `openapi/<서비스>.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
 - `events/` - 서비스끼리 Kafka 로 주고받는 이벤트의 형식과 예시 ([README](events/README.md)). 이벤트를 더하거나 바꾸면 여기부터 고친다
@@ -60,6 +61,8 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 받는 쪽은 보내는 쪽의 클래스를 쓰지 않고 필요한 필드만 읽는다. 양쪽 테스트가 `events/` 의 같은 예시를 쓴다
 - 좌표는 이벤트에 싣지 않는다
 - 떼어낸 서비스는 세션을 모른다. gateway 의 `Identity` 필터가 넣은 신원(JWT)만 믿는다. 새 경로를 열 때 이 필터를 빠뜨리지 않는다
+- 사용자의 요청 없이 다른 서비스를 부르는 곳은 `/internal/...` 로 열고 `InternalApiKey` 로 확인한다. gateway 에 경로를 열지 않는다
+- 공유는 "한 번의 참여"(`joinedAt`)에 묶는다. 나감 이벤트가 늦거나 두 번 와도 예전 공유가 살아나지 않는다
 - 로그인에 딸린 것을 두는 서비스는 `login-ended` 이벤트로 지운다. 세션을 닫는 곳은 `LoginSession` 하나다
 - 놓치면 지워야 할 것이 남는 이벤트는 `KafkaConfig.UNTIL_DONE` 으로 받아 될 때까지 다시 한다
 

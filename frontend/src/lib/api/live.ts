@@ -3,7 +3,7 @@ import { isAndroidApp } from "@/lib/platform";
 import { request } from "./client";
 import { nativePut } from "./native-request";
 import { isRoomId } from "./rooms";
-import type { components } from "./schema/core";
+import type { components } from "./schema/location";
 
 export type LiveRoom = components["schemas"]["LiveRoomResponse"];
 export type LiveParticipant = components["schemas"]["LiveParticipantResponse"];

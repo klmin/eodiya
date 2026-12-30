@@ -5,8 +5,10 @@
 
 | 이벤트 | 토픽 | 키 | 보내는 쪽 | 받는 쪽 | 언제 |
 |---|---|---|---|---|---|
-| [`message-sent.v1`](message-sent.v1.json) | `eodiya.chat` (1시간 보관) | 방 id | chat | push | 메시지가 저장됐다. `recipientIds` 는 그 순간의 참여자에서 보낸 사람을 뺀 것, `preview` 는 앞 100자 |
-| [`login-ended.v1`](login-ended.v1.json) | `eodiya.login` (14일 보관) | 회원 id | member | push | 로그아웃, 비밀번호 변경, 탈퇴, 같은 브라우저에서 다시 로그인으로 로그인이 끝난다. 그냥 오래 쓰지 않아 끝난 것은 알리지 않는다. `loginIds` 는 신원 토큰의 `sid` 와 같은 값 |
+| [`message-sent.v1`](message-sent.v1.json) | `eodiya.chat` (1시간 보관) | 방 id | chat | push, location | 메시지가 저장됐다. `recipientIds` 는 그 순간의 참여자에서 보낸 사람을 뺀 것, `preview` 는 앞 100자 |
+| [`login-ended.v1`](login-ended.v1.json) | `eodiya.login` (14일 보관) | 회원 id | member | push, location | 로그아웃, 비밀번호 변경, 탈퇴, 같은 브라우저에서 다시 로그인으로 로그인이 끝난다. 그냥 오래 쓰지 않아 끝난 것은 알리지 않는다. `loginIds` 는 신원 토큰의 `sid` 와 같은 값 |
+| [`participant-joined.v1`](participant-joined.v1.json) | `eodiya.room` (7일 보관) | 방 id | room | location | 방에 새로 들어왔다. 이미 있는 사람이 링크를 다시 누른 것은 알리지 않는다 |
+| [`participants-left.v1`](participants-left.v1.json) | `eodiya.room` | 방 id | room | location | 나감, 내보냄, 방 삭제, 탈퇴로 방에서 빠졌다. 방이 없어지면 모두가 들어간다. `joinedAt` 은 끝난 참여가 언제 시작한 것인지. 다시 들어온 뒤의 것과 가린다 |
 
 - 헤더: `id`(이벤트 id), `eventType`(`message-sent.v1`)
 - 보내기: 데이터를 바꾸는 트랜잭션에서 `Outbox.append` 를 부른다. 토픽은 보내는 쪽이 `NewTopic` Bean 으로 만든다. 자동으로 생기지 않는다

@@ -2,8 +2,11 @@ package com.klmin.eodiya.common.security
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
+import org.springframework.security.authorization.AuthorizationDecision
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.logout.CompositeLogoutHandler
 import org.springframework.security.web.authentication.logout.LogoutHandler
@@ -25,6 +28,18 @@ import org.springframework.security.web.savedrequest.NullRequestCache
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig(private val problems: SecurityProblems) {
+
+    /** 서비스끼리 부르는 API. 사용자의 세션이 아니라 열쇠로 확인한다. */
+    @Bean
+    @Order(1)
+    fun internalFilterChain(http: HttpSecurity, key: InternalApiKey): SecurityFilterChain = http
+        .securityMatcher("/internal/rooms/**")
+        .authorizeHttpRequests { it.anyRequest().access { _, context -> AuthorizationDecision(key.matches(context.request.getHeader(InternalApiKey.HEADER))) } }
+        .csrf { it.disable() }
+        .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+        .requestCache { it.disable() }
+        .exceptionHandling { it.authenticationEntryPoint(problems.unauthorized).accessDeniedHandler(problems.forbidden) }
+        .build()
 
     @Bean
     fun securityFilterChain(
