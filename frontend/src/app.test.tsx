@@ -370,6 +370,40 @@ describe("대화", () => {
     expect(await screen.findByText("다 왔어")).toBeInTheDocument();
   });
 
+  it("다른 기기에서 차단하면 이미 보이던 대화도 가린다", async () => {
+    let blocked = false;
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () =>
+        Response.json({
+          ...ROOM,
+          participants: ROOM.participants.map((p) => ({
+            ...p,
+            blocked: blocked && p.memberId === FRIEND,
+          })),
+        }),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [{ ...message(1, FRIEND, blocked ? "" : "어디야"), blocked }],
+        }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    expect(await screen.findByText("어디야")).toBeInTheDocument();
+
+    blocked = true;
+    FakeSocket.last.push({
+      sharing: false,
+      latestMessageSeq: 1,
+      participants: [
+        { memberId: FRIEND, sharing: false, blocked: true },
+        { memberId: ME.id, sharing: false, blocked: false },
+      ],
+    });
+
+    expect(await screen.findByText("차단한 사람의 메시지예요.")).toBeInTheDocument();
+    expect(screen.queryByText("어디야")).toBeNull();
+  });
+
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
     let fail = true;
     const fetchMock = stubApi({

@@ -392,9 +392,13 @@
           "location" : {
             "$ref" : "#/components/schemas/LocationResponse",
             "description" : "나와 상대가 모두 공유 중일 때만 있다"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단했는지. 다른 기기에서 바꾼 것을 알아챈다"
           }
         },
-        "required" : [ "memberId", "sharing" ]
+        "required" : [ "blocked", "memberId", "sharing" ]
       },
       "LiveRoomResponse" : {
         "type" : "object",

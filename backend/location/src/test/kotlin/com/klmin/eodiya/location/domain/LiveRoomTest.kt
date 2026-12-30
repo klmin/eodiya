@@ -58,6 +58,14 @@ class LiveRoomTest {
     }
 
     @Test
+    fun onlyTheBlockerIsToldAboutTheBlock() {
+        val room = LiveRoom(listOf(me, friend).map { participant(it, sharing = true) }, listOf(Block(me, friend)), latestMessageSeq = 0, now)
+
+        assertThat(room.viewedBy(me)!!.participants.map { it.blocked }).containsExactly(false, true)
+        assertThat(room.viewedBy(friend)!!.participants.map { it.blocked }).containsExactly(false, false)
+    }
+
+    @Test
     fun outsiderSeesNothing() {
         assertThat(room(participant(me, sharing = true)).viewedBy(UUID.randomUUID())).isNull()
     }

@@ -18,7 +18,7 @@ class LiveRoom(
             sharing = viewer.isSharing(now),
             sharingExpiresAt = viewer.sharing?.takeIf { viewer.isSharing(now) }?.expiresAt,
             latestMessageSeq = latestMessageSeq,
-            participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer)) },
+            participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer), Block(viewerId, it.memberId) in blocks) },
         )
     }
 
@@ -54,4 +54,5 @@ data class LiveView(
     val participants: List<VisibleParticipant>,
 )
 
-data class VisibleParticipant(val memberId: UUID, val sharing: Boolean, val location: LiveLocation?)
+/** blocked 는 보는 사람이 차단했는지다. 상대가 나를 차단한 것은 알리지 않는다. */
+data class VisibleParticipant(val memberId: UUID, val sharing: Boolean, val location: LiveLocation?, val blocked: Boolean = false)

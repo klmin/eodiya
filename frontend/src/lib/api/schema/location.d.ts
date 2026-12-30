@@ -189,6 +189,8 @@ export interface components {
             sharing: boolean;
             /** @description 나와 상대가 모두 공유 중일 때만 있다 */
             location?: components["schemas"]["LocationResponse"];
+            /** @description 내가 차단했는지. 다른 기기에서 바꾼 것을 알아챈다 */
+            blocked: boolean;
         };
         LiveRoomResponse: {
             /** @description 내가 이 방에서 공유 중인지 */
