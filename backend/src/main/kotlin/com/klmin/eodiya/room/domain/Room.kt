@@ -1,0 +1,78 @@
+package com.klmin.eodiya.room.domain
+
+import com.klmin.eodiya.common.error.ConflictException
+import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.error.ForbiddenException
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * 계속 열려 있는 채팅방 같은 방. 불변이고, 바꾸면 새 Room 을 돌려준다.
+ *
+ * 방에 들어오는 것과 위치를 공유하는 것은 별개다. 참여만으로는 위치가 보이지 않는다 (ADR 0001).
+ * participants 는 들어온 순서이고 방장이 항상 들어 있다.
+ */
+class Room private constructor(
+    val id: UUID,
+    val name: String,
+    val ownerId: UUID,
+    val inviteCode: InviteCode,
+    val participants: List<Participant>,
+    val createdAt: Instant,
+) {
+    fun hasParticipant(memberId: UUID): Boolean = participants.any { it.memberId == memberId }
+
+    /** 초대 링크로 들어온다. 이미 참여 중이면 그대로다(링크를 여러 번 눌러도 된다). */
+    fun join(memberId: UUID, now: Instant): Room {
+        if (hasParticipant(memberId)) return this
+        if (participants.size >= MAX_PARTICIPANTS) {
+            throw ConflictException("방이 가득 찼습니다. (최대 ${MAX_PARTICIPANTS}명)")
+        }
+        return with(participants = participants + Participant(memberId, now))
+    }
+
+    /** 방장이 나가면 가장 먼저 들어온 사람이 방장이 된다. 아무도 남지 않으면 null 이고, 방은 없어진다. */
+    fun leave(memberId: UUID): Room? {
+        val remaining = participants.filterNot { it.memberId == memberId }
+        val nextOwner = remaining.find { it.memberId == ownerId } ?: remaining.firstOrNull() ?: return null
+        return with(ownerId = nextOwner.memberId, participants = remaining)
+    }
+
+    /** 초대 링크를 새로 만든다. 예전 링크로는 더 들어올 수 없다. */
+    fun renewInviteCode(requesterId: UUID): Room {
+        requireOwner(requesterId)
+        return with(inviteCode = InviteCode.generate())
+    }
+
+    fun requireOwner(memberId: UUID) {
+        if (ownerId != memberId) throw ForbiddenException("방장만 할 수 있습니다.")
+    }
+
+    private fun with(
+        ownerId: UUID = this.ownerId,
+        inviteCode: InviteCode = this.inviteCode,
+        participants: List<Participant> = this.participants,
+    ) = Room(id, name, ownerId, inviteCode, participants, createdAt)
+
+    companion object {
+        const val NAME_MAX_LENGTH = 50
+        const val MAX_PARTICIPANTS = 20
+
+        fun open(id: UUID, name: String, ownerId: UUID, now: Instant): Room {
+            val trimmed = name.trim()
+            if (trimmed.isEmpty() || trimmed.length > NAME_MAX_LENGTH) {
+                throw DomainValidationException("방 이름은 1~${NAME_MAX_LENGTH}자여야 합니다.")
+            }
+            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now)), now)
+        }
+
+        fun restore(
+            id: UUID,
+            name: String,
+            ownerId: UUID,
+            inviteCode: InviteCode,
+            participants: List<Participant>,
+            createdAt: Instant,
+        ) = Room(id, name, ownerId, inviteCode, participants, createdAt)
+    }
+}

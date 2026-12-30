@@ -1,0 +1,101 @@
+package com.klmin.eodiya.room.application.service
+
+import com.klmin.eodiya.common.id.newId
+import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
+import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.InvitationResult
+import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
+import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
+import com.klmin.eodiya.room.application.port.`in`.RoomListResult
+import com.klmin.eodiya.room.application.port.out.LoadRoomPort
+import com.klmin.eodiya.room.application.port.out.SaveRoomPort
+import com.klmin.eodiya.room.domain.InviteCode
+import com.klmin.eodiya.room.domain.Room
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.util.UUID
+
+@Service
+@Transactional(readOnly = true)
+class RoomService(
+    private val loadRoomPort: LoadRoomPort,
+    private val saveRoomPort: SaveRoomPort,
+    private val getMembersUseCase: GetMembersUseCase,
+    private val clock: Clock,
+) : OpenRoomUseCase,
+    GetRoomUseCase,
+    JoinRoomUseCase,
+    LeaveRoomUseCase,
+    ManageRoomUseCase {
+
+    @Transactional
+    override fun open(command: OpenRoomCommand): RoomDetailResult {
+        val room = Room.open(newId(), command.name, command.ownerId, clock.instant())
+        saveRoomPort.save(room)
+        log.info("room opened: id={}", room.id)
+        return room.toDetail()
+    }
+
+    override fun getRoom(roomId: UUID, memberId: UUID): RoomDetailResult = loadRoomPort.findById(roomId).visibleTo(memberId).toDetail()
+
+    override fun listMyRooms(query: ListMyRoomsQuery): RoomListResult {
+        // 한 개 더 읽어서 다음 페이지가 있는지 본다
+        val rooms = loadRoomPort.findByMember(query.memberId, query.cursor, query.size + 1)
+        val page = rooms.take(query.size)
+        return RoomListResult(page, page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
+    }
+
+    override fun getInvitation(inviteCode: String): InvitationResult {
+        val room = loadRoomPort.findByInviteCode(InviteCode(inviteCode)) ?: throw RoomNotFoundException()
+        return InvitationResult(room.name, getMembersUseCase.getMember(room.ownerId).nickname, room.participants.size)
+    }
+
+    @Transactional
+    override fun join(inviteCode: String, memberId: UUID): RoomDetailResult {
+        val room = loadRoomPort.findByInviteCodeForUpdate(InviteCode(inviteCode)) ?: throw RoomNotFoundException()
+        val joined = room.join(memberId, clock.instant())
+        saveRoomPort.update(joined)
+        return joined.toDetail()
+    }
+
+    @Transactional
+    override fun leave(roomId: UUID, memberId: UUID) {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId)
+        room.leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(room)
+        log.info("room left: id={}", roomId)
+    }
+
+    @Transactional
+    override fun delete(roomId: UUID, requesterId: UUID) {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
+        room.requireOwner(requesterId)
+        saveRoomPort.delete(room)
+        log.info("room deleted: id={}", roomId)
+    }
+
+    @Transactional
+    override fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult {
+        val renewed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).renewInviteCode(requesterId)
+        saveRoomPort.update(renewed)
+        return renewed.toDetail()
+    }
+
+    private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
+
+    private fun Room.toDetail() = RoomDetailResult(
+        this,
+        getMembersUseCase.getMembers(participants.map { it.memberId }).associate { it.id to it.nickname },
+    )
+
+    private companion object {
+        private val log = LoggerFactory.getLogger(RoomService::class.java)
+    }
+}

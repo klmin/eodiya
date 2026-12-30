@@ -33,7 +33,7 @@ class ObservabilityTests {
 
     @Test
     fun exposesPrometheusMetricsOnManagementPort() {
-        RestClient.create("http://localhost:$port").get().uri("/api/items").retrieve().toBodilessEntity()
+        RestClient.create("http://localhost:$port").get().uri("/v3/api-docs").retrieve().toBodilessEntity()
 
         val metrics = RestClient.create("http://localhost:$managementPort")
             .get().uri("/actuator/prometheus")
@@ -41,7 +41,7 @@ class ObservabilityTests {
 
         assertThat(metrics)
             .contains("http_server_requests_seconds_bucket")
-            .contains("uri=\"/api/items\"")
+            .contains("uri=\"/v3/api-docs\"")
             .contains("application=\"backend\"")
             .contains("hikaricp_connections_active")
     }

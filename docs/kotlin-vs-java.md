@@ -1,5 +1,7 @@
 # 자바 버전과 다른 점
 
+> 템플릿에서 가져온 문서라 예시가 샘플 `Item` 기능이다. 이 저장소에는 그 코드가 없다.
+
 이 저장소는 [hexagonal-java-react-template](https://github.com/klmin/hexagonal-java-react-template)의 백엔드를 코틀린으로 옮긴 것이다.
 패키지 구조, API(`openapi/openapi.json`), 프론트, 인프라, ArchUnit 규칙은 같다. 같은 E2E 테스트가 두 백엔드에서 모두 통과한다.
 

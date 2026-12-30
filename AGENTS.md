@@ -4,8 +4,8 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 
 ## 프로젝트
 
-**eodiya(어디야)**: 약속할 때만 켜는 실시간 위치 공유 방. 회원이 방을 만들고 초대 링크로 모여 서로의 위치를 본다.
-공유는 각자 켜고 끄며, 방이 끝나면 위치는 사라진다. 웹(PWA)과 앱(Capacitor)이 같은 프론트 코드를 쓴다.
+**eodiya(어디야)**: 서로 동의한 사람끼리 켜고 끄는 실시간 위치 공유 방. 방은 채팅방처럼 계속 열려 있고 초대 링크로 들어온다.
+위치 공유는 방마다 각자 켜고 끄며, 그 방에서 공유를 켠 사람끼리만 서로 본다. 웹(PWA)과 앱(Capacitor)이 같은 프론트 코드를 쓴다.
 진행 상황과 다음 할 일은 [docs/PROGRESS.md](docs/PROGRESS.md), 설계 결정은 `docs/adr/`.
 
 ## 구성
@@ -37,10 +37,10 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 ## 위치 데이터 규칙
 
 - 위치는 **현재 값만** 둔다. 이동 경로·이력을 저장하지 않는다. PostgreSQL 에 위치를 넣지 않는다
-- 저장한 위치에는 항상 만료 시간이 있고, 공유를 끄거나 방을 나가거나 방이 끝나면 바로 지운다
-- 위치를 보내고 받는 것은 **지금 그 방의 참여자**만 할 수 있다. 서버가 매번 확인하고, 화면에서 숨기는 것에 기대지 않는다
+- 저장한 위치에는 항상 만료 시간이 있고, 공유를 끄거나 방을 나가거나 방이 없어지면 바로 지운다
+- **상호 동의**: 위치는 그 방의 참여자이면서 그 방에서 지금 공유를 켠 사람끼리만 보낸다. 끈 사람에게는 남의 위치도 가지 않는다. 서버가 매번 확인하고, 화면에서 숨기는 것에 기대지 않는다
 - 좌표를 로그·예외 메시지·메트릭·트레이스에 남기지 않는다
-- 공유는 기본이 꺼짐이다. 사용자가 켜야만 전송한다
+- 공유는 기본이 꺼짐이고, 켤 때 기간(1시간 / 오늘까지 / 끌 때까지)을 고른다. 켠 것을 잊지 않게 공유 중임을 화면에 항상 보여 준다
 
 ## 백엔드 구조 (기능별 패키지 + 헥사고날)
 
@@ -51,7 +51,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 <feature>/application/port/in/       유스케이스 인터페이스 (+ Command/Query data class)
 <feature>/application/port/out/      외부 의존 포트 인터페이스
 <feature>/application/service/       유스케이스 구현. @Transactional은 여기
-<feature>/application/               기능 예외 (예: ItemNotFoundException)
+<feature>/application/               기능 예외 (예: RoomNotFoundException)
 <feature>/adapter/in/web/            컨트롤러, Request/Response DTO
 <feature>/adapter/out/persistence/   JPA 엔티티/리포지토리, jOOQ 조회, 포트 구현
 common/error/                        공통 예외 (DomainValidationException, NotFoundException)
@@ -65,7 +65,7 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 - 기능 안에서는 `adapter -> application -> domain` 방향만
 - 컨트롤러(adapter.in)는 `port.in`만 사용. 서비스나 `port.out`을 직접 쓰지 않는다
 - adapter.in과 adapter.out은 서로 참조하지 않는다
-- `port.out`과 adapter.out은 `port.in`(Command/Query/Result)을 쓰지 않는다. 출력 포트는 전용 타입을 쓴다 (예: `ItemPageResult`)
+- `port.out`과 adapter.out은 `port.in`(Command/Query/Result)을 쓰지 않는다. 출력 포트는 전용 타입을 쓴다
 - 다른 기능은 그 기능의 `application.port.in`과 `domain`으로만 접근. 기능 간 순환 참조 금지
 - `common`은 특정 기능을 참조하지 않는다
 - jOOQ(`org.jooq`, `common.jooq`)는 adapter.out에서만 사용
@@ -76,10 +76,13 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 
 그 외:
 
-- 수정은 서비스에서 조회 -> 도메인 메서드로 변경 -> `Update...Port`로 넘기고, 어댑터가 영속 엔티티에 값을 옮겨 더티 체킹으로 반영한다 (`ItemPersistenceAdapter.update` 참고)
+- 수정은 서비스에서 조회 -> 도메인 메서드로 변경 -> `Update...Port`로 넘기고, 어댑터가 영속 엔티티에 값을 옮겨 더티 체킹으로 반영한다 (`RoomPersistenceAdapter.update` 참고)
 - 도메인 규칙 위반은 `DomainValidationException`(400), 없는 리소스는 `NotFoundException`을 상속한 기능 예외(404)
-- 목록 API는 커서 페이징이 기본이다 (`ListItemsQuery`, `ItemCursor` 참고). 전체 목록을 한 번에 돌려주는 API를 만들지 않는다
+- 목록 API는 커서 페이징이 기본이다 (`ListMyRoomsQuery` 참고. id 가 UUIDv7 이라 id 를 그대로 커서로 쓴다). 전체 목록을 한 번에 돌려주는 API를 만들지 않는다
 - 저장/수정은 JPA, 검색/통계 같은 조회는 jOOQ. jOOQ 코드는 Flyway 마이그레이션으로 빌드 때 생성되니 직접 고치지 않는다
+- id 는 앱이 저장 전에 만든다(`common.id.newId()`, UUIDv7)
+- 로그인한 회원 id 는 컨트롤러에서 `@CurrentMemberId` 로만 받는다. 경로·본문·헤더로 받지 않는다
+- 동시에 바뀔 수 있는 방은 `findBy...ForUpdate` 로 잠그고 읽은 뒤 바꾼다
 - 스키마 변경은 Flyway `V{n}__설명.sql`로만. 머지된 마이그레이션은 고치지 않는다
 - 로그는 SLF4J로 남긴다. traceId는 자동으로 붙으니 직접 넣지 않는다. 개인정보, 비밀값은 로그에 남기지 않는다
 
@@ -89,7 +92,7 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 - Command/Query/Result/Request/Response는 `data class`. 도메인 모델과 JPA 엔티티는 일반 class (data class의 `copy`, equals 문제)
 - 생성 시 검증은 `init { }`. 상수는 `companion object`의 `const val`
 - 요청 DTO의 필수 값도 `String?` + `@field:NotBlank`로 받는다 (빠진 값을 Bean Validation 오류로 응답하려고). 검증 어노테이션은 `@field:`를 붙인다
-- "없을 수 있음"은 `Optional` 대신 nullable 타입(`Item?`). Spring Data는 `findByIdOrNull`
+- "없을 수 있음"은 `Optional` 대신 nullable 타입(`Room?`). Spring Data는 `findByIdOrNull`
 - `!!`는 검증을 통과했거나 저장된 값처럼 null이 아님이 확실한 곳에서만 쓴다
 - 응답의 nullable 필드는 `@field:Schema(types = ["string", "null"])`처럼 직접 적는다 (springdoc 의 코틀린 nullable 자동 표시를 꺼 둠)
 
@@ -104,8 +107,8 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 
 - React + Vite SPA(CSR)다. `vite build`가 정적 파일(`dist/`)을 만들고, 운영에서는 nginx(`frontend/nginx/`)가 서빙하면서 `/api`를 백엔드로 넘긴다. 개발 서버는 `vite.config.ts`의 `server.proxy`가 같은 일을 한다
 - 화면 경로는 React Router(`src/app.tsx`의 `<Routes>`). 화면은 `src/pages/`, 기능별 컴포넌트와 폼 처리는 `src/features/<기능>/`
-- 백엔드 호출은 같은 오리진의 `/api/...`로만. `src/lib/api/client.ts`의 `request()`를 쓰고 기능별 파일(`items.ts` 등)에 함수를 둔다. 백엔드 주소를 브라우저 코드에 넣지 않는다
-- 조회는 TanStack Query `useQuery`, 키는 기능별로 모아 둔다(`itemKeys`). URL에서 받은 id, 커서는 검증한 뒤 쓴다(`parseItemId`, `isCursor`)
+- 백엔드 호출은 같은 오리진의 `/api/...`로만. `src/lib/api/client.ts`의 `request()`를 쓰고 기능별 파일(`rooms.ts` 등)에 함수를 둔다. 백엔드 주소를 브라우저 코드에 넣지 않는다
+- 조회는 TanStack Query `useQuery`, 키는 기능별로 모아 둔다(`roomKeys`). URL에서 받은 id, 커서는 검증한 뒤 쓴다(`isRoomId`, `isInviteCode`)
 - 변경은 `features/<기능>/actions.ts`의 함수 + `useActionState`. 성공하면 `queryClient.invalidateQueries`로 다시 불러온다. 예상 가능한 오류는 throw 말고 상태로 반환
 - 브라우저 코드에서 읽는 환경변수는 `VITE_` 접두사가 필요하고 빌드에 그대로 들어간다. 비밀값은 넣지 않는다
 - UI는 `src/components/ui/`의 shadcn/ui 컴포넌트를 쓴다. 추가는 `npx shadcn@latest add <이름>`. 색은 테마 토큰(`text-muted-foreground` 등)
@@ -133,7 +136,7 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 
 리뷰 코멘트와 요약은 반드시 한국어로 쓴다. 네이밍, 포맷, 취향 문제는 지적하지 않는다. 아래를 우선 본다.
 
-- 위치 데이터 규칙 위반: 참여자가 아닌 사용자에게 위치가 나감, 공유를 끈 뒤에도 남거나 전송됨, 이력 저장, 좌표 로그 (P0)
+- 위치 데이터 규칙 위반: 참여자가 아니거나 공유를 끈 사용자에게 위치가 나감, 공유를 끈 뒤에도 남거나 전송됨, 이력 저장, 좌표 로그 (P0)
 - 소유권·권한 검사 누락(IDOR): 방·참여자를 id 로 다룰 때 현재 사용자를 확인하는지 (P0)
 - 쿠키로 인증하는 변경 요청의 CSRF, WebSocket 의 Origin 검사 누락 (P0)
 - 동시성: 방 정원, 중복 참여, 공유 끄기와 위치 갱신이 겹칠 때 (P1)

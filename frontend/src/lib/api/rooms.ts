@@ -1,0 +1,65 @@
+import { request } from "./client";
+import type { components } from "./schema";
+
+export type Room = components["schemas"]["RoomResponse"];
+export type RoomPage = components["schemas"]["RoomListResponse"];
+export type Invitation = components["schemas"]["InvitationResponse"];
+
+export const roomKeys = {
+  all: ["rooms"] as const,
+  list: ["rooms", "list"] as const,
+  detail: (id: string) => ["rooms", "detail", id] as const,
+  invitation: (code: string) => ["rooms", "invitation", code] as const,
+};
+
+// id 와 초대 코드는 주소창에서 오므로 형태를 확인한 뒤에만 경로에 넣는다
+export function isRoomId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export function isInviteCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{22}$/.test(value);
+}
+
+function roomPath(id: string): string {
+  if (!isRoomId(id)) throw new Error("invalid room id");
+  return `/api/rooms/${id}`;
+}
+
+function invitationPath(code: string): string {
+  if (!isInviteCode(code)) throw new Error("invalid invite code");
+  return `/api/invitations/${code}`;
+}
+
+export function listRooms(cursor: string | null, signal?: AbortSignal): Promise<RoomPage> {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return request<RoomPage>(`/api/rooms${query}`, { signal });
+}
+
+export function getRoom(id: string, signal?: AbortSignal): Promise<Room> {
+  return request<Room>(roomPath(id), { signal });
+}
+
+export function openRoom(name: string): Promise<Room> {
+  return request<Room>("/api/rooms", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function deleteRoom(id: string): Promise<void> {
+  return request<void>(roomPath(id), { method: "DELETE" });
+}
+
+export function leaveRoom(id: string): Promise<void> {
+  return request<void>(`${roomPath(id)}/participants/me`, { method: "DELETE" });
+}
+
+export function renewInviteCode(id: string): Promise<Room> {
+  return request<Room>(`${roomPath(id)}/invite-code`, { method: "POST" });
+}
+
+export function getInvitation(code: string, signal?: AbortSignal): Promise<Invitation> {
+  return request<Invitation>(invitationPath(code), { signal });
+}
+
+export function joinRoom(code: string): Promise<Room> {
+  return request<Room>(`${invitationPath(code)}/participants`, { method: "POST" });
+}

@@ -10,7 +10,7 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 
 ```
 com.klmin.eodiya
-├── item/                       # 기능 하나
+├── room/                       # 기능 하나
 │   ├── domain/                 # 도메인 모델, 규칙 (Spring/JPA 의존 X)
 │   ├── application/
 │   │   ├── port/in/            # 유스케이스 인터페이스
@@ -61,13 +61,13 @@ SPRING_DATASOURCE_PASSWORD=<password>
 
 ## 도메인 모델과 JPA 엔티티
 
-도메인 모델(`Item`)과 JPA 엔티티(`ItemJpaEntity`)를 나눈다. 도메인은 JPA를 모르고, 변환은 영속성 어댑터에서만 한다.
+도메인 모델(`Room`)과 JPA 엔티티(`RoomJpaEntity`)를 나눈다. 도메인은 JPA를 모르고, 변환은 영속성 어댑터에서만 한다.
 
-수정은 이렇게 흐른다 (`ItemService.update`, `ItemPersistenceAdapter.update`).
+수정은 이렇게 흐른다 (`RoomService.join`, `RoomPersistenceAdapter.update`).
 
 1. 서비스(트랜잭션 안)가 포트로 도메인 모델을 조회한다
-2. 도메인 메서드(`Item.update`)로 바꾼다. 검증은 도메인이 한다
-3. `UpdateItemPort.update`로 넘기면 어댑터가 영속 상태의 엔티티에 값을 옮긴다
+2. 도메인 메서드(`Room.join`)로 바꾼다. 검증은 도메인이 한다
+3. `SaveRoomPort.update`로 넘기면 어댑터가 영속 상태의 엔티티에 값을 옮긴다
 4. `save()` 없이 커밋 때 더티 체킹으로 UPDATE 된다. 엔티티는 1차 캐시에 있어서 SELECT가 다시 나가지 않는다
 
 도메인 객체를 바꾸는 것만으로는 저장되지 않는다. 엔티티로 옮기는 3번이 꼭 필요하다.
@@ -85,10 +85,9 @@ SPRING_DATASOURCE_PASSWORD=<password>
 
 ## 목록 페이징
 
-- 목록(`GET /api/items`)은 커서 페이징이다. `WHERE id < 커서 ORDER BY id DESC LIMIT size+1`로 읽어서 OFFSET 없이 PK 인덱스로 바로 찾아간다. 데이터가 많아도 뒤 페이지가 느려지지 않고, 중간에 항목이 추가돼도 중복/누락이 없다.
+- 목록(`GET /api/rooms`)은 커서 페이징이다. `WHERE id < 커서 ORDER BY id DESC LIMIT size+1`로 읽어서 OFFSET 없이 PK 인덱스로 바로 찾아간다. 데이터가 많아도 뒤 페이지가 느려지지 않고, 중간에 항목이 추가돼도 중복/누락이 없다.
 - 한 개 더 읽어서 다음 페이지가 있는지 판단하므로 count 쿼리가 없다.
-- 커서는 클라이언트에 불투명한 문자열(Base64URL)로 준다 (`ItemCursor`). 정렬 기준을 바꿔도 API 형태는 그대로다.
-- 전체 개수나 페이지 번호가 필요한 화면(관리자 표 등)은 검색 API처럼 OFFSET 페이징을 쓴다 (`/api/items/search`).
+- 커서는 마지막 방의 id 다. UUIDv7 이라 id 순서가 만든 순서와 같다.
 
 ## JPA와 jOOQ
 
@@ -103,7 +102,7 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 `compileKotlin` 전에 자동으로 돌고, 마이그레이션 파일이 바뀌지 않으면 건너뛴다.
 처음 빌드할 때, 마이그레이션을 추가한 직후, `clean` 뒤에는 Docker가 필요하다. 직접 돌릴 때는 `./gradlew generateJooq`.
-생성 로직은 `src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.ITEMS`.
+생성 로직은 `src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.MEMBERS`.
 
 ## 모니터링
 
@@ -145,12 +144,12 @@ docker run -p 8080:8080 \
 
 ## 샘플 API
 
-- `POST /api/items` - 생성 (201, Location 헤더)
-- `GET /api/items?cursor=&size=20` - 목록 (최신순, 커서 페이징). 응답 `{ items, nextCursor }`, 다음 페이지는 `nextCursor`를 그대로 넘긴다. 마지막 페이지면 `nextCursor: null`
-- `GET /api/items/{id}` - 조회 (없으면 404)
-- `PUT /api/items/{id}` - 수정 (없으면 404)
-- `DELETE /api/items/{id}` - 삭제 (204, 없으면 404)
-- `GET /api/items/search?keyword=&page=0&size=20` - 이름 검색 + 페이징 (jOOQ)
+- `POST /api/members` - 가입 (이미 쓰는 이메일이면 409)
+- `POST /api/session`, `DELETE /api/session` - 로그인, 로그아웃. `GET /api/me` - 로그인한 회원
+- `POST /api/rooms`, `GET /api/rooms?cursor=&size=20`, `GET /api/rooms/{id}` - 방 만들기, 내 방 목록, 조회 (참여자가 아니면 404)
+- `DELETE /api/rooms/{id}`, `POST /api/rooms/{id}/invite-code` - 방 없애기, 초대 링크 새로 만들기 (방장만)
+- `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)
+- `GET /api/invitations/{code}`, `POST /api/invitations/{code}/participants` - 초대 확인, 참여
 
 오류는 Problem Details(`application/problem+json`)로 응답하고, 입력값 검증 실패 시 `errors`에 필드별 메시지가 들어간다.
 

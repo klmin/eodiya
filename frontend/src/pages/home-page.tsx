@@ -1,25 +1,23 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { CreateItemForm } from "@/features/items/create-item-form";
-import { ItemList } from "@/features/items/item-list";
+import { LogoutButton } from "@/features/auth/logout-button";
+import { useMe } from "@/features/auth/use-me";
+import { OpenRoomForm } from "@/features/rooms/open-room-form";
+import { RoomList } from "@/features/rooms/room-list";
 
 export function HomePage() {
+  const me = useMe();
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-12">
-      <header>
-        <h1 className="text-2xl font-semibold">Items</h1>
-        <p className="text-sm text-muted-foreground">
-          Spring Boot <code>/api/items</code> 연동 샘플
-        </p>
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-8">
+      <header className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">📍 어디야?</h1>
+        <div className="flex items-center gap-1 text-sm">
+          <span>{me.nickname}</span>
+          <LogoutButton />
+        </div>
       </header>
-
-      <Card>
-        <CardContent>
-          <CreateItemForm />
-        </CardContent>
-      </Card>
-
-      <section>
-        <ItemList />
+      <OpenRoomForm />
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold">내 방</h2>
+        <RoomList />
       </section>
     </main>
   );

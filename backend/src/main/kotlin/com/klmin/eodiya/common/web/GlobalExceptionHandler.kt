@@ -1,6 +1,8 @@
 package com.klmin.eodiya.common.web
 
+import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.error.ForbiddenException
 import com.klmin.eodiya.common.error.NotFoundException
 import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
@@ -27,6 +29,12 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
 
     @ExceptionHandler(NotFoundException::class)
     fun handleNotFound(ex: NotFoundException): ProblemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.message)
+
+    @ExceptionHandler(ForbiddenException::class)
+    fun handleForbidden(ex: ForbiddenException): ProblemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.message)
+
+    @ExceptionHandler(ConflictException::class)
+    fun handleConflict(ex: ConflictException): ProblemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.message)
 
     // 퍼센트 인코딩이 깨진 쿼리 문자열(?cursor=%%%) 등은 Tomcat이 파라미터를 읽을 때 이 예외를 던진다.
     // Spring이 감싸지 않고 그대로 올라오므로 직접 받는다. 클라이언트 입력 오류라 ERROR 로그를 남기지 않고,

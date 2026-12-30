@@ -1,0 +1,63 @@
+package com.klmin.eodiya.room.adapter.`in`.web
+
+import com.klmin.eodiya.room.application.port.`in`.InvitationResult
+import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
+import com.klmin.eodiya.room.application.port.`in`.RoomListResult
+import com.klmin.eodiya.room.domain.Room
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
+import java.util.UUID
+
+data class RoomResponse(
+    @field:Schema(requiredMode = REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = REQUIRED) val name: String,
+    @field:Schema(requiredMode = REQUIRED) val ownerId: UUID,
+    @field:Schema(requiredMode = REQUIRED) val inviteCode: String,
+    @field:Schema(requiredMode = REQUIRED) val participants: List<ParticipantResponse>,
+) {
+    companion object {
+        fun from(result: RoomDetailResult) = with(result.room) {
+            RoomResponse(
+                id,
+                name,
+                ownerId,
+                inviteCode.value,
+                participants.map { ParticipantResponse(it.memberId, result.nicknames.getValue(it.memberId)) },
+            )
+        }
+    }
+}
+
+data class ParticipantResponse(
+    @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
+    @field:Schema(requiredMode = REQUIRED) val nickname: String,
+)
+
+data class RoomSummaryResponse(
+    @field:Schema(requiredMode = REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = REQUIRED) val name: String,
+    @field:Schema(requiredMode = REQUIRED) val participantCount: Int,
+) {
+    companion object {
+        fun from(room: Room) = RoomSummaryResponse(room.id, room.name, room.participants.size)
+    }
+}
+
+data class RoomListResponse(
+    @field:Schema(requiredMode = REQUIRED) val rooms: List<RoomSummaryResponse>,
+    @field:Schema(types = ["string", "null"], format = "uuid") val nextCursor: UUID?,
+) {
+    companion object {
+        fun from(result: RoomListResult) = RoomListResponse(result.rooms.map(RoomSummaryResponse::from), result.nextCursor)
+    }
+}
+
+data class InvitationResponse(
+    @field:Schema(requiredMode = REQUIRED) val roomName: String,
+    @field:Schema(requiredMode = REQUIRED) val ownerNickname: String,
+    @field:Schema(requiredMode = REQUIRED) val participantCount: Int,
+) {
+    companion object {
+        fun from(result: InvitationResult) = with(result) { InvitationResponse(roomName, ownerNickname, participantCount) }
+    }
+}
