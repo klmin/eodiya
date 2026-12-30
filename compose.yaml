@@ -34,6 +34,8 @@ services:
     build: ./backend
     environment:
       SPRING_DATA_REDIS_HOST: redis
+      # E2E 가 한 주소에서 계속 가입하므로 끈다
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-app}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}

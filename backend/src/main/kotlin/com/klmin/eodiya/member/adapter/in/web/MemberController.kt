@@ -1,5 +1,6 @@
 package com.klmin.eodiya.member.adapter.`in`.web
 
+import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.common.security.LoginSession
 import com.klmin.eodiya.member.application.port.`in`.AuthenticateUseCase
@@ -29,6 +30,8 @@ class MemberController(
     private val loginSession: LoginSession,
 ) {
 
+    // 회사나 통신사처럼 여럿이 한 주소를 쓰는 경우를 생각해 넉넉하게 둔다
+    @RateLimited("sign-up", limit = 20, periodSeconds = 3600, by = RateLimited.Caller.ADDRESS)
     @PostMapping("/members")
     @ResponseStatus(HttpStatus.CREATED)
     fun signUp(@Valid @RequestBody request: SignUpRequest): MemberResponse = MemberResponse.from(signUpUseCase.signUp(request.toCommand()))
@@ -36,6 +39,7 @@ class MemberController(
     @GetMapping("/me")
     fun me(@CurrentMemberId memberId: UUID): MemberResponse = MemberResponse.from(getMembersUseCase.getMember(memberId))
 
+    @RateLimited("login", limit = 30, periodSeconds = 600, by = RateLimited.Caller.ADDRESS)
     @PostMapping("/session")
     fun login(
         @Valid @RequestBody request: LoginRequest,

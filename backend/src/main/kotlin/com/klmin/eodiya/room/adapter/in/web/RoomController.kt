@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.adapter.`in`.web
 
+import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
@@ -32,6 +33,7 @@ class RoomController(
     private val manageRoomUseCase: ManageRoomUseCase,
 ) {
 
+    @RateLimited("open-room", limit = 30, periodSeconds = 3600)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun open(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: OpenRoomRequest): ResponseEntity<RoomResponse> {
