@@ -26,6 +26,7 @@ jobs:
       backend: ${{ steps.diff.outputs.backend }}
       frontend: ${{ steps.diff.outputs.frontend }}
       e2e: ${{ steps.diff.outputs.e2e }}
+      app: ${{ steps.diff.outputs.app }}
       infra: ${{ steps.diff.outputs.infra }}
       codeql: ${{ steps.diff.outputs.codeql }}
     steps:
@@ -48,6 +49,7 @@ jobs:
           pick backend '^(backend/|openapi/|\.editorconfig$|\.github/workflows/backend\.yml$)'
           pick frontend '^(frontend/|openapi/|\.github/workflows/frontend\.yml$)'
           pick e2e '^(backend/|frontend/|compose\.yaml$|\.github/workflows/e2e\.yml$)'
+          pick app '^(frontend/(android/|capacitor\.config\.ts$|package(-lock)?\.json$)|\.github/workflows/app\.yml$)'
           pick infra '^(compose\.yaml$|backend/compose\.yaml$|infra/|\.github/workflows/infra\.yml$)'
           # docs/ 아래도 .md 도 아닌 파일이 하나라도 있으면
           if [ "$all" = true ] || grep -vqE '^docs/|\.md$' <<< "$files"; then v=true; else v=false; fi
@@ -68,6 +70,11 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     uses: ./.github/workflows/e2e.yml
 
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app.yml
+
   infra:
     needs: changes
     if: needs.changes.outputs.infra == 'true'
@@ -83,7 +90,7 @@ jobs:
 
   # ruleset 필수 체크로 지정할 이름. 바꾸면 ruleset 도 같이 바꾼다
   ci-passed:
-    needs: [changes, backend, frontend, e2e, infra, codeql]
+    needs: [changes, backend, frontend, e2e, app, infra, codeql]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

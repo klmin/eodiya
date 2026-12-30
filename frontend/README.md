@@ -20,6 +20,18 @@ npm run dev                  # http://localhost:3000
 개발 서버는 `/api/*` 요청을 `DEV_BACKEND_URL`(기본 http://localhost:8080)로 넘긴다(`vite.config.ts`의 `server.proxy`). 백엔드가 떠 있어야 목록이 나온다. 기본 포트 그대로면 `.env.local`은 없어도 된다.
 설정값 전체는 [docs/configuration.md](../docs/configuration.md).
 
+## 앱 (Android, iOS)
+
+Capacitor 로 배포한 웹을 연다. 이유와 한계는 [ADR 0010](../docs/adr/0010-app.md).
+
+```bash
+npm run build
+APP_URL=https://배포주소 npx cap sync   # 주소는 이때 앱에 들어간다
+npx cap open android                    # 또는 ios (맥, Xcode)
+```
+
+에뮬레이터에서 로컬 서버를 보려면 `APP_URL=http://10.0.2.2:3000` 으로 만들고, 백엔드에 `SESSION_COOKIE_SECURE=false` 를 준다(http 에서는 로그인 쿠키가 버려진다). Android 는 JDK 21 과 Android SDK 37 이 필요하다.
+
 ## 스크립트
 
 - `npm run dev` - 개발 서버 (3000 포트)

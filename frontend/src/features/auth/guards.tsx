@@ -28,7 +28,8 @@ export function MembersOnly() {
   const { data: me, isPending, error, refetch } = useMeQuery();
   const location = useLocation();
   if (isPending) return <Loading />;
-  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
+  // 잠깐 끊긴 것뿐이면 화면을 바꾸지 않는다. SharingReporter 가 사라지면 위치 공유도 멈춘다
+  if (error && me === undefined) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (!me) return <Navigate to={withNext("/login", location.pathname + location.search)} replace />;
   return (
     <Fragment key={me.id}>

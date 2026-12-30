@@ -64,6 +64,62 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("위치 공유가 이어지는 조건", () => {
+  const sharing = () => Response.json({ sharings: [{ roomId: ROOM_ID }] });
+  const stubPosition = () => {
+    const clearWatch = vi.fn();
+    const watchPosition = vi.fn((onPosition: PositionCallback) => {
+      const coords = { latitude: 37.5, longitude: 127, accuracy: 10 };
+      setTimeout(() => onPosition({ coords } as GeolocationPosition));
+      return 1;
+    });
+    vi.stubGlobal("navigator", { userAgent: "test", geolocation: { watchPosition, clearWatch } });
+    return { watchPosition, clearWatch };
+  };
+
+  it("로그인 확인이 잠깐 실패해도 끊기지 않는다", async () => {
+    const { watchPosition, clearWatch } = stubPosition();
+    let me = () => Response.json(ME);
+    stubApi({
+      "GET /api/me": () => me(),
+      "GET /api/me/sharings": sharing,
+      "PUT /api/me/location": () => new Response(null, { status: 204 }),
+    });
+    const { queryClient, unmount } = renderWithQuery(<App />);
+    await screen.findByText("📡 방 1곳에 위치 공유 중");
+
+    me = () => Response.json({}, { status: 502 });
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["me"] });
+      // 결과는 다음 틱에 화면으로 간다
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(queryClient.getQueryState(["me"])?.status).toBe("error");
+    expect(screen.getByText("📡 방 1곳에 위치 공유 중")).toBeInTheDocument();
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    expect(clearWatch).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("로그인이 끝났으면 위치를 더 읽지 않는다", async () => {
+    const { clearWatch } = stubPosition();
+    let loggedOut = false;
+    stubApi({
+      ...loggedIn,
+      "GET /api/me/sharings": () => (loggedOut ? Response.json({}, { status: 401 }) : sharing()),
+      "PUT /api/me/location": () => {
+        loggedOut = true;
+        return Response.json({}, { status: 401 });
+      },
+    });
+    renderWithQuery(<App />);
+
+    await vi.waitFor(() => expect(clearWatch).toHaveBeenCalled());
+    expect(screen.queryByText("📡 방 1곳에 위치 공유 중")).not.toBeInTheDocument();
+  });
+});
+
 describe("App 경로", () => {
   it("로그인하지 않고 초대 링크를 열면 로그인한 뒤 초대 화면으로 돌아온다", async () => {
     stubApi({

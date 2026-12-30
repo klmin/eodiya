@@ -33,7 +33,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SPRING_DATASOURCE_USERNAME` | (없음) | 불필요 | **필수** | |
 | `SPRING_DATASOURCE_PASSWORD` | (없음) | 불필요 | **필수 (비밀)** | Secret으로 넣는다 |
 | `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `compose.yaml`이 자동 연결. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
-| `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 볼 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
+| `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 보거나, 앱 에뮬레이터에서 http 로 붙을 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
 | `MAIL_PROVIDER` | mailpit | - | **필수**: `ses` 또는 `resend` | 인증 코드 메일을 보낼 서비스. `mailpit` 은 밖으로 보내지 않고 http://localhost:8025 에 모아 보여 준다 |
 | `MAIL_FROM` | (없음) | - | **필수** | 보내는 주소. 예: `어디야 <no-reply@example.com>`. SES 나 Resend 에서 도메인을 먼저 인증한다 |
 | `RESEND_API_KEY` | (없음) | - | `resend` 면 **필수 (비밀)** | |
@@ -82,6 +82,14 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL |
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |
+
+## 앱 (frontend/capacitor.config.ts)
+
+실행할 때가 아니라 `npx cap sync` 할 때 읽어 앱에 넣는다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `APP_URL` | (없음, **필수**) | 앱이 여는 웹 주소. `http://` 는 개발할 때만 쓴다 |
 
 ## 모니터링 스택 (infra/observability)
 

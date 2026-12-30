@@ -6,3 +6,5 @@ Dockerfile
 README.md
 playwright-report
 test-results
+android
+ios

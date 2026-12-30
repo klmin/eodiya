@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
+import { isApp } from "@/lib/platform";
 
 type Props = {
   /** 정했는지. 어디인지는 지도에 보인다 */
@@ -50,8 +51,8 @@ export function DestinationControl({
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        목적지는 나에게만 보여요. 이 기기가 도착해야 하고, 앱을 화면에 켜 두어야 도착을 알 수
-        있어요.
+        목적지는 나에게만 보여요. 이 기기가 도착해야 알려요.
+        {!isApp() && " 화면을 켜 두어야 도착을 알 수 있어요."}
       </p>
       {error && (
         <p role="alert" className="text-destructive">

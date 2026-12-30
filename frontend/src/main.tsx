@@ -8,7 +8,10 @@ import { BrowserRouter } from "react-router";
 
 import { App } from "./app";
 import { ErrorBoundary } from "./error-boundary";
+import { stopLeftoverWatcher } from "./features/location/app-position-source";
 import { Providers } from "./providers";
+
+stopLeftoverWatcher();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,8 +1,11 @@
 import { deleteSubscription, saveSubscription } from "@/lib/api/push";
+import { isApp } from "@/lib/platform";
 
 export type PushStatus = "on" | "off" | "denied" | "needs-install" | "unsupported";
 
 export async function getPushStatus(): Promise<PushStatus> {
+  // 앱의 웹뷰는 Web Push 를 받지 못한다
+  if (isApp()) return "unsupported";
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     // iOS 는 홈 화면에 추가한 앱에서만 푸시를 쓸 수 있다
     return /iPhone|iPad/.test(navigator.userAgent) ? "needs-install" : "unsupported";

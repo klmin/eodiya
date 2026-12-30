@@ -2,7 +2,7 @@ import type { Position } from "@/lib/api/live";
 
 export type PositionError = "denied" | "unavailable";
 
-/** 기기 위치를 읽는 곳. 앱에서는 백그라운드 위치를 쓰는 구현으로 바꿔 끼운다. */
+/** 기기 위치를 읽는 곳. 앱에서는 app-position-source.ts 를 쓴다. */
 export type PositionSource = {
   watch(onPosition: (p: Position) => void, onError: (e: PositionError) => void): () => void;
   /** 움직이지 않으면 watch 가 조용하므로, 그 자리에 그대로 있는지 새로 읽는다. */
