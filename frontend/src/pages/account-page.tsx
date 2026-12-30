@@ -1,0 +1,25 @@
+import { Link } from "react-router";
+
+import { NicknameForm } from "@/features/account/nickname-form";
+import { WithdrawForm } from "@/features/account/withdraw-form";
+import { useMe } from "@/features/auth/use-me";
+
+export function AccountPage() {
+  const me = useMe();
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-col gap-8 px-4 py-8">
+      <header className="flex flex-col gap-1">
+        <Link className="text-sm text-muted-foreground underline" to="/">
+          내 방으로
+        </Link>
+        <h1 className="text-2xl font-semibold">내 계정</h1>
+        <p className="text-sm text-muted-foreground">{me.email}</p>
+      </header>
+      <NicknameForm />
+      <section className="flex flex-col gap-3 border-t pt-8">
+        <h2 className="font-semibold">회원 탈퇴</h2>
+        <WithdrawForm />
+      </section>
+    </main>
+  );
+}

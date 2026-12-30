@@ -29,6 +29,11 @@ internal class RoomPersistenceAdapter(
 
     override fun findByInviteCodeForUpdate(code: InviteCode): Room? = repository.findByInviteCodeForUpdate(code.value)?.toDomain()
 
+    // 여러 방을 잠글 때 서로 기다리지 않게 항상 같은 순서로 준다
+    override fun findIdsByMember(memberId: UUID): List<UUID> = with(ROOM_PARTICIPANTS) {
+        dsl.select(ROOM_ID).from(this).where(MEMBER_ID.eq(memberId)).orderBy(ROOM_ID).fetch { it[ROOM_ID]!! }
+    }
+
     override fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room> = repository.findByMember(memberId, before, Limit.of(limit)).map { it.toDomain() }
 
     override fun findReadSeqs(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, Long> = with(ROOM_PARTICIPANTS) {

@@ -171,6 +171,34 @@
         }
       }
     },
+    "/api/me/nickname" : {
+      "put" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "rename",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/location" : {
       "put" : {
         "tags" : [ "location-controller" ],
@@ -454,6 +482,27 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/me/withdrawal" : {
+      "post" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "withdraw",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -844,6 +893,33 @@
         },
         "required" : [ "auth", "endpoint", "p256dh" ]
       },
+      "RenameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "nickname" ]
+      },
+      "MemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "id", "nickname" ]
+      },
       "UpdateLocationRequest" : {
         "type" : "object",
         "properties" : {
@@ -877,22 +953,6 @@
           }
         },
         "required" : [ "email", "password" ]
-      },
-      "MemberResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "email" : {
-            "type" : "string"
-          },
-          "nickname" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "email", "id", "nickname" ]
       },
       "OpenRoomRequest" : {
         "type" : "object",
@@ -1028,6 +1088,17 @@
           }
         },
         "required" : [ "code", "email", "nickname", "password" ]
+      },
+      "WithdrawRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
       },
       "EmailCodeRequest" : {
         "type" : "object",

@@ -48,6 +48,7 @@ class RoomService(
 
     @Transactional
     override fun open(command: OpenRoomCommand): RoomDetailResult {
+        getMembersUseCase.holdActive(command.ownerId)
         val room = Room.open(newId(), command.name, command.ownerId, clock.instant())
         saveRoomPort.save(room)
         log.info("room opened: id={}", room.id)
@@ -70,6 +71,8 @@ class RoomService(
 
     @Transactional
     override fun join(inviteCode: String, memberId: UUID): RoomDetailResult {
+        // 방보다 먼저 잠근다. 탈퇴도 회원, 방 순서로 잠근다
+        getMembersUseCase.holdActive(memberId)
         val room = loadRoomPort.findByInviteCodeForUpdate(InviteCode(inviteCode)) ?: throw RoomNotFoundException()
         val joined = room.join(memberId, clock.instant())
         if (joined !== room) {
@@ -81,10 +84,19 @@ class RoomService(
 
     @Transactional
     override fun leave(roomId: UUID, memberId: UUID) {
-        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId)
-        room.leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(room)
-        events.publishEvent(RoomLeft(roomId, listOf(memberId)))
-        log.info("room left: id={}", roomId)
+        loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).removeLeaving(memberId)
+    }
+
+    @Transactional
+    override fun leaveAll(memberId: UUID) = loadRoomPort.findIdsByMember(memberId).forEach { roomId ->
+        // 잠그기 전에 내보내졌거나 방이 없어졌으면 할 일이 없다
+        loadRoomPort.findByIdForUpdate(roomId)?.takeIf { it.hasParticipant(memberId) }?.removeLeaving(memberId)
+    }
+
+    private fun Room.removeLeaving(memberId: UUID) {
+        leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(this)
+        events.publishEvent(RoomLeft(id, listOf(memberId)))
+        log.info("room left: id={}", id)
     }
 
     @Transactional
