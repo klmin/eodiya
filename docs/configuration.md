@@ -78,6 +78,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
 | `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
 | `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | (없음) | 새 메시지 푸시 알림 (개인키는 비밀) |
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL |
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |
