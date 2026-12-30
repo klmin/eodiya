@@ -5,6 +5,7 @@ import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -27,6 +28,7 @@ class ChatController(
     private val readMessagesUseCase: ReadMessagesUseCase,
 ) {
 
+    @RateLimited("send-message", limit = 60, periodSeconds = 60)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun sendMessage(

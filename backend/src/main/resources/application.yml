@@ -62,6 +62,11 @@ logging:
       # Docker, k8s 에서 수집기(Alloy, Promtail, Fluent Bit 등)가 컨테이너 로그를 읽을 때 켠다
       console: ${LOG_CONSOLE_FORMAT:}
 
+# 로그인·가입·위치·메시지 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
+eodiya:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+
 # API 문서: /swagger-ui.html, /v3/api-docs. 운영에서 숨기려면 API_DOCS_ENABLED=false
 springdoc:
   default-produces-media-type: application/json

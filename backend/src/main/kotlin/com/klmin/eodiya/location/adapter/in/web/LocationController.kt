@@ -1,5 +1,6 @@
 package com.klmin.eodiya.location.adapter.`in`.web
 
+import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.location.application.port.`in`.ShareLocationUseCase
 import com.klmin.eodiya.location.application.port.`in`.ViewLiveRoomUseCase
@@ -42,6 +43,8 @@ class LocationController(
     @GetMapping("/me/sharings")
     fun mySharings(@CurrentMemberId memberId: UUID): SharingListResponse = SharingListResponse(shareLocationUseCase.getActiveSharings(memberId).map(SharingResponse::from))
 
+    // 화면은 기기마다 5초에 한 번 보낸다. 기기 여러 대를 함께 써도 걸리지 않는 값이다
+    @RateLimited("update-location", limit = 60, periodSeconds = 60)
     @PutMapping("/me/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun updateLocation(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: UpdateLocationRequest) {
