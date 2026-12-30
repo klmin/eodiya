@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["nearby"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/live": {
         parameters: {
             query?: never;
@@ -397,6 +413,49 @@ export interface components {
             participantCount: number;
             /** Format: int64 */
             unreadCount: number;
+        };
+        NearbyResponse: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /**
+             * Format: int32
+             * @description 가운데를 구하는 데 쓴 사람 수. 1이면 내 주변이다
+             */
+            peopleCount: number;
+            /** @description 지금 가져올 수 없으면 없다 */
+            weather?: components["schemas"]["WeatherResponse"];
+            /** @description 지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록 */
+            places?: components["schemas"]["PlaceResponse"][];
+        };
+        PlaceResponse: {
+            name: string;
+            category: string;
+            address: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /**
+             * Format: int32
+             * @description 미터
+             */
+            distance: number;
+            url: string;
+        };
+        WeatherResponse: {
+            /** @enum {string} */
+            condition: "CLEAR" | "CLOUDY" | "FOG" | "RAIN" | "SNOW" | "THUNDERSTORM";
+            /** Format: double */
+            temperature: number;
+            /** Format: double */
+            feelsLike: number;
+            /**
+             * Format: int32
+             * @description 3시간 안에 비나 눈이 올 확률(%)
+             */
+            rainChance: number;
         };
         MessageListResponse: {
             /** @description 오래된 것부터 */
@@ -801,6 +860,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    nearby: {
+        parameters: {
+            query: {
+                category: "FOOD" | "CAFE" | "SUBWAY";
+            };
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyResponse"];
+                };
             };
         };
     };

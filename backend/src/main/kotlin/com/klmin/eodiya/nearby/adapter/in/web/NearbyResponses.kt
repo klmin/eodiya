@@ -1,0 +1,50 @@
+package com.klmin.eodiya.nearby.adapter.`in`.web
+
+import com.klmin.eodiya.nearby.application.port.`in`.NearbyResult
+import com.klmin.eodiya.nearby.domain.Place
+import com.klmin.eodiya.nearby.domain.Weather
+import com.klmin.eodiya.nearby.domain.WeatherCondition
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
+
+data class NearbyResponse(
+    @field:Schema(requiredMode = REQUIRED) val latitude: Double,
+    @field:Schema(requiredMode = REQUIRED) val longitude: Double,
+    @field:Schema(requiredMode = REQUIRED, description = "가운데를 구하는 데 쓴 사람 수. 1이면 내 주변이다") val peopleCount: Int,
+    @field:Schema(description = "지금 가져올 수 없으면 없다") val weather: WeatherResponse?,
+    @field:ArraySchema(arraySchema = Schema(description = "지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록")) val places: List<PlaceResponse>?,
+) {
+    override fun toString() = "NearbyResponse(****)"
+
+    companion object {
+        fun from(result: NearbyResult) = with(result) {
+            NearbyResponse(center.latitude, center.longitude, peopleCount, weather?.let(WeatherResponse::from), places?.map(PlaceResponse::from))
+        }
+    }
+}
+
+data class WeatherResponse(
+    @field:Schema(requiredMode = REQUIRED) val condition: WeatherCondition,
+    @field:Schema(requiredMode = REQUIRED) val temperature: Double,
+    @field:Schema(requiredMode = REQUIRED) val feelsLike: Double,
+    @field:Schema(requiredMode = REQUIRED, description = "3시간 안에 비나 눈이 올 확률(%)") val rainChance: Int,
+) {
+    companion object {
+        fun from(weather: Weather) = with(weather) { WeatherResponse(condition, temperature, feelsLike, rainChance) }
+    }
+}
+
+data class PlaceResponse(
+    @field:Schema(requiredMode = REQUIRED) val name: String,
+    @field:Schema(requiredMode = REQUIRED) val category: String,
+    @field:Schema(requiredMode = REQUIRED) val address: String,
+    @field:Schema(requiredMode = REQUIRED) val latitude: Double,
+    @field:Schema(requiredMode = REQUIRED) val longitude: Double,
+    @field:Schema(requiredMode = REQUIRED, description = "미터") val distance: Int,
+    @field:Schema(requiredMode = REQUIRED) val url: String,
+) {
+    companion object {
+        fun from(place: Place) = with(place) { PlaceResponse(name, category, address, location.latitude, location.longitude, distance, url) }
+    }
+}

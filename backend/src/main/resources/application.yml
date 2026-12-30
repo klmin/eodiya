@@ -70,6 +70,9 @@ logging:
 
 # 로그인·가입·위치·메시지 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
 eodiya:
+  # 중간 지점 주변의 맛집·카페·지하철역. 키가 없으면 장소만 빼고 보여 준다
+  nearby:
+    kakao-rest-api-key: ${KAKAO_REST_API_KEY:}
   # 인증 코드 메일. provider: mailpit(로컬, 밖으로 보내지 않음) | resend | ses
   mail:
     provider: ${MAIL_PROVIDER:mailpit}
