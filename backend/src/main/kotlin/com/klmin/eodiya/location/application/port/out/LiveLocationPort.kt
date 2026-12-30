@@ -7,9 +7,9 @@ import java.time.Instant
 import java.util.UUID
 
 interface LiveLocationPort {
-    fun startSharing(sharing: Sharing)
+    fun startSharing(sharing: Sharing, now: Instant)
 
-    /** 켠 방이 하나도 남지 않으면 위치도 같이 지운다. */
+    /** 켠 방이 하나도 남지 않으면 위치도 같이 지우고, 남아 있으면 그 공유들이 끝나는 때까지만 위치를 둔다. */
     fun stopSharing(roomId: UUID, memberId: UUID, now: Instant)
 
     fun findActiveSharings(memberId: UUID, now: Instant): List<Sharing>
@@ -20,5 +20,6 @@ interface LiveLocationPort {
      */
     fun saveIfSharing(memberId: UUID, coordinate: Coordinate, now: Instant): List<UUID>
 
+    /** 모두의 공유 상태와 위치를 한 시점에서 읽는다. 나눠 읽으면 동시에 켠 적 없는 두 사람이 서로 켠 것처럼 보일 수 있다. */
     fun findParticipants(roomId: UUID, memberIds: List<UUID>): List<LiveParticipant>
 }

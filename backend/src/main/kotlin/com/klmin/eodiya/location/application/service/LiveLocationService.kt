@@ -33,9 +33,10 @@ class LiveLocationService(
 
     override fun start(command: StartSharingCommand): Sharing {
         if (!isParticipant(command.roomId, command.memberId)) throw LiveRoomNotFoundException()
-        val expiresAt = command.period.expiresAt(clock.instant(), zoneOf(command.timeZone))
+        val now = clock.instant()
+        val expiresAt = command.period.expiresAt(now, zoneOf(command.timeZone))
         val sharing = Sharing(command.roomId, command.memberId, expiresAt)
-        liveLocationPort.startSharing(sharing)
+        liveLocationPort.startSharing(sharing, now)
         // 켜는 사이에 방을 나갔다면 나가기의 정리가 이미 지나갔을 수 있어 여기서 되돌린다
         if (!isParticipant(command.roomId, command.memberId)) {
             liveLocationPort.stopSharing(command.roomId, command.memberId, clock.instant())

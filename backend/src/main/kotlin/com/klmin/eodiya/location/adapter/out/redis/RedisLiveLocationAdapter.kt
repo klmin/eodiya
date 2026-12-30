@@ -18,9 +18,9 @@ import java.util.UUID
 @Component
 internal class RedisLiveLocationAdapter(private val redis: StringRedisTemplate) : LiveLocationPort {
 
-    override fun startSharing(sharing: Sharing) {
-        redis.opsForHash<String, String>()
-            .put(sharingKey(sharing.memberId), sharing.roomId.toString(), (sharing.expiresAt?.toEpochMilli() ?: UNTIL_OFF).toString())
+    override fun startSharing(sharing: Sharing, now: Instant) {
+        val expiresAt = sharing.expiresAt?.toEpochMilli() ?: UNTIL_OFF
+        redis.execute(START, keys(sharing.memberId), sharing.roomId.toString(), expiresAt.toString(), now.toEpochMilli().toString())
     }
 
     override fun stopSharing(roomId: UUID, memberId: UUID, now: Instant) {
@@ -46,13 +46,12 @@ internal class RedisLiveLocationAdapter(private val redis: StringRedisTemplate) 
 
     override fun findParticipants(roomId: UUID, memberIds: List<UUID>): List<LiveParticipant> {
         if (memberIds.isEmpty()) return emptyList()
-        val locations = redis.opsForValue().multiGet(memberIds.map(::locationKey)).orEmpty()
-        return memberIds.mapIndexed { i, memberId ->
-            val expiresAt = redis.opsForHash<String, String>().get(sharingKey(memberId), roomId.toString())
+        val values = redis.execute(READ, memberIds.flatMap(::keys), roomId.toString()).orEmpty()
+        return memberIds.zip(values.chunked(2)) { memberId, (expiresAt, location) ->
             LiveParticipant(
                 memberId,
-                expiresAt?.let { toSharing(roomId, memberId, it) },
-                locations.getOrNull(i)?.let(::toLocation),
+                expiresAt.toString().ifEmpty { null }?.let { toSharing(roomId, memberId, it) },
+                location.toString().ifEmpty { null }?.let(::toLocation),
             )
         }
     }
@@ -74,47 +73,63 @@ internal class RedisLiveLocationAdapter(private val redis: StringRedisTemplate) 
     private companion object {
         const val UNTIL_OFF = 0L
 
-        // 지난 공유를 치우고, 남은 방 목록과 가장 늦게 꺼지는 시각(0 이면 끌 때까지)을 구한다
-        const val PRUNE = """
-            local function prune(key, now)
-              local entries, rooms, latest = redis.call('HGETALL', key), {}, 1
+        // settle: 지난 공유를 치우고, 남은 공유가 모두 끝나는 때보다 위치가 오래 남지 않게 맞춘다. 남은 방 목록을 돌려준다.
+        // 공유나 위치를 바꾸는 스크립트는 모두 마지막에 이것을 부른다
+        const val SETTLE = """
+            local function settle(now)
+              local entries, rooms, latest, untilOff = redis.call('HGETALL', KEYS[1]), {}, 0, false
               for i = 1, #entries, 2 do
                 local expiresAt = tonumber(entries[i + 1])
                 if expiresAt == 0 or expiresAt > now then
                   rooms[#rooms + 1] = entries[i]
-                  if expiresAt == 0 or latest == 0 then latest = 0 else latest = math.max(latest, expiresAt) end
+                  untilOff = untilOff or expiresAt == 0
+                  latest = math.max(latest, expiresAt)
                 else
-                  redis.call('HDEL', key, entries[i])
+                  redis.call('HDEL', KEYS[1], entries[i])
                 end
               end
-              return rooms, latest
+              if #rooms == 0 then
+                redis.call('DEL', KEYS[2])
+              elseif not untilOff and redis.call('PTTL', KEYS[2]) > latest - now then
+                redis.call('PEXPIRE', KEYS[2], latest - now)
+              end
+              return rooms
             end
         """
 
-        val STOP: RedisScript<Long> = RedisScript.of(
-            PRUNE + """
-            redis.call('HDEL', KEYS[1], ARGV[1])
-            local rooms = prune(KEYS[1], tonumber(ARGV[2]))
-            if #rooms == 0 then redis.call('DEL', KEYS[2]) end
-            return #rooms
+        val START = script(
+            """
+            redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+            return settle(tonumber(ARGV[3]))
             """,
-            Long::class.javaObjectType,
         )
 
-        val SAVE: RedisScript<List<*>> = RedisScript.of(
-            PRUNE + """
-            local now = tonumber(ARGV[2])
-            local rooms, latest = prune(KEYS[1], now)
-            if #rooms == 0 then
-              redis.call('DEL', KEYS[2])
-              return rooms
-            end
-            local ttl = tonumber(ARGV[3])
-            if latest ~= 0 then ttl = math.min(ttl, latest - now) end
-            redis.call('SET', KEYS[2], ARGV[1], 'PX', ttl)
-            return rooms
+        val STOP = script(
+            """
+            redis.call('HDEL', KEYS[1], ARGV[1])
+            return settle(tonumber(ARGV[2]))
             """,
-            List::class.java,
         )
+
+        val SAVE = script(
+            """
+            redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[3])
+            return settle(tonumber(ARGV[2]))
+            """,
+        )
+
+        // 회원마다 [꺼지는 시각, 위치]. 없으면 빈 문자열
+        val READ = script(
+            """
+            local values = {}
+            for i = 1, #KEYS, 2 do
+              values[i] = redis.call('HGET', KEYS[i], ARGV[1]) or ''
+              values[i + 1] = redis.call('GET', KEYS[i + 1]) or ''
+            end
+            return values
+            """,
+        )
+
+        fun script(body: String): RedisScript<List<*>> = RedisScript.of(SETTLE + body, List::class.java)
     }
 }

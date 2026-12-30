@@ -1,6 +1,10 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.location.adapter.`in`.websocket.LiveRoomSocketHandler
+import com.klmin.eodiya.location.application.port.out.LiveLocationPort
+import com.klmin.eodiya.location.domain.Coordinate
+import com.klmin.eodiya.location.domain.LiveRoom
+import com.klmin.eodiya.location.domain.Sharing
 import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
 import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
 import org.assertj.core.api.Assertions.assertThat
@@ -22,12 +26,17 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.WebSocket
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.Callable
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** 실제 서버에 HTTP 와 WebSocket 으로 붙어 위치가 누구에게 나가는지 확인한다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -47,6 +56,12 @@ class LiveLocationFlowTests {
 
     @Autowired
     private lateinit var redis: StringRedisTemplate
+
+    @Autowired
+    private lateinit var liveLocationPort: LiveLocationPort
+
+    @Autowired
+    private lateinit var clock: Clock
 
     @Autowired
     private lateinit var liveRoomSocketHandler: LiveRoomSocketHandler
@@ -137,6 +152,61 @@ class LiveLocationFlowTests {
                 assertThat(owner.storedLocationTtl()).isEqualTo(NO_KEY)
             }
         }
+    }
+
+    // 번갈아 켜기만 하고 동시에 켠 적은 없는 두 사람. 읽는 사이에 바뀐 상태가 섞이면 위치가 새어 나간다
+    @Test
+    fun neverMixesStatesReadAtDifferentTimes() {
+        val roomId = UUID.randomUUID()
+        val members = List(20) { UUID.randomUUID() }
+        val (first, last) = members.first() to members.last()
+        val now = Instant.now(clock)
+        val done = AtomicBoolean()
+        Executors.newSingleThreadExecutor().use { pool ->
+            val leaks = pool.submit(
+                Callable {
+                    var leaked = 0
+                    while (!done.get()) {
+                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), now).viewedBy(last)!!
+                        if (view.participants.first().location != null) leaked++
+                    }
+                    leaked
+                },
+            )
+            repeat(1_000) {
+                liveLocationPort.startSharing(Sharing(roomId, first, null), now)
+                liveLocationPort.saveIfSharing(first, Coordinate(LAT, 127.0, 1.0), now)
+                liveLocationPort.stopSharing(roomId, first, now)
+                liveLocationPort.startSharing(Sharing(roomId, last, null), now)
+                liveLocationPort.stopSharing(roomId, last, now)
+            }
+            done.set(true)
+            assertThat(leaks.get(10, TimeUnit.SECONDS)).isZero()
+        }
+    }
+
+    @Test
+    fun storedLocationNeverOutlivesTheRemainingSharings() {
+        val member = UUID.randomUUID()
+        val now = Instant.now(clock)
+        val soon = now + Duration.ofSeconds(10)
+        val untilOff = Sharing(UUID.randomUUID(), member, null)
+        val endsSoon = Sharing(UUID.randomUUID(), member, soon)
+        fun ttl() = redis.getExpire("eodiya:location:$member")!!
+        liveLocationPort.startSharing(untilOff, now)
+        liveLocationPort.startSharing(endsSoon, now)
+        liveLocationPort.saveIfSharing(member, Coordinate(LAT, 127.0, 1.0), now)
+        assertThat(ttl()).isGreaterThan(200)
+
+        // 늦게 끝나는 방을 끄면 남은 방이 끝나는 때까지만 둔다
+        liveLocationPort.stopSharing(untilOff.roomId, member, now)
+        assertThat(ttl()).isBetween(1, 10)
+
+        // 켜 둔 방의 기간을 짧게 바꿔도 같다
+        liveLocationPort.startSharing(untilOff, now)
+        liveLocationPort.saveIfSharing(member, Coordinate(LAT, 127.0, 1.0), now)
+        liveLocationPort.startSharing(untilOff.copy(expiresAt = soon), now)
+        assertThat(ttl()).isBetween(1, 10)
     }
 
     @Test
