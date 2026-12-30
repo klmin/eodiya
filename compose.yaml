@@ -42,6 +42,9 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       MAIL_PROVIDER: mailpit
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       MAILPIT_URL: http://mailpit:8025
       # E2E 가 한 주소에서 계속 가입하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}

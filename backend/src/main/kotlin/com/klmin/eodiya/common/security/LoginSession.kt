@@ -21,6 +21,8 @@ class LoginSession(
 ) {
 
     fun open(memberId: UUID, request: HttpServletRequest, response: HttpServletResponse) {
+        // 앞서 로그인한 사람의 세션과 거기 딸린 것(푸시 구독)이 이어지지 않게 새 세션으로 시작한다
+        request.getSession(false)?.invalidate()
         val authentication = UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList())
         // 세션 고정 공격을 막기 위해 세션 id 를 바꾸고 CSRF 토큰도 새로 만든다
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response)
