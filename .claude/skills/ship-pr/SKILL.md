@@ -26,7 +26,7 @@ description: 이 저장소에서 작업을 PR 로 올리고 머지까지 가져�
 ## 4. 머지 조건 (둘 다)
 
 1. CI: 집계 체크 `ci-passed` 통과
-2. Codex: **마지막 커밋**에 대한 `chatgpt-codex-connector[bot]` 결과가 지적 없음 (리뷰의 `commit_id` 가 head sha 와 같은지 본다). 지적이 오면 고쳐서 push 하고 다시 받는다. `CODEX_TRIGGER_PAT` 이 없으면 PR 에 직접 `@codex review` 댓글을 단다
+2. Codex: **마지막 커밋**에 대한 `chatgpt-codex-connector[bot]` 결과가 지적 없음 (리뷰의 `commit_id` 가 head sha 와 같은지 본다). 요약 댓글이 "지적 없음"이어도 인라인 댓글(`pulls/{n}/comments`)이 있을 수 있으니 **둘 다** 본다. 지적이 오면 고쳐서 push 하고 다시 받는다. `CODEX_TRIGGER_PAT` 이 없으면 PR 에 직접 `@codex review` 댓글을 단다
 
 그 뒤 squash 머지. head sha 를 고정한다: `gh api -X PUT repos/klmin/eodiya/pulls/<번호>/merge -f merge_method=squash -f sha=<head sha>`
 
