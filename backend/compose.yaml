@@ -1,4 +1,4 @@
-# bootRun 하면 spring-boot-docker-compose가 자동으로 띄움
+# bootRun 하면 자동으로 뜬다. 서비스들이 같이 쓰므로 서비스를 꺼도 남는다. 끄기: docker compose down
 services:
   postgres:
     image: 'postgres:18-alpine'
@@ -9,7 +9,14 @@ services:
       - 'POSTGRES_USER=eodiya'
       - 'POSTGRES_PASSWORD=eodiya'
     ports:
-      - '5432'
+      - '15432:5432'
+    volumes:
+      - ../infra/postgres/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eodiya -d eodiya"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
   redis:
     image: 'redis:8-alpine'
     ports:

@@ -15,6 +15,7 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
   - `gateway/` - 밖에서 들어온 `/api` 를 서비스로 나눠 보낸다. 업무 규칙과 데이터를 두지 않는다
   - `common/` - API 서비스들이 같이 쓰는 기술 코드(오류 응답, 공통 Bean)와 테스트 규칙. 업무 규칙을 두지 않는다
   - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
+  - `push/` - 기기의 알림 구독과 보내기. 자기 데이터베이스(`push`)를 쓴다
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
 - `openapi/<서비스>.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
 - `events/` - 서비스끼리 Kafka 로 주고받는 이벤트의 형식과 예시 ([README](events/README.md)). 이벤트를 더하거나 바꾸면 여기부터 고친다
@@ -58,6 +59,8 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 서비스는 다른 서비스의 코드에 의존하지 않는다. `common` 만 같이 쓴다. 어기면 빌드가 실패한다(`eodiya.service.gradle.kts`)
 - 받는 쪽은 보내는 쪽의 클래스를 쓰지 않고 필요한 필드만 읽는다. 양쪽 테스트가 `events/` 의 같은 예시를 쓴다
 - 좌표는 이벤트에 싣지 않는다
+- 떼어낸 서비스는 세션을 모른다. gateway 의 `Identity` 필터가 넣은 신원(JWT)만 믿는다. 새 경로를 열 때 이 필터를 빠뜨리지 않는다
+- 로그인에 딸린 것을 두는 서비스는 `login-ended` 이벤트로 지운다. 세션을 닫는 곳은 `LoginSession` 하나다
 
 ## 채팅 규칙
 
@@ -108,7 +111,7 @@ common/jooq/                         jOOQ 생성 코드 (빌드 시 생성, 커�
 - 목록 API는 커서 페이징이 기본이다 (`ListMyRoomsQuery` 참고. id 가 UUIDv7 이라 id 를 그대로 커서로 쓴다). 전체 목록을 한 번에 돌려주는 API를 만들지 않는다
 - 저장/수정은 JPA, 검색/통계 같은 조회는 jOOQ. jOOQ 코드는 Flyway 마이그레이션으로 빌드 때 생성되니 직접 고치지 않는다
 - id 는 앱이 저장 전에 만든다(`common.id.newId()`, UUIDv7)
-- 로그인한 회원 id 는 컨트롤러에서 `@CurrentMemberId` 로만 받는다. 경로·본문·헤더로 받지 않는다
+- 로그인한 회원 id 는 컨트롤러에서 `@CurrentMemberId` 로만 받는다(어느 기기의 로그인인지도 필요하면 `Identity`). 경로·본문·헤더로 받지 않는다
 - 누가 위치를 볼 수 있는지는 `LiveRoom.viewedBy` 한 곳에서만 정한다. HTTP 와 WebSocket 응답 모두 이것을 거친다 (ADR 0003)
 - 동시에 바뀔 수 있는 방은 `findBy...ForUpdate` 로 잠그고 읽은 뒤 바꾼다
 - 스키마 변경은 Flyway `V{n}__설명.sql`로만. 머지된 마이그레이션은 고치지 않는다

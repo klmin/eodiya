@@ -9,6 +9,7 @@ import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
 import org.springframework.stereotype.Component
 import org.springframework.web.ErrorResponse
+import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.server.ServerWebExchange
 import reactor.core.publisher.Mono
 import tools.jackson.databind.json.JsonMapper
@@ -33,9 +34,9 @@ class GatewayErrorHandler(private val jsonMapper: JsonMapper) : ErrorWebExceptio
     private fun statusOf(ex: Throwable): HttpStatusCode = when (ex) {
         is ErrorResponse -> ex.statusCode
 
-        is IOException -> HttpStatus.SERVICE_UNAVAILABLE
+        // 연결 거절, 이름을 찾지 못함, 응답 도중 끊김. 신원을 물을 때는 WebClient 가 한 번 감싼다
+        is IOException, is WebClientRequestException -> HttpStatus.SERVICE_UNAVAILABLE
 
-        // 연결 거절, 이름을 찾지 못함, 응답 도중 끊김
         else -> HttpStatus.INTERNAL_SERVER_ERROR
     }
 

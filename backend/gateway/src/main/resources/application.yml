@@ -26,13 +26,26 @@ spring:
             # Origin 은 원래 주소를 아는 core 가 확인한다. 여기서는 HTTPS 를 푼 뒤의 http 주소와 비교하게 되어 정상 연결도 막는다
             allowed-origin-patterns: "*"
           default-filters:
+            # 신원은 gateway 만 적는다. 밖에서 온 것은 지운다 (Identity 필터보다 먼저)
+            - RemoveRequestHeader=Authorization
             - PreserveHostHeader
           routes:
-            # 아직 나누지 않은 기능 모두. 서비스를 떼어낼 때마다 이 위에 더한다
+            # 떼어낸 서비스는 Identity 를 붙여 core 위에 더한다
+            - id: push
+              uri: ${PUSH_URL:http://localhost:8100}
+              predicates:
+                - Path=/api/push/**,/api/me/push-subscription
+              filters:
+                - Identity
+            # 아직 나누지 않은 기능 모두. 세션 쿠키를 직접 확인한다
             - id: core
-              uri: ${CORE_URL:http://localhost:8090}
+              uri: ${eodiya.core-url}
               predicates:
                 - Path=/api/**
+
+eodiya:
+  # 신원을 물어볼 곳이기도 하다
+  core-url: ${CORE_URL:http://localhost:8090}
 
 server:
   port: ${SERVER_PORT:8080}

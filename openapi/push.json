@@ -1,0 +1,94 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Backend API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/me/push-subscription" : {
+      "put" : {
+        "tags" : [ "push-controller" ],
+        "operationId" : "subscribe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushSubscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "push-controller" ],
+        "operationId" : "unsubscribe",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/push/key" : {
+      "get" : {
+        "tags" : [ "push-controller" ],
+        "operationId" : "publicKey",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushKeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "PushSubscriptionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "p256dh" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "auth" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "auth", "endpoint", "p256dh" ]
+      },
+      "PushKeyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "publicKey" : {
+            "type" : [ "string", "null" ],
+            "description" : "null 이면 서버가 푸시를 보내지 않는다"
+          }
+        }
+      }
+    }
+  }
+}

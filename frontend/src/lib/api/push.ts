@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { components } from "./schema/core";
+import type { components } from "./schema/push";
 
 export type PushSubscriptionInput = components["schemas"]["PushSubscriptionRequest"];
 

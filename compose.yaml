@@ -16,6 +16,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_USER: ${POSTGRES_USER:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    volumes:
+      - ./infra/postgres/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
     healthcheck:
       # $$ 는 compose 가 아니라 컨테이너 셸에서 환경변수를 읽도록
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -65,10 +67,13 @@ services:
         SERVICE: gateway
     environment:
       CORE_URL: http://core:8090
+      PUSH_URL: http://push:8100
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       core:
+        condition: service_healthy
+      push:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
@@ -86,9 +91,6 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       MAIL_PROVIDER: mailpit
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       MAILPIT_URL: http://mailpit:8025
       # E2E 가 한 주소에서 계속 가입하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
@@ -106,6 +108,30 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8091/actuator/health | grep -q UP"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  push:
+    build:
+      context: ./backend
+      args:
+        SERVICE: push
+    environment:
+      CORE_URL: http://core:8090
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/push
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      # 이벤트 토픽은 보내는 쪽(core)이 만든다
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8101/actuator/health | grep -q UP"]
       interval: 3s
       timeout: 3s
       retries: 40

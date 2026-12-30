@@ -8,6 +8,10 @@ dependencies {
     testImplementation(testFixtures(project(":common")))
 }
 
+tasks.named("bootRun") {
+    dependsOn(rootProject.tasks.named("composeUp"))
+}
+
 tasks.withType<Test> {
     systemProperty("openapi.spec", rootProject.file("../openapi/${project.name}.json").path)
     // 서비스끼리 주고받는 이벤트의 예시. 테스트가 읽는다

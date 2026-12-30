@@ -18,10 +18,12 @@ class LoginSession(
     private val sessionAuthenticationStrategy: SessionAuthenticationStrategy,
     private val logoutHandler: LogoutHandler,
     private val sessionRepository: FindByIndexNameSessionRepository<*>,
+    private val loginEvents: LoginEvents,
 ) {
 
     fun open(memberId: UUID, request: HttpServletRequest, response: HttpServletResponse) {
         // 앞서 로그인한 사람의 세션과 거기 딸린 것(푸시 구독)이 이어지지 않게 새 세션으로 시작한다
+        announceEnding(request)
         request.getSession(false)?.invalidate()
         val authentication = UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList())
         // 세션 고정 공격을 막기 위해 세션 id 를 바꾸고 CSRF 토큰도 새로 만든다
@@ -32,9 +34,19 @@ class LoginSession(
     }
 
     /** 이 회원이 로그인한 모든 기기를 로그아웃시킨다. 열려 있는 WebSocket 은 다음 점검 때 닫힌다. */
-    fun closeAll(memberId: UUID) = sessionRepository.findByPrincipalName(memberId.toString()).keys.forEach(sessionRepository::deleteById)
+    fun closeAll(memberId: UUID) {
+        val sessionIds = sessionRepository.findByPrincipalName(memberId.toString()).keys
+        loginEvents.ending(memberId, sessionIds)
+        sessionIds.forEach(sessionRepository::deleteById)
+    }
 
     fun close(request: HttpServletRequest, response: HttpServletResponse) {
+        announceEnding(request)
         logoutHandler.logout(request, response, SecurityContextHolder.getContext().authentication)
+    }
+
+    private fun announceEnding(request: HttpServletRequest) {
+        val memberId = SecurityContextHolder.getContext().authentication?.principal as? UUID ?: return
+        request.getSession(false)?.let { loginEvents.ending(memberId, listOf(it.id)) }
     }
 }
