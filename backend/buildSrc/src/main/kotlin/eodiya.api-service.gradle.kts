@@ -20,10 +20,12 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 tasks.withType<Test> {
-    systemProperty("openapi.spec", rootProject.file("../openapi/${project.name}.json").path)
+    val spec = rootProject.file("../openapi/${project.name}.json")
+    systemProperty("openapi.spec", spec.path)
+    // 다른 서비스의 계약이 바뀌었다고 다시 테스트하지 않게 자기 것만 본다
+    inputs.files(spec).withPathSensitivity(PathSensitivity.RELATIVE)
     // 서비스끼리 주고받는 이벤트의 예시. 테스트가 읽는다
     inputs.dir(rootProject.file("../events")).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootProject.file("../openapi")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // openapi/<서비스>.json(API 계약)을 현재 코드 기준으로 다시 쓴다 (Docker 필요)
