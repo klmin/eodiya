@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위치 공유 중 알림의 아이콘. 알림 아이콘은 모양(투명도)만 쓰인다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="304"
+    android:viewportHeight="304">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M152,0c-66,0 -118,52 -118,117c0,84 118,187 118,187s118,-103 118,-187c0,-65 -52,-117 -118,-117zM106,118a46,46 0 1,0 92,0a46,46 0 1,0 -92,0z" />
+</vector>

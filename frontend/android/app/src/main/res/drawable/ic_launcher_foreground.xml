@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- public/icons/icon.svg 와 같은 그림 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M256,104c-66,0 -118,52 -118,117c0,84 118,187 118,187s118,-103 118,-187c0,-65 -52,-117 -118,-117z" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M210,222a46,46 0 1,0 92,0a46,46 0 1,0 -92,0z" />
+</vector>

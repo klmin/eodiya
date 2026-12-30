@@ -83,6 +83,14 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | `POSTGRES_USER` | app | |
 | `POSTGRES_PASSWORD` | app | 로컬 전용 |
 
+## 앱 (frontend/capacitor.config.ts)
+
+실행할 때가 아니라 `npx cap sync` 할 때 읽어 앱에 넣는다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `APP_URL` | (없음, **필수**) | 앱이 여는 웹 주소. `http://` 는 개발할 때만 쓴다 |
+
 ## 모니터링 스택 (infra/observability)
 
 변수와 사용법은 [infra/observability/README.md](../infra/observability/README.md) 참고.

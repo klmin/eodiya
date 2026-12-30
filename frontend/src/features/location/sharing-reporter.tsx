@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { getMySharings, sendPosition, sharingKey, stopSharing } from "@/lib/api/live";
+import { isApp } from "@/lib/platform";
 
+import { appPositionSource } from "./app-position-source";
 import { browserPositionSource, type PositionError } from "./position-source";
 import { reportPosition } from "./report-position";
 
 const ERROR_TEXT: Record<PositionError, string> = {
-  denied: "위치 권한이 꺼져 있어 보내지 못하고 있어요. 브라우저 설정에서 허용해 주세요.",
+  denied: "위치 권한이 꺼져 있어 보내지 못하고 있어요. 기기나 브라우저 설정에서 허용해 주세요.",
   unavailable: "지금 위치를 찾지 못하고 있어요.",
 };
 
@@ -35,13 +37,15 @@ export function SharingReporter() {
   useEffect(() => {
     if (!active) return;
     return reportPosition({
-      source: browserPositionSource,
+      source: isApp() ? appPositionSource : browserPositionSource,
       onStatus: setPositionError,
       send: async (position) => {
         try {
           await sendPosition(position);
         } catch (e) {
-          // 백엔드에서는 이미 꺼졌다. 목록을 다시 읽으면 active 가 바뀌어 멈춘다
+          // 백엔드에서는 이미 꺼졌다. active 가 바뀌어 멈춘다.
+          // 앱의 화면이 꺼져 있으면 다시 읽기가 늦어질 수 있어 409(켠 방 없음)는 바로 반영한다
+          if (e instanceof ApiError && e.status === 409) queryClient.setQueryData(sharingKey, []);
           if (e instanceof ApiError && (e.status === 409 || e.status === 401)) {
             void queryClient.invalidateQueries({ queryKey: sharingKey });
           }

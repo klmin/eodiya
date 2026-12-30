@@ -1,4 +1,7 @@
+import { isAndroidApp } from "@/lib/platform";
+
 import { request } from "./client";
+import { nativePut } from "./native-request";
 import { isRoomId } from "./rooms";
 import type { components } from "./schema";
 
@@ -43,7 +46,9 @@ export function saveDestination(roomId: string, destination: Destination | null)
 }
 
 export function sendPosition(position: Position): Promise<void> {
-  return request<void>("/api/me/location", { method: "PUT", body: JSON.stringify(position) });
+  const path = "/api/me/location";
+  if (isAndroidApp()) return nativePut(path, position);
+  return request<void>(path, { method: "PUT", body: JSON.stringify(position) });
 }
 
 export function liveRoomSocketUrl(roomId: string): string {

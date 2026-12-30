@@ -42,7 +42,7 @@ function readCsrfCookie(): string | undefined {
 
 // 쿠키로 인증하므로 변경 요청에는 백엔드가 준 XSRF-TOKEN 쿠키 값을 헤더로 돌려보낸다.
 // 첫 방문이나 로그인 직후처럼 쿠키가 없으면 조회를 한 번 해서 받는다 (401 이어도 쿠키는 온다)
-async function csrfToken(): Promise<string> {
+export async function csrfToken(): Promise<string> {
   if (!readCsrfCookie()) {
     await fetch("/api/me", { signal: AbortSignal.timeout(10_000) });
   }
