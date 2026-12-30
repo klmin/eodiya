@@ -2,7 +2,7 @@
 # 루트 compose.yaml 과 backend/compose.yaml 이 extends 로 가져다 쓴다. 따로 띄우지 않는다
 services:
   kafka:
-    image: apache/kafka:4.3.0
+    image: apache/kafka:4.4.0
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
