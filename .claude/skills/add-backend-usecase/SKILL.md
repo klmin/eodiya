@@ -5,7 +5,7 @@ description: 백엔드에 새 기능(유스케이스)을 기능별 패키지 + �
 
 # 백엔드 기능 추가
 
-`backend/core/src/main/kotlin/com/klmin/eodiya/room/`이 참고 구현이다. 코틀린 규칙은 `AGENTS.md`의 "코틀린"과 `docs/kotlin-vs-java.md`. 규칙은 루트 `AGENTS.md`의 "백엔드 구조" 참고.
+`backend/room/src/main/kotlin/com/klmin/eodiya/room/`이 참고 구현이다. 코틀린 규칙은 `AGENTS.md`의 "코틀린"과 `docs/kotlin-vs-java.md`. 규칙은 루트 `AGENTS.md`의 "백엔드 구조" 참고.
 
 ## 1. 정리
 - 입력, 출력, 도메인 규칙, 오류 상황(400/404/409 등)을 먼저 정리한다.

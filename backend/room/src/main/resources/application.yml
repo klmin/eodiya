@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: room
+  config:
+    import: optional:file:.env[.properties][encoding=utf-8]
+  # 서비스 사이의 이벤트 (events/README.md)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+      concurrency: 3 # 토픽의 파티션 수
+  data:
+    redis:
+      # 서비스마다 자기 데이터만 만진다. Redis 한 대를 나눠 쓰므로 번호로 가른다 (member 0, location 1, room 2)
+      database: 2
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  # gateway 가 넣어 준 신원을 member 의 공개키로 확인한다 (IdentitySecurityConfig)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${MEMBER_URL:http://localhost:8090}/internal/jwks
+          jws-algorithms: ES256
+
+server:
+  port: ${SERVER_PORT:8120}
+
+eodiya:
+  # outbox 에 쓴 이벤트를 Debezium 이 Kafka 로 보낸다 (Outbox)
+  outbox: true
+  # 이름의 사본이 아직 없는 회원을 물어보는 곳
+  member-url: ${MEMBER_URL:http://localhost:8090}
+  # /internal 을 부르고 받을 때 확인하는 열쇠. member, location 과 같은 값. 기본값은 로컬 전용이고, 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다
+  internal-api-key: ${INTERNAL_API_KEY:local-only}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+
+# 모니터링 (infra/observability 참고)
+#   메트릭: Micrometer. 관리 포트의 /actuator/prometheus 를 Alloy가 가져감(pull)
+#   트레이스: OpenTelemetry Java 에이전트가 만들어 OTLP로 Alloy에 보냄. 설정은 otel-agent.properties,
+#            스택이 있을 때만 OTEL_TRACES_EXPORTER=otlp
+#   로그: 콘솔이 기본. LOG_CONSOLE_FORMAT=logstash 면 콘솔을 JSON으로, LOG_FILE 을 주면 JSON 파일로도 남김.
+#        traceId/spanId 는 에이전트가 MDC에 넣는다
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8121}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  pattern:
+    # 텍스트 로그에 [traceId-spanId] 를 넣는다. Spring 은 Micrometer Tracing 이 있을 때만 이 값을 자동으로 넣는데,
+    # 트레이스를 에이전트가 만들므로 직접 켠다. 값은 에이전트가 MDC 에 넣은 traceId, spanId (otel-agent.properties)
+    correlation: "%correlationId"
+  file:
+    name: ${LOG_FILE:}
+  structured:
+    format:
+      file: logstash
+      # 콘솔 로그 형식. 비우면 사람이 읽는 텍스트, logstash 또는 ecs 면 한 줄 JSON (traceId 포함).
+      # Docker, k8s 에서 수집기(Alloy, Promtail, Fluent Bit 등)가 컨테이너 로그를 읽을 때 켠다
+      console: ${LOG_CONSOLE_FORMAT:}
+
+# API 문서: /swagger-ui.html, /v3/api-docs. 운영에서 숨기려면 API_DOCS_ENABLED=false
+springdoc:
+  default-produces-media-type: application/json
+  model-converters:
+    # 코틀린 String? 을 스펙에 "string 또는 null" 로 자동 표시하는 기능. 끄고 @Schema 로 직접 적는다.
+    # 자바 버전과 같은 openapi.json(=프론트 타입)을 만들기 위해서다. nullable 응답 필드는 @Schema(types = ["string", "null"])
+    kotlin-nullable-property-customizer:
+      enabled: false
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}

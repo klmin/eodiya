@@ -1,7 +1,6 @@
 package com.klmin.eodiya.gateway
 
 import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpHandler
 import com.sun.net.httpserver.HttpServer
 import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
@@ -40,7 +39,7 @@ class GatewayTests {
     @Test
     fun keepsWhatTheBrowserSent() {
         val received = raw(
-            "GET /api/echo?q=%EA%B0%80 HTTP/1.1",
+            "GET /api/members/echo?q=%EA%B0%80 HTTP/1.1",
             "Host: eodiya.example:3000",
             "X-Forwarded-For: 203.0.113.7",
             "X-Forwarded-Proto: https",
@@ -49,7 +48,7 @@ class GatewayTests {
         )
 
         assertThat(received).contains(
-            "uri=/api/echo?q=%EA%B0%80",
+            "uri=/api/members/echo?q=%EA%B0%80",
             "host=eodiya.example:3000",
             "x-forwarded-for=203.0.113.7\n",
             "x-forwarded-proto=https",
@@ -89,9 +88,9 @@ class GatewayTests {
 
     @Test
     fun dropsIdentitiesSentFromOutside() {
-        val received = raw("GET /api/echo HTTP/1.1", "Host: eodiya.example", "Authorization: Bearer forged")
+        val received = raw("GET /api/members/echo HTTP/1.1", "Host: eodiya.example", "Authorization: Bearer forged")
 
-        assertThat(received).contains("uri=/api/echo").doesNotContain("forged")
+        assertThat(received).contains("uri=/api/members/echo").doesNotContain("forged")
     }
 
     // HTTPS 는 앞에서 풀리므로 여기에는 http 로 온다. Origin 확인은 location 이 하니, 막지 않고 그대로 넘겨야 한다
@@ -113,18 +112,36 @@ class GatewayTests {
             .contains("origin=https://eodiya.example", "host=eodiya.example", "x-forwarded-proto=https", "authorization=Bearer signed-GET-null")
     }
 
-    // 신원 없이 core 로 새는 위치 경로가 없어야 한다
     @Test
-    fun sendsEveryLocationPathWithAnIdentity() {
-        listOf("/api/rooms/1/live", "/api/rooms/1/sharing", "/api/rooms/1/sharing/destination", "/api/rooms/1/nearby", "/api/me/sharings", "/api/me/location").forEach {
-            assertThat(raw("GET $it HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc")).contains("uri=$it", "authorization=Bearer signed-GET-null")
+    fun sendsEachPathToItsServiceWithAnIdentity() {
+        val paths = mapOf(
+            "location" to listOf("/api/rooms/1/live", "/api/rooms/1/sharing", "/api/rooms/1/sharing/destination", "/api/rooms/1/nearby", "/api/me/sharings", "/api/me/location"),
+            "push" to listOf("/api/push/echo"),
+            "room" to listOf("/api/rooms", "/api/rooms/1", "/api/rooms/1/messages", "/api/rooms/1/participants/me", "/api/invitations/code/participants"),
+        )
+
+        paths.forEach { (service, uris) ->
+            uris.forEach { uri ->
+                assertThat(raw("GET $uri HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc"))
+                    .contains("service=$service", "uri=$uri", "authorization=Bearer signed-GET-null")
+                    .doesNotContain("EODIYA_SESSION")
+            }
+        }
+    }
+
+    // 로그인하는 곳만 세션 쿠키를 받는다
+    @Test
+    fun sendsAccountPathsToMemberWithTheSession() {
+        listOf("/api/members", "/api/session", "/api/email-codes", "/api/password-resets", "/api/me", "/api/me/nickname", "/api/me/withdrawal").forEach { uri ->
+            assertThat(raw("GET $uri HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc"))
+                .contains("service=member", "uri=$uri", "cookie=EODIYA_SESSION=abc")
         }
     }
 
     @Test
     fun leavesActuatorOutOfTheRequestMetrics() {
         assertThat(get("/actuator/health", managementPort).statusCode()).isEqualTo(200)
-        get("/api/echo")
+        get("/api/members/echo")
 
         val uris = meterRegistry.find("http.server.requests").timers().map { it.id.getTag("uri") }
         assertThat(uris).isNotEmpty().noneMatch { it!!.startsWith("/actuator") }
@@ -135,12 +152,13 @@ class GatewayTests {
         assertThat(get("/actuator/health").statusCode()).isEqualTo(404)
         assertThat(get("/v3/api-docs").statusCode()).isEqualTo(404)
         assertThat(get("/internal/identity").statusCode()).isEqualTo(404)
+        assertThat(get("/internal/members/1").statusCode()).isEqualTo(404)
         assertThat(get("/internal/rooms/1/presence").statusCode()).isEqualTo(404)
     }
 
     @Test
     fun answersWithProblemDetailsWhenTheServiceIsDown() {
-        val response = get("/api/hangup")
+        val response = get("/api/members/hangup")
 
         assertThat(response.statusCode()).isEqualTo(503)
         assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json")
@@ -160,12 +178,10 @@ class GatewayTests {
     companion object {
         private val handshakes = LinkedBlockingQueue<List<String>>()
 
-        private val service = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            val echo = HttpHandler { exchange -> exchange.answer(200, (exchange.headerLines() + "uri=${exchange.requestURI}").joinToString("\n")) }
-            createContext("/api/echo", echo)
-            createContext("/api/push/echo", echo)
-            createContext("/api/rooms/", echo)
-            createContext("/api/me/", echo)
+        private val services = listOf("member", "room", "push", "location").associateWith(::fake)
+
+        private fun fake(service: String) = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/api/") { exchange -> exchange.answer(200, (exchange.headerLines() + "uri=${exchange.requestURI}" + "service=$service").joinToString("\n")) }
             createContext("/internal/identity") { exchange ->
                 if (exchange.requestHeaders.getFirst("Cookie") == "EODIYA_SESSION=abc") {
                     exchange.responseHeaders.add("Set-Cookie", "XSRF-TOKEN=new")
@@ -180,7 +196,7 @@ class GatewayTests {
                 exchange.sendResponseHeaders(400, -1)
                 exchange.close()
             }
-            createContext("/api/hangup") { it.close() }
+            createContext("/api/members/hangup") { it.close() }
             start()
         }
 
@@ -195,11 +211,11 @@ class GatewayTests {
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
-            listOf("CORE_URL", "PUSH_URL", "LOCATION_URL").forEach { registry.add(it) { "http://127.0.0.1:${service.address.port}" } }
+            services.forEach { (name, server) -> registry.add("${name.uppercase()}_URL") { "http://127.0.0.1:${server.address.port}" } }
         }
 
         @JvmStatic
         @AfterAll
-        fun stop() = service.stop(0)
+        fun stop() = services.values.forEach { it.stop(0) }
     }
 }

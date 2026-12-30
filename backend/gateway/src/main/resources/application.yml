@@ -30,7 +30,7 @@ spring:
             - RemoveRequestHeader=Authorization
             - PreserveHostHeader
           routes:
-            # 떼어낸 서비스는 Identity 를 붙여 core 위에 더한다
+            # 앞에 있는 것이 먼저 가져간다. member 말고는 모두 Identity 를 붙인다
             - id: push
               uri: ${PUSH_URL:http://localhost:8100}
               predicates:
@@ -43,20 +43,27 @@ spring:
                 - Path=/api/ws/**,/api/rooms/*/live,/api/rooms/*/sharing/**,/api/rooms/*/nearby,/api/me/sharings,/api/me/location
               filters:
                 - Identity
-            # 아직 나누지 않은 기능 모두. 세션 쿠키를 직접 확인한다
-            - id: core
-              uri: ${eodiya.core-url}
+            # 위의 두 서비스가 가져가지 않은 방의 경로
+            - id: room
+              uri: ${ROOM_URL:http://localhost:8120}
               predicates:
-                - Path=/api/**
+                - Path=/api/rooms/**,/api/invitations/**
+              filters:
+                - Identity
+            # 로그인하는 곳이라 세션 쿠키를 직접 확인한다
+            - id: member
+              uri: ${eodiya.member-url}
+              predicates:
+                - Path=/api/members/**,/api/session/**,/api/email-codes/**,/api/password-resets/**,/api/me/**
 
 eodiya:
   # 신원을 물어볼 곳이기도 하다
-  core-url: ${CORE_URL:http://localhost:8090}
+  member-url: ${MEMBER_URL:http://localhost:8090}
 
 server:
   port: ${SERVER_PORT:8080}
 
-# 모니터링 설정은 core 와 같다 (infra/observability)
+# 모니터링 설정은 다른 서비스와 같다 (infra/observability)
 management:
   server:
     port: ${MANAGEMENT_PORT:8081}

@@ -35,9 +35,10 @@ prometheus.scrape "app" {
   // 서비스마다 관리 포트가 다르다. 어느 서비스인지는 앱이 붙인 application 라벨로 안다
   targets = [
     { "__address__" = sys.env("APP_HOST") + ":8081", "env" = sys.env("APP_ENV") }, // gateway
-    { "__address__" = sys.env("APP_HOST") + ":8091", "env" = sys.env("APP_ENV") }, // core
+    { "__address__" = sys.env("APP_HOST") + ":8091", "env" = sys.env("APP_ENV") }, // member
     { "__address__" = sys.env("APP_HOST") + ":8101", "env" = sys.env("APP_ENV") }, // push
     { "__address__" = sys.env("APP_HOST") + ":8111", "env" = sys.env("APP_ENV") }, // location
+    { "__address__" = sys.env("APP_HOST") + ":8121", "env" = sys.env("APP_ENV") }, // room
   ]
   job_name        = "eodiya"
   metrics_path    = "/actuator/prometheus"
@@ -117,7 +118,7 @@ loki.source.file "app" {
 }
 
 loki.process "app" {
-  // 파일 이름이 서비스 이름이다: logs/core.log
+  // 파일 이름이 서비스 이름이다: logs/room.log
   stage.regex {
     source     = "filename"
     expression = "(?P<service_name>[^/]+)\\.log$"

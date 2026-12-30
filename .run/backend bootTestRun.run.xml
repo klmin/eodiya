@@ -10,7 +10,7 @@
       </option>
       <option name="taskNames">
         <list>
-          <option value=":core:bootTestRun" />
+          <option value=":member:bootTestRun" />
         </list>
       </option>
       <option name="vmOptions" />

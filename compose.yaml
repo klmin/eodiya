@@ -25,7 +25,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # 로그인 세션(core), 현재 위치(location). 번호로 가른다
+  # 로그인 세션(member), 현재 위치(location), 횟수 제한. 번호로 가른다
   redis:
     image: redis:8-alpine
     healthcheck:
@@ -37,21 +37,26 @@ services:
   kafka:
     extends: {file: infra/events/compose.yaml, service: kafka}
 
-  debezium:
+  # outbox 가 있는 데이터베이스마다 하나씩
+  debezium-member:
     extends: {file: infra/events/compose.yaml, service: debezium}
     environment:
-      OUTBOX_DB_NAME: ${POSTGRES_DB:-app}
+      OUTBOX_DB_NAME: member
       OUTBOX_DB_USER: ${POSTGRES_USER:-app}
       OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      core:
+      member:
         condition: service_healthy
-    # 처음 붙기 전에 생긴 이벤트는 읽지 못하므로, 붙은 뒤에 E2E 를 시작하게 한다
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS localhost:8080/q/health"]
-      interval: 3s
-      timeout: 3s
-      retries: 40
+
+  debezium-room:
+    extends: {file: infra/events/compose.yaml, service: debezium}
+    environment:
+      OUTBOX_DB_NAME: room
+      OUTBOX_DB_USER: ${POSTGRES_USER:-app}
+      OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      room:
+        condition: service_healthy
 
   # 메일을 밖으로 보내지 않고 모아 둔다. E2E 가 여기서 인증 코드를 읽는다
   mailpit:
@@ -66,13 +71,16 @@ services:
       args:
         SERVICE: gateway
     environment:
-      CORE_URL: http://core:8090
+      MEMBER_URL: http://member:8090
+      ROOM_URL: http://room:8120
       PUSH_URL: http://push:8100
       LOCATION_URL: http://location:8110
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
-      core:
+      member:
+        condition: service_healthy
+      room:
         condition: service_healthy
       push:
         condition: service_healthy
@@ -84,11 +92,11 @@ services:
       timeout: 3s
       retries: 40
 
-  core:
+  member:
     build:
       context: ./backend
       args:
-        SERVICE: core
+        SERVICE: member
     environment:
       SPRING_DATA_REDIS_HOST: redis
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
@@ -97,7 +105,7 @@ services:
       MAILPIT_URL: http://mailpit:8025
       # E2E 가 한 주소에서 계속 가입하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-app}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
@@ -115,13 +123,37 @@ services:
       timeout: 3s
       retries: 40
 
+  room:
+    build:
+      context: ./backend
+      args:
+        SERVICE: room
+    environment:
+      MEMBER_URL: http://member:8090
+      INTERNAL_API_KEY: local-only
+      SPRING_DATA_REDIS_HOST: redis
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/room
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      # 회원 이벤트의 토픽은 보내는 쪽(member)이 만든다
+      member:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8121/actuator/health | grep -q UP"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   push:
     build:
       context: ./backend
       args:
         SERVICE: push
     environment:
-      CORE_URL: http://core:8090
+      MEMBER_URL: http://member:8090
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
@@ -130,8 +162,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      # 이벤트 토픽은 보내는 쪽(core)이 만든다
-      core:
+      # 이벤트 토픽은 보내는 쪽(member, room)이 만든다
+      room:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8101/actuator/health | grep -q UP"]
@@ -145,14 +177,15 @@ services:
       args:
         SERVICE: location
     environment:
-      CORE_URL: http://core:8090
+      MEMBER_URL: http://member:8090
+      ROOM_URL: http://room:8120
       INTERNAL_API_KEY: local-only
       SPRING_DATA_REDIS_HOST: redis
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
     depends_on:
-      core:
+      room:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8111/actuator/health | grep -q UP"]

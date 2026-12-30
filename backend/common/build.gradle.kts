@@ -15,12 +15,16 @@ dependencies {
     api("com.github.f4b6a3:uuid-creator:6.1.1") // UUIDv7
     // 횟수 제한은 Redis 를 쓰는 서비스에서만 켜진다
     compileOnly("org.springframework.boot:spring-boot-starter-data-redis")
+    // outbox 는 DB 가 있고 이벤트를 내보내는 서비스에서만 켜진다
+    compileOnly("org.springframework.boot:spring-boot-starter-jdbc")
     // 현재 트레이스 id 를 메트릭 exemplar 에 넣을 때 쓴다. 에이전트가 붙으면 에이전트의 트레이스로 연결되고, 없으면 아무 동작도 하지 않는다
     implementation("io.opentelemetry:opentelemetry-api")
     implementation("io.micrometer:micrometer-registry-prometheus")
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
 
     testFixturesApi("com.tngtech.archunit:archunit-junit5:1.5.1")
+    testFixturesCompileOnly("org.springframework.boot:spring-boot-starter-jdbc")
+    testFixturesImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")
     testFixturesImplementation("org.jetbrains.kotlin:kotlin-reflect")
     testFixturesImplementation("tools.jackson.module:jackson-module-kotlin")

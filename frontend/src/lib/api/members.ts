@@ -1,5 +1,5 @@
 import { ApiError, request } from "./client";
-import type { components } from "./schema/core";
+import type { components } from "./schema/member";
 
 export type Me = components["schemas"]["MemberResponse"];
 export type SignUpInput = components["schemas"]["SignUpRequest"];

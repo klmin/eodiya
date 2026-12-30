@@ -7,6 +7,7 @@ import com.klmin.eodiya.location.domain.LiveRoom
 import com.klmin.eodiya.location.domain.Participant
 import com.klmin.eodiya.location.domain.Sharing
 import com.klmin.eodiya.testing.EventExamples
+import com.klmin.eodiya.testing.FakeMemberService
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -54,7 +55,10 @@ class LiveLocationFlowTests {
     private var port = 0
 
     @Autowired
-    private lateinit var core: FakeCore
+    private lateinit var roomService: FakeRoomService
+
+    @Autowired
+    private lateinit var memberService: FakeMemberService
 
     @Autowired
     private lateinit var kafkaTemplate: KafkaTemplate<String, String>
@@ -78,7 +82,7 @@ class LiveLocationFlowTests {
 
     @AfterEach
     fun recoverCore() {
-        core.failing = { false }
+        roomService.failing = { false }
     }
 
     @Test
@@ -161,7 +165,7 @@ class LiveLocationFlowTests {
         friend.sendLocation(LAT)
 
         val joinedAt = friend.vanish(roomId)
-        core.rooms.remove(UUID.fromString(roomId))
+        roomService.rooms.remove(UUID.fromString(roomId))
         friend.participantsLeft(roomId, joinedAt)
 
         await().until { friend.storedLocationTtl() == NO_KEY }
@@ -329,7 +333,7 @@ class LiveLocationFlowTests {
         val socket = friend.connect(roomId)
         socket.await { it["latestMessageSeq"].asLong() == 0L }
 
-        core.rooms.getValue(UUID.fromString(roomId)).messages += "어디야"
+        roomService.rooms.getValue(UUID.fromString(roomId)).messages += "어디야"
         publish("eodiya.chat", "message-sent.v1", EventExamples.messageSent(UUID.fromString(roomId), owner.id, listOf(friend.id), preview = "어디야"))
 
         val signal = socket.await { it["latestMessageSeq"].asLong() == 1L }
@@ -421,7 +425,7 @@ class LiveLocationFlowTests {
     fun failingToConfirmLeavesSharingOff() {
         val (_, friend, roomId) = roomOfTwo()
         var asked = 0
-        core.failing = { ++asked > 1 }
+        roomService.failing = { ++asked > 1 }
 
         assertThat(friend.call("PUT", "/api/rooms/$roomId/sharing", SHARE).statusCode()).isEqualTo(503)
 
@@ -434,7 +438,7 @@ class LiveLocationFlowTests {
     fun undoingAnOldStartKeepsTheNewSharing() {
         val (_, friend, roomId) = roomOfTwo()
         var asked = 0
-        core.failing = {
+        roomService.failing = {
             if (++asked == 2) {
                 friend.vanish(roomId)
                 friend.join(roomId)
@@ -454,7 +458,7 @@ class LiveLocationFlowTests {
         val (owner, friend, roomId) = roomOfTwo()
         listOf(owner, friend).forEach { it.startSharing(roomId) }
         owner.sendLocation(LAT)
-        core.failing = { true }
+        roomService.failing = { true }
 
         val response = friend.call("GET", "/api/rooms/$roomId/live")
 
@@ -496,7 +500,7 @@ class LiveLocationFlowTests {
 
     private fun user() = User(UUID.randomUUID())
 
-    private fun messages(roomId: String): List<String> = core.rooms.getValue(UUID.fromString(roomId)).messages
+    private fun messages(roomId: String): List<String> = roomService.rooms.getValue(UUID.fromString(roomId)).messages
 
     private fun publish(topic: String, type: String, payload: String) {
         val record = ProducerRecord(topic, "key", payload)
@@ -505,7 +509,7 @@ class LiveLocationFlowTests {
     }
 
     private inner class User(val id: UUID, val loginId: String = UUID.randomUUID().toString()) {
-        private val token = core.token(id, loginId)
+        private val token = memberService.token(id, loginId)
 
         fun call(method: String, path: String, body: String? = null): HttpResponse<String> = http.send(
             HttpRequest.newBuilder(URI("http://localhost:$port$path"))
@@ -516,14 +520,14 @@ class LiveLocationFlowTests {
             HttpResponse.BodyHandlers.ofString(),
         )
 
-        fun openRoom(): String = UUID.randomUUID().also { core.rooms[it] = FakeCore.Room() }.toString().also(::join)
+        fun openRoom(): String = UUID.randomUUID().also { roomService.rooms[it] = FakeRoomService.Room() }.toString().also(::join)
 
         fun join(roomId: String) {
-            core.rooms.getValue(UUID.fromString(roomId)).participants[id] = clock.instant()
+            roomService.rooms.getValue(UUID.fromString(roomId)).participants[id] = clock.instant()
         }
 
         /** 나갔지만 이벤트는 아직 오지 않았다. 끝난 참여가 언제 시작했는지 돌려준다. */
-        fun vanish(roomId: String): Instant = checkNotNull(core.rooms.getValue(UUID.fromString(roomId)).participants.remove(id))
+        fun vanish(roomId: String): Instant = checkNotNull(roomService.rooms.getValue(UUID.fromString(roomId)).participants.remove(id))
 
         fun participantsLeft(roomId: String, joinedAt: Instant) = publish("eodiya.room", "participants-left.v1", EventExamples.participantsLeft(UUID.fromString(roomId), id, joinedAt))
 

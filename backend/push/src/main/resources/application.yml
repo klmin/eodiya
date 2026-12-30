@@ -20,12 +20,12 @@ spring:
   mvc:
     problemdetails:
       enabled: true
-  # gateway 가 넣어 준 신원을 core 의 공개키로 확인한다 (IdentitySecurityConfig)
+  # gateway 가 넣어 준 신원을 member 의 공개키로 확인한다 (IdentitySecurityConfig)
   security:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${CORE_URL:http://localhost:8090}/internal/jwks
+          jwk-set-uri: ${MEMBER_URL:http://localhost:8090}/internal/jwks
           jws-algorithms: ES256
 
 server:

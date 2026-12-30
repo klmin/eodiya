@@ -6,19 +6,20 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 
 ## 서비스
 
-서비스마다 폴더가 하나이고, 하나씩 떼어내는 중이다 ([ADR 0012](../docs/adr/0012-service-split.md)).
+서비스마다 폴더가 하나다 ([ADR 0012](../docs/adr/0012-service-split.md)).
 
 | 폴더 | 내용 |
 |---|---|
 | `gateway/` | 밖에서 들어온 `/api` 요청을 서비스로 나눠 보낸다. Spring Cloud Gateway. DB 가 없다 |
 | `common/` | API 서비스들이 같이 쓰는 기술 코드와 테스트 규칙. 혼자 실행되지 않는다 |
-| `core/` | 아직 나누지 않은 기능 모두 |
+| `member/` | 가입, 로그인 세션, 계정. 다른 서비스가 믿는 신원을 내준다 |
+| `room/` | 방, 초대, 대화, 안 읽은 수. 회원의 이름은 이벤트로 받은 사본을 쓴다 |
 | `push/` | 기기의 알림 구독과 보내기. 새 메시지와 로그인 끝남을 이벤트로 받는다 |
 | `location/` | 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis 만 쓴다 |
 | `buildSrc/` | 공통 빌드 규칙과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
 
 `.env`, `compose.yaml`, `Dockerfile`, `otel-agent.properties` 는 서비스들이 같이 쓴다. `./gradlew` 명령은 모두 `backend/` 에서 돌린다.
-서비스 하나만 돌리려면 이름을 붙인다: `./gradlew :core:build`
+서비스 하나만 돌리려면 이름을 붙인다: `./gradlew :room:build`
 
 ## 패키지 구조
 
@@ -50,7 +51,7 @@ com.klmin.eodiya
 ```bash
 ./gradlew bootRun --parallel # 서비스를 모두 띄운다. http://localhost:8080 (gateway)
                              # compose.yaml의 PostgreSQL, Redis, Kafka, Debezium 을 먼저 띄운다 (Docker 필요). 서비스를 꺼도 남는다
-./gradlew :core:bootTestRun # Testcontainers로 DB 띄워서 실행
+./gradlew :member:bootTestRun # Testcontainers로 DB 띄워서 실행
 ./gradlew build         # 테스트 + ArchUnit + ktlint 포맷 검사
 ./gradlew spotlessApply # ktlint 포맷 자동 수정 (규칙은 루트 .editorconfig)
 ```
@@ -61,9 +62,8 @@ jOOQ 코드가 이미 생성돼 있으면 Docker가 꺼져 있어도 빌드되�
 ## DB 설정
 
 로컬에서는 `application.yml`에 datasource 설정이 없다.
-core 는 `spring-boot-docker-compose`가 `compose.yaml`의 접속 정보를 자동으로 넣어 준다. push 와 location 은 `bootRun`이 넣는다.
+`bootRun`이 `compose.yaml`의 접속 정보를 환경변수로 넣는다(`eodiya.api-service.gradle.kts`). 같은 환경변수를 직접 주면 그것을 쓴다.
 PostgreSQL 한 대에 서비스마다 데이터베이스를 따로 둔다(`infra/postgres/databases.sql`).
-이 의존성은 `developmentOnly`라서 빌드된 jar에는 포함되지 않는다.
 
 로컬에서 기본값을 바꾸려면 `backend/.env`를 만든다 (`.env.example` 참고). 없으면 무시한다.
 
@@ -75,7 +75,7 @@ SPRING_DATASOURCE_USERNAME=<user>
 SPRING_DATASOURCE_PASSWORD=<password>
 ```
 
-스키마는 Flyway(`core/src/main/resources/db/migration`)로만 바꾼다. `ddl-auto`는 `validate`.
+스키마는 Flyway(`<서비스>/src/main/resources/db/migration`)로만 바꾼다. `ddl-auto`는 `validate`.
 
 ## 도메인 모델과 JPA 엔티티
 
@@ -116,19 +116,19 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 1. `generateJooq` 태스크가 임시 PostgreSQL 컨테이너를 띄우고
 2. Flyway 마이그레이션을 적용한 뒤
-3. 그 스키마로 `core/build/generated-sources/jooq`에 코틀린 코드를 생성한다 (`KotlinGenerator`, 패키지 `com.klmin.eodiya.common.jooq`). NOT NULL 컬럼은 non-null 타입이 된다.
+3. 그 스키마로 `room/build/generated-sources/jooq`에 코틀린 코드를 생성한다 (`KotlinGenerator`, 패키지 `com.klmin.eodiya.common.jooq`). NOT NULL 컬럼은 non-null 타입이 된다.
 
 `compileKotlin` 전에 자동으로 돌고, 마이그레이션 파일이 바뀌지 않으면 건너뛴다.
 처음 빌드할 때, 마이그레이션을 추가한 직후, `clean` 뒤에는 Docker가 필요하다. 직접 돌릴 때는 `./gradlew generateJooq`.
-생성 로직은 `core/src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.MEMBERS`.
+생성 로직은 `room/src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.MEMBERS`.
 
 ## 모니터링
 
-- 메트릭: Micrometer. 관리 포트(gateway 8081, core 8091, push 8101, location 8111)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
+- 메트릭: Micrometer. 관리 포트(gateway 8081, member 8091, push 8101, location 8111, room 8121)의 `/actuator/prometheus`. 커스텀 지표도 `MeterRegistry`로 남긴다
 - 트레이스: OpenTelemetry Java 에이전트(`-javaagent`)가 HTTP, JDBC, Hibernate, Spring Data 구간을 코드 수정 없이 span으로 만든다.
   `bootRun`과 Docker 이미지에 붙어 있고 설정은 `otel-agent.properties`. `OTEL_TRACES_EXPORTER=otlp`면 OTLP로 전송.
   메트릭 exemplar에는 `OpenTelemetrySpanContext`가 에이전트의 트레이스 id를 넣는다. 에이전트 메트릭, 로그 전송은 꺼 두었다(Micrometer와 중복)
-  IDE에서 `BackendApplication`을 직접 실행하면 에이전트가 없어서 트레이스가 생기지 않는다. 필요하면 `bootRun`으로 돌린다
+  IDE에서 `MemberApplication` 등을 직접 실행하면 에이전트가 없어서 트레이스가 생기지 않는다. 필요하면 `bootRun`으로 돌린다
 - 로그: 기본은 콘솔 텍스트. `LOG_CONSOLE_FORMAT=logstash`면 콘솔을 JSON으로 (Docker, k8s 수집용), `LOG_FILE`을 주면 JSON 파일로도 남김. 둘 다 traceId 포함
 
 스택 띄우는 법과 변수는 [infra/observability](../infra/observability/README.md).
@@ -140,8 +140,8 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 ## API 문서
 
-- Swagger UI: http://localhost:8090/swagger-ui.html (core 에 바로 붙는다. gateway 는 `/api` 만 넘긴다)
-- push 는 http://localhost:8100/swagger-ui.html, location 은 http://localhost:8110/swagger-ui.html
+- Swagger UI: http://localhost:8090/swagger-ui.html (member 에 바로 붙는다. gateway 는 `/api` 만 넘긴다)
+- push 는 http://localhost:8100/swagger-ui.html, location 은 http://localhost:8110/swagger-ui.html, room 은 http://localhost:8120/swagger-ui.html
 - 스펙: http://localhost:8090/v3/api-docs (운영에서 끄려면 `API_DOCS_ENABLED=false`)
 
 `openapi/<서비스>.json`(저장소 루트)은 프론트 타입 생성에 쓰는 API 계약 파일이다.
@@ -153,12 +153,12 @@ jOOQ 코드 생성에 Docker가 필요해서 jar는 이미지 밖에서 만든�
 
 ```bash
 ./gradlew bootJar
-docker build --build-arg SERVICE=core -t eodiya-core .
+docker build --build-arg SERVICE=member -t eodiya-member .
 docker run -p 8090:8090 \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<db> \
   -e SPRING_DATASOURCE_USERNAME=<user> \
   -e SPRING_DATASOURCE_PASSWORD=<password> \
-  eodiya-core
+  eodiya-member
 ```
 
 ## 샘플 API
