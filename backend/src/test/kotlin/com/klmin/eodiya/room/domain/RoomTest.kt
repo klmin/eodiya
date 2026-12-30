@@ -54,6 +54,17 @@ class RoomTest {
     }
 
     @Test
+    fun ownerRemovesParticipantAndOldInviteStopsWorking() {
+        val joined = room.join(friend, NOW)
+        val removed = joined.remove(friend, owner)
+
+        assertThat(removed.hasParticipant(friend)).isFalse()
+        assertThat(removed.inviteCode).isNotEqualTo(joined.inviteCode)
+        assertThatThrownBy { joined.remove(owner, friend) }.isInstanceOf(ForbiddenException::class.java)
+        assertThatThrownBy { joined.remove(owner, owner) }.isInstanceOf(DomainValidationException::class.java)
+    }
+
+    @Test
     fun participantLeavingKeepsOwnerAndLastOneClosesTheRoom() {
         assertThat(room.join(friend, NOW).leave(friend)!!.ownerId).isEqualTo(owner)
         assertThat(room.leave(owner)).isNull()

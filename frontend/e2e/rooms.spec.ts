@@ -115,3 +115,31 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(friend.getByRole("log")).not.toContainText("혼잣말");
   await friendContext.close();
 });
+
+test("방장이 내보내면 바로 방에서 빠지고 예전 링크로 돌아오지 못한다", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  await signUp(page, "방장");
+  await page.getByLabel("새 방 이름").fill("모임");
+  await page.getByRole("button", { name: "만들기" }).click();
+  const link = await page.getByText(/\/join\//).innerText();
+  const friendContext = await browser.newContext();
+  const friend = await friendContext.newPage();
+  await friend.goto(link);
+  await signUp(friend, "친구");
+  await friend.getByRole("button", { name: "들어가기" }).click();
+  await expect(friend.getByRole("list", { name: "참여자" })).toContainText("친구 (나)");
+  await expect(friend.getByRole("button", { name: /내보내기/ })).toHaveCount(0);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "친구 내보내기" }).click();
+
+  await expect(page.getByRole("list", { name: "참여자" })).not.toContainText("친구");
+  await expect(friend.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toBeVisible();
+  await friend.goto(link);
+  await expect(friend.getByText("초대 링크가 바뀌었거나 방이 없어졌어요.")).toBeVisible();
+  await expect(page.getByText(/\/join\//)).not.toHaveText(link);
+  await friendContext.close();
+});

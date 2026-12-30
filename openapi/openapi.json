@@ -489,6 +489,41 @@
         }
       }
     },
+    "/api/rooms/{id}/participants/{participantId}" : {
+      "delete" : {
+        "tags" : [ "room-controller" ],
+        "operationId" : "removeParticipant",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "participantId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/participants/me" : {
       "delete" : {
         "tags" : [ "room-controller" ],

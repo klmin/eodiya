@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useMemo } from "react";
 
 import type { LiveParticipant, LiveRoom } from "@/lib/api/live";
 import { type Room, roomKeys } from "@/lib/api/rooms";
@@ -16,11 +16,14 @@ export function LiveSection({
   myId,
   live,
   connected,
+  renderAction,
 }: {
   room: Room;
   myId: string;
   live: LiveRoom | null;
   connected: boolean;
+  /** 참여자 줄 끝에 놓을 버튼 */
+  renderAction?: (participant: Room["participants"][number]) => ReactNode;
 }) {
   const now = useNow();
   const queryClient = useQueryClient();
@@ -64,8 +67,9 @@ export function LiveSection({
                   <span className="ml-2 text-xs text-muted-foreground">방장</span>
                 )}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 {statusText(states.get(p.memberId), sharing, now)}
+                {renderAction?.(p)}
               </span>
             </li>
           ))}

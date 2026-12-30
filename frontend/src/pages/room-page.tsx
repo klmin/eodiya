@@ -9,6 +9,7 @@ import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
+import { RemoveParticipant } from "@/features/rooms/remove-participant";
 import { ApiError } from "@/lib/api/client";
 import { getRoom, isRoomId, type Room, roomKeys } from "@/lib/api/rooms";
 
@@ -50,7 +51,18 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
   return (
     <>
-      <LiveSection room={room} myId={myId} live={live} connected={connected} />
+      <LiveSection
+        room={room}
+        myId={myId}
+        live={live}
+        connected={connected}
+        renderAction={(participant) =>
+          room.ownerId === myId &&
+          participant.memberId !== myId && (
+            <RemoveParticipant roomId={room.id} participant={participant} />
+          )
+        }
+      />
       <ChatSection roomId={room.id} myId={myId} live={live} />
     </>
   );

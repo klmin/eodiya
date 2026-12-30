@@ -52,6 +52,11 @@ export function leaveRoom(id: string): Promise<void> {
   return request<void>(`${roomPath(id)}/participants/me`, { method: "DELETE" });
 }
 
+export function removeParticipant(id: string, memberId: string): Promise<Room> {
+  if (!isRoomId(memberId)) throw new Error("invalid member id");
+  return request<Room>(`${roomPath(id)}/participants/${memberId}`, { method: "DELETE" });
+}
+
 export function renewInviteCode(id: string): Promise<Room> {
   return request<Room>(`${roomPath(id)}/invite-code`, { method: "POST" });
 }
