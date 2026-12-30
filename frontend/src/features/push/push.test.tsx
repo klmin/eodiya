@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteSubscription, getPushKey, saveSubscription } from "@/lib/api/push";
 import { renderWithQuery } from "@/test/render";
 
+import { enablePush, keepPush } from "./browser-push";
 import { PushToggle } from "./push-toggle";
 
 vi.mock("@/lib/api/push", () => ({
@@ -55,7 +56,7 @@ describe("알림 켜고 끄기", () => {
   });
 
   it("켜면 구독을 서버에 보내고, 끄면 둘 다 지운다", async () => {
-    renderWithQuery(<PushToggle />);
+    renderWithQuery(<PushToggle memberId="a" />);
     await userEvent.click(await screen.findByRole("button", { name: "켜기" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "끄기" }));
@@ -70,9 +71,20 @@ describe("알림 켜고 끄기", () => {
     expect(subscription).toBeNull();
   });
 
+  it("같은 사람이 다시 로그인하면 잇고, 다른 사람이면 없앤다", async () => {
+    await enablePush("key", "a");
+    await keepPush("a");
+    expect(saveSubscription).toHaveBeenCalledTimes(2);
+    expect(subscription).not.toBeNull();
+
+    await keepPush("b");
+    expect(saveSubscription).toHaveBeenCalledTimes(2);
+    expect(subscription).toBeNull();
+  });
+
   it("서버에 저장하지 못하면 켜진 것으로 보이지 않는다", async () => {
     vi.mocked(saveSubscription).mockRejectedValue(new Error());
-    renderWithQuery(<PushToggle />);
+    renderWithQuery(<PushToggle memberId="a" />);
     await userEvent.click(await screen.findByRole("button", { name: "켜기" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("알림을 바꾸지 못했습니다");
@@ -86,10 +98,16 @@ describe("서비스 워커", () => {
   const show = vi.fn(() => Promise.resolve());
   const openWindow = vi.fn(() => Promise.resolve());
 
-  async function dispatch(type: string, event: object, windows: object[] = []) {
+  async function dispatch(
+    type: string,
+    event: object,
+    windows: object[] = [],
+    userAgent = "Chrome",
+  ) {
     const listeners: Record<string, Listener> = {};
     const self = {
       addEventListener: (name: string, listener: Listener) => (listeners[name] = listener),
+      navigator: { userAgent },
       clients: { matchAll: () => Promise.resolve(windows), openWindow },
       registration: { showNotification: show },
     };
@@ -98,11 +116,12 @@ describe("서비스 워커", () => {
     listeners[type]({ ...event, waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
   }
-  const push = (windows?: object[]) =>
+  const push = (windows?: object[], userAgent?: string) =>
     dispatch(
       "push",
       { data: { json: () => ({ title: "가족", body: "민: 안녕", roomId: "1" }) } },
       windows,
+      userAgent,
     );
 
   beforeEach(() => vi.clearAllMocks());
@@ -115,6 +134,16 @@ describe("서비스 워커", () => {
     await push([{ visibilityState: "visible", url: "https://a.b/rooms/2" }]);
     expect(show).toHaveBeenCalledTimes(2);
     expect(show).toHaveBeenLastCalledWith("가족", expect.objectContaining({ body: "민: 안녕" }));
+  });
+
+  it("사파리에서는 그 방을 보고 있어도 조용히 띄운다", async () => {
+    const iphone = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1";
+    await push([{ visibilityState: "visible", url: "https://a.b/rooms/1" }], iphone);
+
+    expect(show).toHaveBeenCalledWith(
+      "가족",
+      expect.objectContaining({ silent: true, renotify: false }),
+    );
   });
 
   it("누르면 그 방을 연다", async () => {

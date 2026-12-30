@@ -11,7 +11,10 @@ export async function getPushStatus(): Promise<PushStatus> {
   return (await currentSubscription()) ? "on" : "off";
 }
 
-export async function enablePush(publicKey: string): Promise<void> {
+// 구독은 브라우저에 하나뿐이라, 켠 사람이 아니면 이어서 쓰지 않는다
+const OWNER_KEY = "push-member-id";
+
+export async function enablePush(publicKey: string, memberId: string): Promise<void> {
   // 거절하면 상태가 denied 로 바뀌어 화면이 안내한다
   if ((await Notification.requestPermission()) !== "granted") return;
   await navigator.serviceWorker.register("/sw.js");
@@ -24,6 +27,7 @@ export async function enablePush(publicKey: string): Promise<void> {
   });
   try {
     await save(subscription);
+    localStorage.setItem(OWNER_KEY, memberId);
   } catch (e) {
     // 서버가 모르는 구독이 남으면 켜진 것처럼 보인다
     await subscription.unsubscribe();
@@ -41,10 +45,15 @@ export async function forgetPush(): Promise<void> {
   await (await currentSubscription())?.unsubscribe();
 }
 
-/** 서버의 구독은 로그인 세션에 딸려 있다. 다시 로그인했으면 켜 둔 구독을 새 세션에 잇는다. */
-export async function keepPush(): Promise<void> {
+/**
+ * 서버의 구독은 로그인 세션에 딸려 있다. 다시 로그인했으면 켜 둔 구독을 새 세션에 잇는다.
+ * 다른 사람이 로그인했으면 없앤다. 앞사람의 세션이 서버에 남아 있어도 그 알림이 여기에 뜨지 않는다.
+ */
+export async function keepPush(memberId: string): Promise<void> {
   const subscription = await currentSubscription();
-  if (subscription) await save(subscription);
+  if (!subscription) return;
+  if (localStorage.getItem(OWNER_KEY) === memberId) await save(subscription);
+  else await subscription.unsubscribe();
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {

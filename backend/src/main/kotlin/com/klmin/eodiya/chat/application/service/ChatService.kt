@@ -36,7 +36,7 @@ class ChatService(
         val seq = messageSequenceUseCase.nextSeq(command.roomId, command.senderId)
         val message = ChatMessage.send(newId(), command.roomId, seq, command.senderId, command.text, clock.instant())
         chatMessagePort.save(message)
-        events.publishEvent(MessageSent(command.roomId, command.senderId, message.text))
+        events.publishEvent(MessageSent(command.roomId, seq, command.senderId, message.text))
         return MessageResult(message, getMembersUseCase.getMember(command.senderId).nickname)
     }
 

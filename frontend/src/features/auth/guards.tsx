@@ -33,7 +33,7 @@ export function MembersOnly() {
   return (
     <Fragment key={me.id}>
       <SharingReporter />
-      <PushKeeper />
+      <PushKeeper memberId={me.id} />
       <Outlet context={me} />
     </Fragment>
   );

@@ -14,9 +14,13 @@ import java.util.UUID
 @Component
 internal class SessionPushSubscriptionAdapter(private val sessions: FindByIndexNameSessionRepository<*>) : PushSubscriptionPort {
 
-    override fun save(loginSessionId: String, subscription: PushSubscription) = with(subscription) { sessions.setAttribute(loginSessionId, "$endpoint $p256dh $auth") }
+    override fun save(loginSessionId: String, subscription: PushSubscription) = sessions.setAttribute(loginSessionId, subscription.toText())
 
     override fun remove(loginSessionId: String) = sessions.setAttribute(loginSessionId, null)
+
+    override fun remove(loginSessionId: String, subscription: PushSubscription) {
+        if (sessions.findById(loginSessionId)?.getAttribute<String>(ATTRIBUTE) == subscription.toText()) remove(loginSessionId)
+    }
 
     override fun findByMember(memberId: UUID): Map<String, PushSubscription> = sessions.findByPrincipalName(memberId.toString())
         .mapNotNull { (id, session) -> session.getAttribute<String>(ATTRIBUTE)?.let { id to it.toSubscription() } }
@@ -27,6 +31,8 @@ internal class SessionPushSubscriptionAdapter(private val sessions: FindByIndexN
         if (value == null) session.removeAttribute(ATTRIBUTE) else session.setAttribute(ATTRIBUTE, value)
         save(session)
     }
+
+    private fun PushSubscription.toText() = "$endpoint $p256dh $auth"
 
     private fun String.toSubscription() = split(" ").let { (endpoint, p256dh, auth) -> PushSubscription(endpoint, p256dh, auth) }
 

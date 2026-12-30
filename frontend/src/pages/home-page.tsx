@@ -15,7 +15,7 @@ export function HomePage() {
           <LogoutButton />
         </div>
       </header>
-      <PushToggle />
+      <PushToggle memberId={me.id} />
       <OpenRoomForm />
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">내 방</h2>

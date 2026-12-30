@@ -9,6 +9,9 @@ interface PushSubscriptionPort {
 
     fun remove(loginSessionId: String)
 
+    /** 저장된 구독이 이것일 때만 지운다. 그사이 새로 켠 구독은 남긴다. */
+    fun remove(loginSessionId: String, subscription: PushSubscription)
+
     /** 로그인 세션 id -> 구독. 지금 로그인되어 있는 기기만 나온다. */
     fun findByMember(memberId: UUID): Map<String, PushSubscription>
 }

@@ -13,7 +13,7 @@ const HINTS: Partial<Record<PushStatus, string>> = {
 const pushKey = ["push"] as const;
 
 /** 이 기기의 새 메시지 알림. 서버나 브라우저가 지원하지 않으면 보이지 않는다. */
-export function PushToggle() {
+export function PushToggle({ memberId }: { memberId: string }) {
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: pushKey,
@@ -25,7 +25,7 @@ export function PushToggle() {
   const { mutate, isPending, error } = useMutation({
     mutationFn: async () => {
       if (!data?.publicKey) return;
-      await (data.status === "on" ? disablePush() : enablePush(data.publicKey));
+      await (data.status === "on" ? disablePush() : enablePush(data.publicKey, memberId));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: pushKey }),
   });

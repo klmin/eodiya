@@ -13,5 +13,5 @@ class MessageEventListener(private val notifyMessageUseCase: NotifyMessageUseCas
     // 푸시 서비스가 느려도 메시지를 보낸 사람이 기다리지 않는다
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun afterMessage(event: MessageSent) = notifyMessageUseCase.messageSent(event.roomId, event.senderId, event.text)
+    fun afterMessage(event: MessageSent) = notifyMessageUseCase.messageSent(event)
 }
