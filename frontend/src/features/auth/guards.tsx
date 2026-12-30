@@ -1,13 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 
 import { Loading, LoadError } from "@/components/query-state";
 import { getMe, meKey } from "@/lib/api/members";
 
+import { forgetOtherMember } from "./me-cache";
 import { safeNextPath, withNext } from "./next-path";
 
 function useMeQuery() {
-  return useQuery({ queryKey: meKey, queryFn: ({ signal }) => getMe(signal), staleTime: 60_000 });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: meKey,
+    queryFn: async ({ signal }) => {
+      const me = await getMe(signal);
+      forgetOtherMember(queryClient, me);
+      return me;
+    },
+    staleTime: 60_000,
+  });
 }
 
 // 화면을 숨기는 것은 편의일 뿐이고 권한은 항상 백엔드가 확인한다
@@ -17,7 +27,7 @@ export function MembersOnly() {
   if (isPending) return <Loading />;
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (!me) return <Navigate to={withNext("/login", location.pathname + location.search)} replace />;
-  return <Outlet context={me} />;
+  return <Outlet key={me.id} context={me} />;
 }
 
 export function GuestOnly() {

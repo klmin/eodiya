@@ -1,3 +1,6 @@
+-- 템플릿 샘플 테이블. 이 서비스는 쓰지 않는다
+DROP TABLE items;
+
 CREATE TABLE members (
     id            uuid PRIMARY KEY,
     email         varchar(254) NOT NULL,

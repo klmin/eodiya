@@ -4,9 +4,9 @@ import { useActionState, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { meKey } from "@/lib/api/members";
 
 import { type AuthFormState, submitLogin, submitSignUp } from "./actions";
+import { setMe } from "./me-cache";
 
 const initialState: AuthFormState = {};
 
@@ -16,7 +16,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [state, formAction, pending] = useActionState(
     async (_prev: AuthFormState, formData: FormData) => {
       const result = await (mode === "login" ? submitLogin : submitSignUp)(formData);
-      if (result.me) queryClient.setQueryData(meKey, result.me);
+      if (result.me) setMe(queryClient, result.me);
       return result;
     },
     initialState,
