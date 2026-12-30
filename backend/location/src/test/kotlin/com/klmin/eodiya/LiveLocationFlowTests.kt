@@ -429,6 +429,25 @@ class LiveLocationFlowTests {
         assertThat(friend.call("GET", "/api/me/sharings").body()).contains("\"sharings\":[]")
     }
 
+    // 켜기를 확인하는 사이에 나갔다 들어와 새로 켠 경우
+    @Test
+    fun undoingAnOldStartKeepsTheNewSharing() {
+        val (_, friend, roomId) = roomOfTwo()
+        var asked = 0
+        roomService.failing = {
+            if (++asked == 2) {
+                friend.vanish(roomId)
+                friend.join(roomId)
+                friend.startSharing(roomId)
+            }
+            false
+        }
+
+        assertThat(friend.call("PUT", "/api/rooms/$roomId/sharing", SHARE).statusCode()).isEqualTo(404)
+
+        assertThat(friend.sharedRooms()).containsExactly(roomId)
+    }
+
     // 누가 방에 있는지 모르면 아무 위치도 내보내지 않는다
     @Test
     fun showsNothingWhileTheRoomCannotBeAsked() {

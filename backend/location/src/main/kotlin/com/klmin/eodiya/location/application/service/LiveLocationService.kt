@@ -46,7 +46,8 @@ class LiveLocationService(
         try {
             stillHere = joinedAt(command.roomId, command.memberId) == joinedAt
         } finally {
-            if (!stillHere) stop(command.roomId, command.memberId)
+            // 그사이 다시 들어와 새로 켠 것은 두고, 이번 참여의 것만 끈다
+            if (!stillHere) left(command.roomId, listOf(Participant(command.memberId, joinedAt)))
         }
         if (!stillHere) throw LiveRoomNotFoundException()
         notifyLiveRoomPort.changed(command.roomId)
