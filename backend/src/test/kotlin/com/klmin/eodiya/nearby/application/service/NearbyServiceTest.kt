@@ -53,9 +53,34 @@ class NearbyServiceTest {
         verify(exactly = 0) { weather.getWeather(any()) }
     }
 
+    // 밖의 서비스를 기다리는 사이에 동의가 바뀐 경우
+    @Test
+    fun stopsWhenSomeoneStopsSharingWhileWaiting() {
+        val me = Point(37.5, 127.0)
+        val friend = Point(37.6, 127.1)
+
+        visible(sharing = true, me, friend)
+        every { weather.getWeather(any()) } answers {
+            visible(sharing = true, me, null)
+            null
+        }
+        assertThatThrownBy { service.find(query) }.isInstanceOf(ConflictException::class.java)
+        verify(exactly = 0) { places.find(any(), any()) }
+
+        visible(sharing = true, me, friend)
+        every { weather.getWeather(any()) } returns null
+        every { places.find(any(), any()) } answers {
+            visible(sharing = false, null, null)
+            emptyList()
+        }
+        assertThatThrownBy { service.find(query) }.isInstanceOf(ConflictException::class.java)
+    }
+
+    private val friends = List(2) { UUID.randomUUID() }
+
     private fun visible(sharing: Boolean, vararg points: Point?) {
         val participants = points.mapIndexed { index, point ->
-            VisibleParticipant(if (index == 0) query.memberId else UUID.randomUUID(), point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
+            VisibleParticipant(if (index == 0) query.memberId else friends[index - 1], point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
         }
         every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, 0, participants)
     }

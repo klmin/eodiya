@@ -84,6 +84,6 @@ class NearbyAdaptersTest {
         assertThat(OpenMeteoWeatherAdapter(builder.build()).getWeather(center)).isNull()
         assertThat(OpenMeteoWeatherAdapter(builder.build()).getWeather(center)).isNull()
 
-        assertThat(output.all).contains("kakao local failed: 429", "open-meteo failed").doesNotContain("37.", "127.")
+        assertThat(output.all).contains("kakao local failed: 429", "open-meteo failed").doesNotContain("${center.latitude}", "${center.longitude}")
     }
 }
