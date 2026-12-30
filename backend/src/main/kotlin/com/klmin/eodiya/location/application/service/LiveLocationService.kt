@@ -1,5 +1,6 @@
 package com.klmin.eodiya.location.application.service
 
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.location.application.LiveRoomNotFoundException
@@ -24,6 +25,7 @@ import java.util.UUID
 @Service
 class LiveLocationService(
     private val getParticipantsUseCase: GetParticipantsUseCase,
+    private val readMessagesUseCase: ReadMessagesUseCase,
     private val liveLocationPort: LiveLocationPort,
     private val notifyLiveRoomPort: NotifyLiveRoomPort,
     private val clock: Clock,
@@ -64,12 +66,12 @@ class LiveLocationService(
     // 참여자 목록은 매번 DB 에서 읽는다. 공유 상태가 남아 있어도 방을 나간 사람은 여기서 빠진다
     override fun snapshot(roomId: UUID): LiveRoom {
         val memberIds = getParticipantsUseCase.getParticipantIds(roomId)
-        return LiveRoom(liveLocationPort.findParticipants(roomId, memberIds), clock.instant())
+        return LiveRoom(liveLocationPort.findParticipants(roomId, memberIds), readMessagesUseCase.getLatestSeq(roomId), clock.instant())
     }
 
     override fun joining(roomId: UUID, memberId: UUID) = liveLocationPort.stopSharing(roomId, memberId, clock.instant())
 
-    override fun joined(roomId: UUID) = notifyLiveRoomPort.changed(roomId)
+    override fun changed(roomId: UUID) = notifyLiveRoomPort.changed(roomId)
 
     override fun left(roomId: UUID, memberIds: List<UUID>) {
         memberIds.forEach { liveLocationPort.stopSharing(roomId, it, clock.instant()) }

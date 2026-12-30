@@ -4,11 +4,13 @@ import { Link, useParams } from "react-router";
 import { NotFoundMessage } from "@/components/not-found-message";
 import { LoadError, Loading } from "@/components/query-state";
 import { useMe } from "@/features/auth/use-me";
+import { ChatSection } from "@/features/chat/chat-section";
 import { LiveSection } from "@/features/location/live-section";
+import { useLiveRoom } from "@/features/location/use-live-room";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
 import { ApiError } from "@/lib/api/client";
-import { getRoom, isRoomId, roomKeys } from "@/lib/api/rooms";
+import { getRoom, isRoomId, type Room, roomKeys } from "@/lib/api/rooms";
 
 export function RoomPage() {
   const { id } = useParams();
@@ -37,8 +39,19 @@ function RoomDetail({ id }: { id: string }) {
     <>
       <h1 className="text-2xl font-semibold">{data.name}</h1>
       <InviteLink room={data} isOwner={isOwner} />
-      <LiveSection key={data.id} room={data} myId={me.id} />
+      <LiveRoomContent key={data.id} room={data} myId={me.id} />
       <LeaveRoom room={data} isOwner={isOwner} />
+    </>
+  );
+}
+
+// 위치와 대화가 연결 하나를 같이 쓴다
+function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
+  const { live, connected } = useLiveRoom(room.id);
+  return (
+    <>
+      <LiveSection room={room} myId={myId} live={live} connected={connected} />
+      <ChatSection roomId={room.id} myId={myId} live={live} />
     </>
   );
 }

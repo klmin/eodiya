@@ -1,5 +1,6 @@
 package com.klmin.eodiya.location.adapter.`in`.event
 
+import com.klmin.eodiya.chat.domain.MessageSent
 import com.klmin.eodiya.location.application.port.`in`.HandleRoomChangeUseCase
 import com.klmin.eodiya.room.domain.RoomJoined
 import com.klmin.eodiya.room.domain.RoomLeft
@@ -15,7 +16,10 @@ class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUse
     fun beforeJoin(event: RoomJoined) = handleRoomChangeUseCase.joining(event.roomId, event.memberId)
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun afterJoin(event: RoomJoined) = handleRoomChangeUseCase.joined(event.roomId)
+    fun afterJoin(event: RoomJoined) = handleRoomChangeUseCase.changed(event.roomId)
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun afterMessage(event: MessageSent) = handleRoomChangeUseCase.changed(event.roomId)
 
     // 나간 것이 확정된 뒤에 지우고 남은 사람에게 알린다
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

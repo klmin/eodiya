@@ -1,19 +1,27 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo } from "react";
 
-import type { LiveParticipant } from "@/lib/api/live";
+import type { LiveParticipant, LiveRoom } from "@/lib/api/live";
 import { type Room, roomKeys } from "@/lib/api/rooms";
 
 import type { MapPerson } from "./room-map";
 import { SharingControl } from "./sharing-control";
-import { useLiveRoom } from "./use-live-room";
 import { useNow } from "./use-now";
 
 // 지도 라이브러리가 커서 위치를 볼 때만 받는다
 const RoomMap = lazy(() => import("./room-map"));
 
-export function LiveSection({ room, myId }: { room: Room; myId: string }) {
-  const { live, connected } = useLiveRoom(room.id);
+export function LiveSection({
+  room,
+  myId,
+  live,
+  connected,
+}: {
+  room: Room;
+  myId: string;
+  live: LiveRoom | null;
+  connected: boolean;
+}) {
   const now = useNow();
   const queryClient = useQueryClient();
 

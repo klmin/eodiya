@@ -1,0 +1,197 @@
+package com.klmin.eodiya
+
+import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
+import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
+import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
+import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
+import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.domain.Room
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.testcontainers.junit.jupiter.Testcontainers
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class)
+@Testcontainers(disabledWithoutDocker = true)
+@ExtendWith(OutputCaptureExtension::class)
+class ChatFlowTests {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var signUpUseCase: SignUpUseCase
+
+    @Autowired
+    private lateinit var openRoomUseCase: OpenRoomUseCase
+
+    @Autowired
+    private lateinit var joinRoomUseCase: JoinRoomUseCase
+
+    @Autowired
+    private lateinit var leaveRoomUseCase: LeaveRoomUseCase
+
+    @Autowired
+    private lateinit var manageRoomUseCase: ManageRoomUseCase
+
+    @Autowired
+    private lateinit var sendMessageUseCase: SendMessageUseCase
+
+    @Autowired
+    private lateinit var readMessagesUseCase: ReadMessagesUseCase
+
+    @Test
+    fun outsiderCanNeitherReadNorSend() {
+        val room = room(member())
+        val outsider = member()
+
+        assertThat(get(room.id, outsider, "")).isEqualTo(404)
+        assertThat(post(room.id, outsider, """{"text":"안녕"}""")).isEqualTo(404)
+        assertThat(readMessagesUseCase.getLatestSeq(room.id)).isZero()
+    }
+
+    @Test
+    fun newcomersSeeOnlyMessagesSentAfterTheyJoined() {
+        val owner = member("방장")
+        val friend = member("친구")
+        val room = room(owner)
+        send(room, owner, "들어오기 전")
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, friend, "들어온 뒤")
+
+        assertThat(texts(room, friend)).containsExactly("들어온 뒤")
+        assertThat(texts(room, friend, MessageCursor.After(0))).containsExactly("들어온 뒤")
+        assertThat(texts(room, owner)).containsExactly("들어오기 전", "들어온 뒤")
+
+        leaveRoomUseCase.leave(room.id, friend)
+        assertThatThrownBy { list(room, friend) }.isInstanceOf(RoomNotFoundException::class.java)
+        assertThatThrownBy { send(room, friend, "나간 뒤") }.isInstanceOf(RoomNotFoundException::class.java)
+        // 나간 사람의 메시지와 이름은 남는다
+        assertThat(list(room, owner).messages.last().senderNickname).isEqualTo("친구")
+
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        assertThat(texts(room, friend)).isEmpty()
+    }
+
+    @Test
+    fun readsBackwardAndForwardByCursor() {
+        val owner = member()
+        val room = room(owner)
+        (1..5).forEach { send(room, owner, "$it") }
+
+        val latest = list(room, owner, size = 2)
+        assertThat(latest.seqs()).containsExactly(4, 5)
+        val older = list(room, owner, MessageCursor.Before(latest.nextCursor), 2)
+        assertThat(older.seqs()).containsExactly(2, 3)
+        val oldest = list(room, owner, MessageCursor.Before(older.nextCursor), 2)
+        assertThat(oldest.seqs()).containsExactly(1)
+        assertThat(oldest.nextCursor).isNull()
+
+        val newer = list(room, owner, MessageCursor.After(1), 3)
+        assertThat(newer.seqs()).containsExactly(2, 3, 4)
+        assertThat(list(room, owner, MessageCursor.After(newer.nextCursor!!), 3).seqs()).containsExactly(5)
+    }
+
+    // 여러 명이 동시에 보내는 동안 번호로 이어 읽어도 하나도 빠지지 않는다
+    @Test
+    fun followingBySeqNeverMissesConcurrentMessages() {
+        val owner = member()
+        val room = room(owner)
+        val total = SENDERS * 15
+        Executors.newFixedThreadPool(SENDERS + 1).use { pool ->
+            val followed = pool.submit(
+                Callable {
+                    val seqs = mutableListOf<Long>()
+                    while (seqs.size < total) seqs += list(room, owner, MessageCursor.After(seqs.lastOrNull() ?: 0)).seqs()
+                    seqs
+                },
+            )
+            val sent = (1..SENDERS).map { pool.submit { repeat(15) { send(room, owner, "x") } } }
+            sent.forEach { it.get(30, TimeUnit.SECONDS) }
+            assertThat(followed.get(10, TimeUnit.SECONDS)).isEqualTo((1L..total).toList())
+        }
+    }
+
+    @Test
+    fun deletingTheRoomDeletesItsMessages() {
+        val owner = member()
+        val room = room(owner)
+        send(room, owner, "안녕")
+
+        manageRoomUseCase.delete(room.id, owner)
+
+        assertThat(readMessagesUseCase.getLatestSeq(room.id)).isZero()
+    }
+
+    @Test
+    fun rejectsBadInputAndNeverLogsText(output: CapturedOutput) {
+        val owner = member()
+        val room = room(owner)
+
+        assertThat(post(room.id, owner, """{"text":" "}""")).isEqualTo(400)
+        assertThat(post(room.id, owner, "{}")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"\u0000"}""")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"비밀이야기${"가".repeat(1000)}"}""")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"비밀이야기"}""")).isEqualTo(201)
+        assertThat(get(room.id, owner, "?before=3&after=1")).isEqualTo(400)
+        assertThat(get(room.id, owner, "?size=101")).isEqualTo(400)
+
+        assertThat(output.all).doesNotContain("비밀이야기")
+    }
+
+    private fun member(nickname: String = "민"): UUID = signUpUseCase.signUp(SignUpCommand("${UUID.randomUUID()}@example.com", "correct-horse", nickname)).id
+
+    private fun room(owner: UUID): Room = openRoomUseCase.open(OpenRoomCommand(owner, "강남역")).room
+
+    private fun send(room: Room, sender: UUID, text: String) = sendMessageUseCase.send(SendMessageCommand(room.id, sender, text))
+
+    private fun list(room: Room, member: UUID, cursor: MessageCursor = MessageCursor.Before(null), size: Int = 50) = readMessagesUseCase.list(ListMessagesQuery(room.id, member, cursor, size))
+
+    private fun texts(room: Room, member: UUID, cursor: MessageCursor = MessageCursor.Before(null)) = list(room, member, cursor).messages.map { it.message.text }
+
+    private fun MessageListResult.seqs() = messages.map { it.message.seq }
+
+    private fun get(roomId: UUID, member: UUID, query: String): Int = mockMvc.get("/api/rooms/$roomId/messages$query") { with(login(member)) }.andReturn().response.status
+
+    private fun post(roomId: UUID, member: UUID, json: String): Int = mockMvc.post("/api/rooms/$roomId/messages") {
+        with(login(member))
+        with(csrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = json
+    }.andReturn().response.status
+
+    private fun login(memberId: UUID) = authentication(UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList()))
+
+    private companion object {
+        const val SENDERS = 4
+    }
+}

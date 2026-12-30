@@ -3,6 +3,7 @@ package com.klmin.eodiya.room.application.service
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.CheckParticipationUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetParticipantsUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.InvitationResult
@@ -17,12 +18,14 @@ import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
+import com.klmin.eodiya.room.domain.Participant
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomJoined
 import com.klmin.eodiya.room.domain.RoomLeft
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.util.UUID
@@ -40,7 +43,8 @@ class RoomService(
     JoinRoomUseCase,
     LeaveRoomUseCase,
     ManageRoomUseCase,
-    GetParticipantsUseCase {
+    GetParticipantsUseCase,
+    CheckParticipationUseCase {
 
     @Transactional
     override fun open(command: OpenRoomCommand): RoomDetailResult {
@@ -100,6 +104,13 @@ class RoomService(
     }
 
     override fun getParticipantIds(roomId: UUID): List<UUID> = loadRoomPort.findById(roomId)?.participants.orEmpty().map { it.memberId }
+
+    override fun requireParticipant(roomId: UUID, memberId: UUID): Participant = loadRoomPort.findById(roomId).participant(memberId)
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun lockAsParticipant(roomId: UUID, memberId: UUID): Participant = loadRoomPort.findByIdForUpdate(roomId).participant(memberId)
+
+    private fun Room?.participant(memberId: UUID): Participant = visibleTo(memberId).participants.first { it.memberId == memberId }
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

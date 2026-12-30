@@ -88,3 +88,30 @@ test("로그아웃하면 방 목록을 볼 수 없다", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않는다", async ({ page, browser }) => {
+  const send = async (from: Page, text: string) => {
+    await from.getByLabel("메시지").fill(text);
+    await from.getByLabel("메시지").press("Enter");
+  };
+  await page.goto("/");
+  await signUp(page, "방장");
+  await page.getByLabel("새 방 이름").fill("가족");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await send(page, "혼잣말");
+  await expect(page.getByRole("log")).toContainText("혼잣말");
+
+  const friendContext = await browser.newContext();
+  const friend = await friendContext.newPage();
+  await friend.goto(await page.getByText(/\/join\//).innerText());
+  await signUp(friend, "친구");
+  await friend.getByRole("button", { name: "들어가기" }).click();
+
+  await expect(friend.getByText("아직 대화가 없어요")).toBeVisible();
+  await send(friend, "어디야?");
+  await expect(page.getByRole("log")).toContainText("어디야?");
+  await send(page, "다 왔어");
+  await expect(friend.getByRole("log")).toContainText("다 왔어");
+  await expect(friend.getByRole("log")).not.toContainText("혼잣말");
+  await friendContext.close();
+});
