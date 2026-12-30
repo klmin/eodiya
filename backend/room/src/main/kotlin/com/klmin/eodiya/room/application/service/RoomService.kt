@@ -27,6 +27,7 @@ import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -129,6 +130,8 @@ class RoomService(
         return renewed.toDetail(requesterId)
     }
 
+    // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun getPresence(roomId: UUID): PresenceResult {
         val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), 0)
         return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.lastMessageSeq)

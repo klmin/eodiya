@@ -10,7 +10,7 @@ interface BlockPort {
     /** 없으면 false */
     fun delete(block: Block): Boolean
 
-    fun deleteAllOf(memberId: UUID)
+    fun deleteAllBy(blockerId: UUID)
 
     fun findAmong(memberIds: Collection<UUID>): List<Block>
 

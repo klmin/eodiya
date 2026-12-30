@@ -37,7 +37,7 @@ class BlockService(
     }
 
     @Transactional
-    override fun forget(memberId: UUID) = blockPort.deleteAllOf(memberId)
+    override fun forget(memberId: UUID) = blockPort.deleteAllBy(memberId)
 
     override fun list(query: ListBlockedQuery): BlockedListResult {
         // 한 개 더 읽어서 다음 페이지가 있는지 본다

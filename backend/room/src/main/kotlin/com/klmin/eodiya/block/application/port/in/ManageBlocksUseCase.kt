@@ -9,7 +9,7 @@ interface ManageBlocksUseCase {
 
     fun unblock(block: Block)
 
-    /** 이 회원이 한 차단과 당한 차단을 모두 지운다. */
+    /** 이 회원이 한 차단을 지운다. 당한 차단은 남긴다. 지우면 가려 둔 메시지가 다시 보인다. */
     fun forget(memberId: UUID)
 
     fun list(query: ListBlockedQuery): BlockedListResult

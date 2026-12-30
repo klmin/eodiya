@@ -16,8 +16,8 @@ internal interface BlockJpaRepository : JpaRepository<BlockJpaEntity, BlockId> {
     fun deleteExactly(blockerId: UUID, blockedId: UUID): Int
 
     @Modifying
-    @Query("delete from BlockJpaEntity b where b.id.blockerId = :memberId or b.id.blockedId = :memberId")
-    fun deleteAllOf(memberId: UUID)
+    @Query("delete from BlockJpaEntity b where b.id.blockerId = :blockerId")
+    fun deleteAllBy(blockerId: UUID)
 
     @Query("select b from BlockJpaEntity b where b.id.blockerId in :memberIds and b.id.blockedId in :memberIds")
     fun findAmong(memberIds: Collection<UUID>): List<BlockJpaEntity>

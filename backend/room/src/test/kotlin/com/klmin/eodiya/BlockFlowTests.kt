@@ -30,6 +30,9 @@ import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -143,16 +146,39 @@ class BlockFlowTests {
         assertThat(call(HttpMethod.PUT, "/api/me/blocks/${UUID.randomUUID()}", me).first).isEqualTo(404)
     }
 
+    // 메시지는 탈퇴해도 남으므로(ADR 0011), 차단까지 지우면 가려 둔 내용이 다시 보인다
     @Test
-    fun withdrawalForgetsBlocksInBothDirections() {
-        val (me, friend) = roomOfTwo()
-        val other = testMembers.signUp()
+    fun withdrawalForgetsOnlyTheBlocksTheyMade() {
+        val (me, friend, roomId) = roomOfTwo()
+        sendMessageUseCase.send(SendMessageCommand(roomId, friend, "비밀이야기"))
         manageBlocksUseCase.block(Block(me, friend))
-        manageBlocksUseCase.block(Block(friend, other))
+        manageBlocksUseCase.block(Block(friend, testMembers.signUp()))
 
         testMembers.withdraw(friend)
 
-        listOf(me, friend).forEach { assertThat(manageBlocksUseCase.list(ListBlockedQuery(it, null, 10)).members).isEmpty() }
+        assertThat(messages(roomId, me).single()["text"].asString()).isEmpty()
+        assertThat(manageBlocksUseCase.list(ListBlockedQuery(me, null, 10)).members.single().nickname).isEqualTo("탈퇴한 회원")
+        assertThat(manageBlocksUseCase.list(ListBlockedQuery(friend, null, 10)).members).isEmpty()
+    }
+
+    // 참여와 차단이 함께 없어지는 순간에 물어도, 차단 없이 두 사람만 보이는 답이 나가면 위치가 새어 나간다
+    @Test
+    fun presenceNeverMissesTheBlockWhileTheBlockerWithdraws() {
+        repeat(30) {
+            val (me, friend, roomId) = roomOfTwo()
+            manageBlocksUseCase.block(Block(friend, me))
+            Executors.newSingleThreadExecutor().use { pool ->
+                val leaked = pool.submit(
+                    Callable {
+                        generateSequence { getPresenceUseCase.getPresence(roomId) }
+                            .onEach { if (it.participants.size == 2) assertThat(it.blocks).isNotEmpty() }
+                            .first { it.participants.size == 1 }
+                    },
+                )
+                testMembers.withdraw(friend)
+                leaked.get(10, TimeUnit.SECONDS)
+            }
+        }
     }
 
     private fun roomOfTwo(): Triple<UUID, UUID, UUID> {

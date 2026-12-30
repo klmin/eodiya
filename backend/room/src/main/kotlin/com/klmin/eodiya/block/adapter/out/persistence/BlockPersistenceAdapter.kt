@@ -13,7 +13,7 @@ internal class BlockPersistenceAdapter(private val repository: BlockJpaRepositor
 
     override fun delete(block: Block): Boolean = repository.deleteExactly(block.blockerId, block.blockedId) > 0
 
-    override fun deleteAllOf(memberId: UUID) = repository.deleteAllOf(memberId)
+    override fun deleteAllBy(blockerId: UUID) = repository.deleteAllBy(blockerId)
 
     override fun findAmong(memberIds: Collection<UUID>): List<Block> = repository.findAmong(memberIds).map { Block(it.id.blockerId, it.id.blockedId) }
 
