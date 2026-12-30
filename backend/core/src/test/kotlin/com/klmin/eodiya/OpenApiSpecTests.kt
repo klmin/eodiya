@@ -48,7 +48,7 @@ class OpenApiSpecTests {
     }
 
     private companion object {
-        private val SPEC: Path = Path.of("..", "openapi", "openapi.json")
+        private val SPEC: Path = Path.of("..", "..", "openapi", "openapi.json")
         private val MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build()
     }
 }

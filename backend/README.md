@@ -4,6 +4,18 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 
 자바 버전과 다른 점은 [docs/kotlin-vs-java.md](../docs/kotlin-vs-java.md).
 
+## 서비스
+
+서비스마다 폴더가 하나이고, 하나씩 떼어내는 중이다 ([ADR 0012](../docs/adr/0012-service-split.md)).
+
+| 폴더 | 내용 |
+|---|---|
+| `core/` | 아직 나누지 않은 기능 모두 |
+| `buildSrc/` | 공통 빌드 규칙(`eodiya.service`)과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
+
+`.env`, `compose.yaml`, `Dockerfile`, `otel-agent.properties` 는 서비스들이 같이 쓴다. `./gradlew` 명령은 모두 `backend/` 에서 돌린다.
+서비스 하나만 돌리려면 이름을 붙인다: `./gradlew :core:build`
+
 ## 패키지 구조
 
 기능(feature)별로 패키지를 나누고, 기능 안에서 헥사고날 구조를 따른다.
@@ -32,8 +44,8 @@ com.klmin.eodiya
 ## 실행 / 빌드
 
 ```bash
-./gradlew bootRun       # compose.yaml의 PostgreSQL 자동 기동 (Docker 필요)
-./gradlew bootTestRun   # Testcontainers로 DB 띄워서 실행
+./gradlew :core:bootRun # compose.yaml의 PostgreSQL 자동 기동 (Docker 필요)
+./gradlew :core:bootTestRun # Testcontainers로 DB 띄워서 실행
 ./gradlew build         # 테스트 + ArchUnit + ktlint 포맷 검사
 ./gradlew spotlessApply # ktlint 포맷 자동 수정 (규칙은 루트 .editorconfig)
 ```
@@ -57,7 +69,7 @@ SPRING_DATASOURCE_USERNAME=<user>
 SPRING_DATASOURCE_PASSWORD=<password>
 ```
 
-스키마는 Flyway(`src/main/resources/db/migration`)로만 바꾼다. `ddl-auto`는 `validate`.
+스키마는 Flyway(`core/src/main/resources/db/migration`)로만 바꾼다. `ddl-auto`는 `validate`.
 
 ## 도메인 모델과 JPA 엔티티
 
@@ -98,11 +110,11 @@ jOOQ 코드는 커밋하지 않고 빌드할 때 만든다.
 
 1. `generateJooq` 태스크가 임시 PostgreSQL 컨테이너를 띄우고
 2. Flyway 마이그레이션을 적용한 뒤
-3. 그 스키마로 `build/generated-sources/jooq`에 코틀린 코드를 생성한다 (`KotlinGenerator`, 패키지 `com.klmin.eodiya.common.jooq`). NOT NULL 컬럼은 non-null 타입이 된다.
+3. 그 스키마로 `core/build/generated-sources/jooq`에 코틀린 코드를 생성한다 (`KotlinGenerator`, 패키지 `com.klmin.eodiya.common.jooq`). NOT NULL 컬럼은 non-null 타입이 된다.
 
 `compileKotlin` 전에 자동으로 돌고, 마이그레이션 파일이 바뀌지 않으면 건너뛴다.
 처음 빌드할 때, 마이그레이션을 추가한 직후, `clean` 뒤에는 Docker가 필요하다. 직접 돌릴 때는 `./gradlew generateJooq`.
-생성 로직은 `src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.MEMBERS`.
+생성 로직은 `core/src/jooqCodegen/kotlin/codegen/JooqCodegen.kt`. 테이블 참조는 `com.klmin.eodiya.common.jooq.tables.references.MEMBERS`.
 
 ## 모니터링
 
@@ -134,12 +146,12 @@ jOOQ 코드 생성에 Docker가 필요해서 jar는 이미지 밖에서 만든�
 
 ```bash
 ./gradlew bootJar
-docker build -t backend .
+docker build --build-arg SERVICE=core -t eodiya-core .
 docker run -p 8080:8080 \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<db> \
   -e SPRING_DATASOURCE_USERNAME=<user> \
   -e SPRING_DATASOURCE_PASSWORD=<password> \
-  backend
+  eodiya-core
 ```
 
 ## 샘플 API

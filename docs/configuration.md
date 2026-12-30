@@ -22,7 +22,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 - 아래 표의 대문자 변수(`MANAGEMENT_PORT` 등)는 그대로 쓴다.
 - Spring 표준 설정은 **점 표기**로 쓴다. 예: `spring.datasource.url=...`
   `SPRING_DATASOURCE_URL` 같은 대문자 형식은 OS 환경변수에서만 동작하고 `.env` 파일에서는 동작하지 않는다.
-- 작업 디렉터리가 `backend/`일 때 읽는다. `./gradlew bootRun`, IntelliJ 실행 설정(`.run/`)은 모두 `backend/`에서 돈다.
+- 작업 디렉터리가 `backend/`일 때 읽는다. `./gradlew :core:bootRun`, IntelliJ 실행 설정(`.run/`)은 모두 `backend/`에서 돈다.
 - Docker 이미지 안에는 `.env`가 없으니 영향이 없다.
 
 ## backend

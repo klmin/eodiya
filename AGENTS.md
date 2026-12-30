@@ -11,7 +11,8 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 
 ## 구성
 
-- `backend/` - Spring Boot 4.2, Kotlin 2.4 (JDK 25), Gradle(Kotlin DSL), PostgreSQL, Flyway ([README](backend/README.md))
+- `backend/` - Spring Boot 4.2, Kotlin 2.4 (JDK 25), Gradle(Kotlin DSL). 서비스마다 폴더가 하나이고 공통 빌드 규칙은 `buildSrc/` ([README](backend/README.md))
+  - `core/` - 아직 나누지 않은 기능 모두. PostgreSQL, Flyway
 - `docs/kotlin-vs-java.md` - 자바 버전과 다른 점. 코틀린 관련 판단이 필요하면 먼저 본다
 - `openapi/openapi.json` - API 계약. 백엔드 `./gradlew updateOpenApi`로 생성, 프론트 `npm run api:types`로 타입 생성
 - `docs/configuration.md` - 설정값 목록. 환경변수를 추가하거나 바꾸면 이 문서와 해당 `.env.example`도 같이 고친다
@@ -60,7 +61,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 
 ## 백엔드 구조 (기능별 패키지 + 헥사고날)
 
-패키지 루트는 `com.klmin.eodiya`. 기능마다 패키지를 만들고 그 안을 아래처럼 나눈다.
+서비스(`backend/<서비스>/`) 안의 구조다. 패키지 루트는 `com.klmin.eodiya`. 기능마다 패키지를 만들고 그 안을 아래처럼 나눈다.
 
 ```
 <feature>/domain/                    도메인 모델, 규칙. Spring/JPA/Validation/Jackson/Swagger 의존 금지

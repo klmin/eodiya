@@ -37,7 +37,10 @@ services:
       - "${MAILPIT_PORT:-8025}:8025"
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        SERVICE: core
     environment:
       SPRING_DATA_REDIS_HOST: redis
       MAIL_PROVIDER: mailpit

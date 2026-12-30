@@ -1,14 +1,17 @@
 # jar는 밖에서 먼저 만든다 (jOOQ 코드 생성에 Docker가 필요해서 이미지 안에서는 빌드하지 않음)
+# 서비스마다 같은 Dockerfile 을 쓰고 SERVICE 로 고른다
 #   ./gradlew bootJar
-#   docker build -t backend .
-#   docker run -p 8080:8080 -e SPRING_DATASOURCE_URL=... backend
+#   docker build --build-arg SERVICE=core -t eodiya-core .
+#   docker run -p 8080:8080 -e SPRING_DATASOURCE_URL=... eodiya-core
 
 FROM eclipse-temurin:25-jre-alpine AS extract
+ARG SERVICE
 WORKDIR /app
-COPY build/libs/*.jar app.jar
+COPY ${SERVICE}/build/libs/*.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 
 FROM eclipse-temurin:25-jre-alpine
+ARG SERVICE
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=extract /app/extracted/dependencies/ ./
@@ -16,7 +19,7 @@ COPY --from=extract /app/extracted/spring-boot-loader/ ./
 COPY --from=extract /app/extracted/snapshot-dependencies/ ./
 COPY --from=extract /app/extracted/application/ ./
 # OpenTelemetry 에이전트(bootJar가 build/otel 에 둔다)와 기본 설정. 트레이스는 OTEL_TRACES_EXPORTER=otlp 로 켠다
-COPY build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
+COPY ${SERVICE}/build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
 # 비워 두어, 메일 서비스를 고르지 않으면 시작하지 않게 한다 (기본값 mailpit 은 로컬 전용)
 ENV MAIL_PROVIDER=""
 USER app
