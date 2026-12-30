@@ -10,6 +10,11 @@ updates:
       others:
         patterns: ['*']
         exclude-patterns: ['org.springframework*']
+    ignore:
+      # CodeQL 이 Kotlin 2.4.30 미만만 분석한다. 더 높은 버전을 지원하면 지운다.
+      # 그때 LiveRoomSocketHandler 의 runCatching 결과를 `val _ =` 로 버려야 빌드된다(2.5 의 새 경고)
+      - dependency-name: 'org.jetbrains.kotlin*'
+        versions: ['>=2.4.30']
 
   - package-ecosystem: npm
     directory: /frontend
