@@ -167,7 +167,7 @@ class LiveLocationFlowTests {
                 Callable {
                     var leaked = 0
                     while (!done.get()) {
-                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), now).viewedBy(last)!!
+                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), latestMessageSeq = 0, now).viewedBy(last)!!
                         if (view.participants.first().location != null) leaked++
                     }
                     leaked
@@ -228,6 +228,19 @@ class LiveLocationFlowTests {
 
         friend.call("DELETE", "/api/rooms/$roomId/participants/me")
         assertThat(socket.closeCode()).isEqualTo(POLICY_VIOLATION)
+    }
+
+    @Test
+    fun socketSignalsNewMessagesWithoutTheirText() {
+        val (owner, friend, roomId) = roomOfTwo()
+        val socket = friend.connect(roomId)
+        socket.await { it["latestMessageSeq"].asLong() == 0L }
+
+        assertThat(owner.call("POST", "/api/rooms/$roomId/messages", """{"text":"어디야"}""").statusCode()).isEqualTo(201)
+
+        val signal = socket.await { it["latestMessageSeq"].asLong() == 1L }
+        assertThat(signal.toString()).doesNotContain("어디야")
+        assertThat(friend.call("GET", "/api/rooms/$roomId/messages?after=0").body()).contains("어디야")
     }
 
     @Test

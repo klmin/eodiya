@@ -1,0 +1,41 @@
+package com.klmin.eodiya.chat.adapter.`in`.web
+
+import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
+import com.klmin.eodiya.chat.application.port.`in`.MessageResult
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
+import com.klmin.eodiya.chat.domain.ChatMessage
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
+import java.time.Instant
+import java.util.UUID
+
+data class SendMessageRequest(@field:NotBlank @field:Size(max = ChatMessage.TEXT_MAX_LENGTH) val text: String?) {
+    fun toCommand(roomId: UUID, senderId: UUID) = SendMessageCommand(roomId, senderId, text!!)
+
+    override fun toString() = "SendMessageRequest(****)"
+}
+
+data class MessageResponse(
+    @field:Schema(requiredMode = REQUIRED, description = "방 안에서의 순서") val seq: Long,
+    @field:Schema(requiredMode = REQUIRED) val senderId: UUID,
+    @field:Schema(requiredMode = REQUIRED) val senderNickname: String,
+    @field:Schema(requiredMode = REQUIRED) val text: String,
+    @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
+) {
+    override fun toString() = "MessageResponse(seq=$seq)"
+
+    companion object {
+        fun from(result: MessageResult) = with(result.message) { MessageResponse(seq, senderId, result.senderNickname, text, sentAt) }
+    }
+}
+
+data class MessageListResponse(
+    @field:Schema(requiredMode = REQUIRED, description = "오래된 것부터") val messages: List<MessageResponse>,
+    @field:Schema(types = ["integer", "null"], format = "int64", description = "같은 방향으로 더 있으면 다음에 넘길 값") val nextCursor: Long?,
+) {
+    companion object {
+        fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor)
+    }
+}

@@ -10,6 +10,7 @@ import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
@@ -23,6 +24,7 @@ import com.klmin.eodiya.room.domain.RoomLeft
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.util.UUID
@@ -40,7 +42,8 @@ class RoomService(
     JoinRoomUseCase,
     LeaveRoomUseCase,
     ManageRoomUseCase,
-    GetParticipantsUseCase {
+    GetParticipantsUseCase,
+    MessageSequenceUseCase {
 
     @Transactional
     override fun open(command: OpenRoomCommand): RoomDetailResult {
@@ -100,6 +103,15 @@ class RoomService(
     }
 
     override fun getParticipantIds(roomId: UUID): List<UUID> = loadRoomPort.findById(roomId)?.participants.orEmpty().map { it.memberId }
+
+    override fun getJoinedSeq(roomId: UUID, memberId: UUID): Long = loadRoomPort.findById(roomId).visibleTo(memberId).participants.first { it.memberId == memberId }.joinedSeq
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun nextSeq(roomId: UUID, memberId: UUID): Long {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
+        saveRoomPort.update(room)
+        return room.lastMessageSeq
+    }
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

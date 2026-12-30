@@ -1,0 +1,51 @@
+package com.klmin.eodiya.chat.adapter.`in`.web
+
+import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
+import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.security.CurrentMemberId
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api/rooms/{roomId}/messages")
+class ChatController(
+    private val sendMessageUseCase: SendMessageUseCase,
+    private val readMessagesUseCase: ReadMessagesUseCase,
+) {
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun sendMessage(
+        @CurrentMemberId memberId: UUID,
+        @PathVariable roomId: UUID,
+        @Valid @RequestBody request: SendMessageRequest,
+    ): MessageResponse = MessageResponse.from(sendMessageUseCase.send(request.toCommand(roomId, memberId)))
+
+    /** 둘 다 없으면 가장 최근 것부터. before 는 지난 대화, after 는 새 메시지를 이어 읽을 때 쓴다. */
+    @GetMapping
+    fun listMessages(
+        @CurrentMemberId memberId: UUID,
+        @PathVariable roomId: UUID,
+        @RequestParam before: Long?,
+        @RequestParam after: Long?,
+        @RequestParam(defaultValue = "50") @Min(1) @Max(ListMessagesQuery.MAX_SIZE.toLong()) size: Int,
+    ): MessageListResponse {
+        if (before != null && after != null) throw DomainValidationException("before 와 after 는 함께 쓸 수 없습니다.")
+        val cursor = after?.let(MessageCursor::After) ?: MessageCursor.Before(before)
+        return MessageListResponse.from(readMessagesUseCase.list(ListMessagesQuery(roomId, memberId, cursor, size)))
+    }
+}

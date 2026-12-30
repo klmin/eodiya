@@ -76,7 +76,7 @@ class LiveRoomTest {
 
     private fun friendLocation(meSharing: Boolean, friendSharing: Boolean) = room(participant(me, meSharing), participant(friend, friendSharing)).viewedBy(me)!!.participants.last().location
 
-    private fun room(vararg participants: LiveParticipant) = LiveRoom(participants.toList(), now)
+    private fun room(vararg participants: LiveParticipant) = LiveRoom(participants.toList(), latestMessageSeq = 0, now)
 
     private fun participant(id: UUID, sharing: Boolean, sharingUntil: Instant? = null, receivedAt: Instant = now) = LiveParticipant(
         id,

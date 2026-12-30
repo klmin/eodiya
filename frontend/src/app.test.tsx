@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -210,5 +210,64 @@ describe("방의 위치 공유", () => {
       `/api/rooms/${ROOM_ID}/sharing`,
       expect.objectContaining({ method: "DELETE" }),
     );
+  });
+});
+
+describe("대화", () => {
+  const MESSAGES = `/api/rooms/${ROOM_ID}/messages`;
+  const message = (seq: number, senderId: string, text: string) => ({
+    seq,
+    senderId,
+    senderNickname: "친구",
+    text,
+    sentAt: "2026-12-30T00:00:00Z",
+  });
+
+  it("새 메시지 신호가 오면 이어 읽어 보여 준다", async () => {
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [message(1, FRIEND, "어디야")] }),
+      [`GET ${MESSAGES}?after=1`]: () =>
+        Response.json({ messages: [message(2, FRIEND, "다 왔어")] }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    expect(await screen.findByText("어디야")).toBeInTheDocument();
+
+    FakeSocket.last.push({ sharing: false, latestMessageSeq: 2, participants: [] });
+
+    expect(await screen.findByText("다 왔어")).toBeInTheDocument();
+  });
+
+  it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
+    let fail = true;
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [] }),
+      [`GET ${MESSAGES}?after=0`]: () =>
+        Response.json({ messages: [message(1, ME.id, "가는 중")] }),
+      [`POST ${MESSAGES}`]: () =>
+        fail
+          ? Response.json({ detail: "잠시 후 다시" }, { status: 503 })
+          : Response.json(message(1, ME.id, "가는 중"), { status: 201 }),
+    });
+    const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const input = await screen.findByLabelText("메시지");
+    await userEvent.type(input, "가는 중");
+
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(posts()).toHaveLength(0);
+
+    await userEvent.type(input, "{Enter}");
+    expect(await screen.findByText("잠시 후 다시")).toBeInTheDocument();
+    expect(input).toHaveValue("가는 중");
+
+    fail = false;
+    await userEvent.type(input, "{Enter}");
+    expect(await screen.findByRole("log")).toHaveTextContent("가는 중");
+    expect(input).toHaveValue("");
+    expect(posts()).toHaveLength(2);
   });
 });

@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMessages"];
+        put?: never;
+        post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/invite-code": {
         parameters: {
             query?: never;
@@ -265,6 +281,22 @@ export interface components {
             inviteCode: string;
             participants: components["schemas"]["ParticipantResponse"][];
         };
+        SendMessageRequest: {
+            text: string;
+        };
+        MessageResponse: {
+            /**
+             * Format: int64
+             * @description 방 안에서의 순서
+             */
+            seq: number;
+            /** Format: uuid */
+            senderId: string;
+            senderNickname: string;
+            text: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
         SignUpRequest: {
             /** Format: email */
             email: string;
@@ -283,6 +315,15 @@ export interface components {
             /** Format: int32 */
             participantCount: number;
         };
+        MessageListResponse: {
+            /** @description 오래된 것부터 */
+            messages: components["schemas"]["MessageResponse"][];
+            /**
+             * Format: int64
+             * @description 같은 방향으로 더 있으면 다음에 넘길 값
+             */
+            nextCursor?: number | null;
+        };
         LiveParticipantResponse: {
             /** Format: uuid */
             memberId: string;
@@ -295,6 +336,11 @@ export interface components {
             sharing: boolean;
             /** Format: date-time */
             sharingExpiresAt?: string | null;
+            /**
+             * Format: int64
+             * @description 방의 마지막 메시지 번호. 없으면 0
+             */
+            latestMessageSeq: number;
             participants: components["schemas"]["LiveParticipantResponse"][];
         };
         LocationResponse: {
@@ -483,6 +529,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomResponse"];
+                };
+            };
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                before?: number;
+                after?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageListResponse"];
+                };
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
         };
