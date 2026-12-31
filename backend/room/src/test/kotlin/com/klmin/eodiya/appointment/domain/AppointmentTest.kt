@@ -92,6 +92,10 @@ class AppointmentTest {
         val missing = Appointment.set(UUID.randomUUID(), "역", Instant.parse("2026-03-07T07:30:00Z"), Repeat.DAILY, newYork, NOW).next(NOW)!!
         assertThat(missing.startsAt).isEqualTo(Instant.parse("2026-03-08T07:30:00Z"))
         assertThat(missing.next(NOW)!!.startsAt).isEqualTo(Instant.parse("2026-03-09T06:30:00Z"))
+        // 밀린 날에 장소만 바꿔도 돌아오고, 시각을 바꾸면 그 시각을 따른다
+        fun changed(startsAt: Instant) = Appointment.set(missing.roomId, "공원", startsAt, Repeat.DAILY, newYork, Instant.parse("2026-03-08T00:00:00Z"), missing).next(NOW)!!.startsAt
+        assertThat(changed(missing.startsAt)).isEqualTo(Instant.parse("2026-03-09T06:30:00Z"))
+        assertThat(changed(Instant.parse("2026-03-08T08:00:00Z"))).isEqualTo(Instant.parse("2026-03-09T08:00:00Z"))
     }
 
     private fun set(place: String = "강남역", after: Duration = Duration.ofHours(1), repeat: Repeat? = null) = Appointment.set(UUID.randomUUID(), place, NOW + after, repeat, SEOUL, NOW)
