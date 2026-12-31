@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ArrivalEstimate } from "@/features/location/arrival-estimate";
 import { DestinationControl } from "@/features/location/destination-control";
 import type { MapPerson } from "@/features/location/room-map";
 import { useDestination } from "@/features/location/use-destination";
@@ -17,10 +18,13 @@ const RoomMap = lazy(() => import("@/features/location/room-map"));
 export function SharedMap({
   roomId,
   myId,
+  myAccuracy,
   people,
 }: {
   roomId: string;
   myId: string;
+  /** 내 위치의 오차 반경(m). 내 위치가 없으면 없다 */
+  myAccuracy?: number;
   people: MapPerson[];
 }) {
   const { destination, change, isPending, error } = useDestination(roomId);
@@ -35,7 +39,8 @@ export function SharedMap({
   // null 이면 아직 찾지 않았다. 위치가 밖의 서비스로 가므로 직접 누를 때만 찾는다
   const [category, setCategory] = useState<PlaceCategory | null>(null);
   // 내 위치 없이 구하면 친구의 위치가 그대로 밖으로 나갈 수 있다. 서버도 받지 않는다
-  const located = people.some((p) => p.id === myId);
+  const me = people.find((p) => p.id === myId);
+  const located = me !== undefined;
   // 누가 공유를 끄면 그 사람 위치로 구한 결과를 버리고 새로 찾는다
   const ids = people.map((p) => p.id).join();
   const nearby = useQuery({
@@ -77,6 +82,14 @@ export function SharedMap({
         onPickingChange={setPicking}
         onClear={() => change(null)}
       />
+      {destination && me && myAccuracy !== undefined && (
+        <ArrivalEstimate
+          roomId={roomId}
+          from={me}
+          accuracy={myAccuracy}
+          destination={destination}
+        />
+      )}
       {category === null || !located ? (
         <Button variant="outline" disabled={!located} onClick={() => setCategory("FOOD")}>
           {!located
