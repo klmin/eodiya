@@ -4,6 +4,7 @@ import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
@@ -280,6 +281,43 @@ class ChatFlowTests {
     }
 
     @Test
+    fun searchFindsOnlyWhatTheMemberCanRead() {
+        val owner = member("방장")
+        val friend = member("친구")
+        val room = room(owner)
+        send(room, owner, "강남역 1번 출구")
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, owner, "강남역 2번 출구")
+        val deleted = send(room, owner, "강남역 3번 출구").message.seq
+        send(room, friend, "Cafe 100%")
+        assertThat(delete(room.id, owner, deleted)).isEqualTo(204)
+
+        assertThat(search(room, owner, "강남역").texts()).containsExactly("강남역 1번 출구", "강남역 2번 출구")
+        assertThat(search(room, friend, " 강남역 ").texts()).containsExactly("강남역 2번 출구")
+        assertThat(search(room, friend, "cafe").texts()).containsExactly("Cafe 100%")
+        // %와 _는 아무 글자나 뜻하지 않는다
+        assertThat(search(room, friend, "%").texts()).containsExactly("Cafe 100%")
+        assertThat(search(room, friend, "_").texts()).isEmpty()
+
+        assertThat(post(room.id, member(), """{"text":"강남역"}""", "/search")).isEqualTo(404)
+        leaveRoomUseCase.leave(room.id, friend)
+        assertThatThrownBy { search(room, friend, "강남역") }.isInstanceOf(RoomNotFoundException::class.java)
+    }
+
+    @Test
+    fun searchReadsFromTheLatestByCursor() {
+        val owner = member()
+        val room = room(owner)
+        (1..5).forEach { send(room, owner, "커피 $it") }
+
+        val latest = search(room, owner, "커피", size = 2)
+        assertThat(latest.texts()).containsExactly("커피 4", "커피 5")
+        val older = search(room, owner, "커피", latest.nextCursor, size = 3)
+        assertThat(older.texts()).containsExactly("커피 1", "커피 2", "커피 3")
+        assertThat(older.nextCursor).isNull()
+    }
+
+    @Test
     fun deletesOnlyMessagesTheMemberCanSee() {
         val owner = member()
         val friend = member()
@@ -335,6 +373,10 @@ class ChatFlowTests {
         assertThat(post(room.id, owner, """{"text":"\u0000"}""")).isEqualTo(400)
         assertThat(post(room.id, owner, """{"text":"비밀이야기${"가".repeat(1000)}"}""")).isEqualTo(400)
         assertThat(post(room.id, owner, """{"text":"비밀이야기"}""")).isEqualTo(201)
+        assertThat(post(room.id, owner, """{"text":"비밀이야기"}""", "/search")).isEqualTo(200)
+        assertThat(post(room.id, owner, """{"text":" "}""", "/search")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"\u0000"}""", "/search")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"비밀이야기${"가".repeat(50)}"}""", "/search")).isEqualTo(400)
         assertThat(get(room.id, owner, "?before=3&after=1")).isEqualTo(400)
         assertThat(get(room.id, owner, "?size=101")).isEqualTo(400)
 
@@ -353,11 +395,15 @@ class ChatFlowTests {
 
     private fun texts(room: Room, member: UUID, cursor: MessageCursor = MessageCursor.Before(null)) = list(room, member, cursor).messages.map { it.message.text }
 
+    private fun search(room: Room, member: UUID, text: String, before: Long? = null, size: Int = 20) = readMessagesUseCase.search(SearchMessagesQuery(room.id, member, text, before, size))
+
+    private fun MessageListResult.texts() = messages.map { it.message.text }
+
     private fun MessageListResult.seqs() = messages.map { it.message.seq }
 
     private fun get(roomId: UUID, member: UUID, query: String): Int = mockMvc.get("/api/rooms/$roomId/messages$query") { with(login(member)) }.andReturn().response.status
 
-    private fun post(roomId: UUID, member: UUID, json: String): Int = mockMvc.post("/api/rooms/$roomId/messages") {
+    private fun post(roomId: UUID, member: UUID, json: String, path: String = ""): Int = mockMvc.post("/api/rooms/$roomId/messages$path") {
         with(login(member))
         with(csrf())
         contentType = MediaType.APPLICATION_JSON

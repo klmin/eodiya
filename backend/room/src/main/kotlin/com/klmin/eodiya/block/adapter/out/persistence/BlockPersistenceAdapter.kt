@@ -17,5 +17,7 @@ internal class BlockPersistenceAdapter(private val repository: BlockJpaRepositor
 
     override fun findAmong(memberIds: Collection<UUID>): List<Block> = repository.findAmong(memberIds).map { Block(it.id.blockerId, it.id.blockedId) }
 
+    override fun findAllBlockedIds(blockerId: UUID): Set<UUID> = repository.findAllBlockedIds(blockerId)
+
     override fun findBlockedIds(blockerId: UUID, before: UUID?, limit: Int): List<UUID> = repository.findBlockedIds(blockerId, before, Limit.of(limit))
 }

@@ -8,12 +8,14 @@ import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
 import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
+import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.UnavailableException
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
@@ -77,6 +79,16 @@ class ChatService(
         }
         val page = found.take(size)
         MessageListResult(page.sortedBy { it.seq }.withReplies(roomId, memberId, joinedSeq), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun search(query: SearchMessagesQuery): MessageListResult = with(query) {
+        // PostgreSQL 은 NUL 문자를 받지 못한다
+        val term = text.replace("\u0000", "").trim().ifEmpty { throw DomainValidationException("찾을 말을 입력해 주세요.") }
+        val (joinedSeq, deletedMessageCount) = messageSequenceUseCase.getRange(roomId, memberId)
+        val found = chatMessagePort.search(roomId, term, getBlocksUseCase.getBlockedBy(memberId), before, joinedSeq, size + 1)
+        val page = found.take(size)
+        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
     }
 
     @Transactional

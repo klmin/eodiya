@@ -18,6 +18,20 @@ export function listMessages(
   return request<MessagePage>([messagesPath(roomId), ...query].join("?"));
 }
 
+/** 최근 것부터 찾는다. 찾는 말이 주소에 남지 않게 본문으로 보낸다. */
+export function searchMessages(
+  roomId: string,
+  text: string,
+  before: number | null,
+  signal?: AbortSignal,
+): Promise<MessagePage> {
+  return request<MessagePage>(`${messagesPath(roomId)}/search`, {
+    method: "POST",
+    body: JSON.stringify({ text, before }),
+    signal,
+  });
+}
+
 export function deleteMessage(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/${seq}`, { method: "DELETE" });
 }

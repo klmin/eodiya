@@ -14,6 +14,8 @@ interface BlockPort {
 
     fun findAmong(memberIds: Collection<UUID>): List<Block>
 
+    fun findAllBlockedIds(blockerId: UUID): Set<UUID>
+
     /** 차단당한 회원 id 의 역순. before 보다 앞의 것만. */
     fun findBlockedIds(blockerId: UUID, before: UUID?, limit: Int): List<UUID>
 }

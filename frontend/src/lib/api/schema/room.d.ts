@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/invite-code": {
         parameters: {
             query?: never;
@@ -379,6 +395,28 @@ export interface components {
              */
             replyToSeq?: number | null;
         };
+        SearchMessagesRequest: {
+            text: string;
+            /**
+             * Format: int64
+             * @description 이어서 찾을 때 앞 답의 nextCursor
+             */
+            before?: number | null;
+        };
+        MessageListResponse: {
+            /** @description 오래된 것부터 */
+            messages: components["schemas"]["MessageResponse"][];
+            /**
+             * Format: int64
+             * @description 같은 방향으로 더 있으면 다음에 넘길 값
+             */
+            nextCursor?: number | null;
+            /**
+             * Format: int64
+             * @description 이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다
+             */
+            deletedMessageCount: number;
+        };
         RenameRoomRequest: {
             name: string;
         };
@@ -401,20 +439,6 @@ export interface components {
             lastActiveAt: string;
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
-        };
-        MessageListResponse: {
-            /** @description 오래된 것부터 */
-            messages: components["schemas"]["MessageResponse"][];
-            /**
-             * Format: int64
-             * @description 같은 방향으로 더 있으면 다음에 넘길 값
-             */
-            nextCursor?: number | null;
-            /**
-             * Format: int64
-             * @description 이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다
-             */
-            deletedMessageCount: number;
         };
         AppointmentAnswerResponse: {
             /** Format: uuid */
@@ -783,6 +807,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    searchMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchMessagesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageListResponse"];
                 };
             };
         };

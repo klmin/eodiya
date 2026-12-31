@@ -22,6 +22,9 @@ internal interface BlockJpaRepository : JpaRepository<BlockJpaEntity, BlockId> {
     @Query("select b from BlockJpaEntity b where b.id.blockerId in :memberIds and b.id.blockedId in :memberIds")
     fun findAmong(memberIds: Collection<UUID>): List<BlockJpaEntity>
 
+    @Query("select b.id.blockedId from BlockJpaEntity b where b.id.blockerId = :blockerId")
+    fun findAllBlockedIds(blockerId: UUID): Set<UUID>
+
     @Query(
         """
         select b.id.blockedId from BlockJpaEntity b

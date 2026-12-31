@@ -47,5 +47,7 @@ class BlockService(
         return BlockedListResult(page.map { BlockedMemberResult(it, nicknames.getValue(it)) }, page.lastOrNull()?.takeIf { ids.size > query.size })
     }
 
+    override fun getBlockedBy(blockerId: UUID): Set<UUID> = blockPort.findAllBlockedIds(blockerId)
+
     override fun getAmong(memberIds: Collection<UUID>): List<Block> = blockPort.findAmong(memberIds)
 }

@@ -10,16 +10,11 @@ import { hiddenNotice } from "./hidden-notice";
 import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
+import { MessageSearch } from "./message-search";
 import { PhotoForm } from "./photo-form";
 import { readLabel } from "./read-label";
+import { sentAtLabel } from "./sent-at-label";
 import { useMarkRead } from "./use-mark-read";
-
-const timeFormat = new Intl.DateTimeFormat("ko", {
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 const ACTION_STYLE =
   "text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50";
@@ -39,6 +34,8 @@ export function ChatSection({
     feed.subscribe,
     feed.getState,
   );
+
+  const [searching, setSearching] = useState(false);
 
   // 답장을 쓰는 사이에 원래 메시지를 지우면 보통 메시지로 돌아간다
   const [replySeq, setReplySeq] = useState<number | null>(null);
@@ -67,7 +64,24 @@ export function ChatSection({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold">대화</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">대화</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={searching}
+          onClick={() => setSearching(!searching)}
+        >
+          {searching ? "찾기 닫기" : "대화 찾기"}
+        </Button>
+      </div>
+      {searching && (
+        <MessageSearch
+          roomId={roomId}
+          myId={myId}
+          deletedMessageCount={live?.deletedMessageCount ?? 0}
+        />
+      )}
       {/* 뒤집힌 flex 는 스크롤이 맨 아래에서 시작하고, 위에 지난 대화를 붙여도 보던 자리에 머문다 */}
       <div className="flex h-80 flex-col-reverse overflow-y-auto rounded-lg border p-3">
         <div className="mb-auto flex flex-col gap-3">
@@ -151,7 +165,7 @@ function MessageItem({
   return (
     <li className={`flex flex-col gap-1 ${isMine ? "items-end" : "items-start"}`}>
       <span className="text-xs text-muted-foreground">
-        {isMine ? "나" : message.senderNickname} · {timeFormat.format(new Date(message.sentAt))}
+        {isMine ? "나" : message.senderNickname} · {sentAtLabel(message)}
       </span>
       {replyTo && (
         <p className="line-clamp-2 max-w-[85%] border-l-2 pl-2 text-xs wrap-anywhere text-muted-foreground">

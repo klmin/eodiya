@@ -162,7 +162,12 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await send(friend, "나도");
   await expect(page.getByRole("log")).toContainText("방장: 다 왔어");
 
-  // 지우면 친구의 열린 화면에서도, 답장에서도 사라진다
+  await friend.getByRole("button", { name: "대화 찾기" }).click();
+  await friend.getByLabel("찾을 말").fill("왔어");
+  await friend.getByLabel("찾을 말").press("Enter");
+  await expect(friend.getByRole("list", { name: "찾은 대화" })).toContainText("다 왔어");
+
+  // 지우면 친구의 열린 화면에서도, 답장과 찾은 것에서도 사라진다
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("listitem")
@@ -171,6 +176,7 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
     .click();
   await expect(friend.getByRole("log")).toContainText("지운 메시지예요.");
   await expect(friend.getByRole("log")).not.toContainText("다 왔어");
+  await expect(friend.getByText("찾는 말이 있는 대화가 없어요.")).toBeVisible();
 
   // 사진은 줄여서 보내고, 친구에게도 바로 보인다
   await page.getByLabel("보낼 사진").setInputFiles("public/icons/icon-512.png");
