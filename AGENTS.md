@@ -52,6 +52,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 도착 알림의 목적지도 위치다. 정한 사람에게만 보이고, 그 방의 공유가 꺼지면 바로 지운다. 방에는 도착했다는 말만 남긴다
 - 좌표를 로그·예외 메시지·메트릭·트레이스에 남기지 않는다
 - 앱은 공유를 켠 동안에만 백그라운드 위치를 읽는다. 플러그인 로그에 좌표가 찍히지 않게 `loggingBehavior: "none"` 을 유지한다 (ADR 0010)
+- 약속은 장소 이름만 두고 좌표는 두지 않는다. 시간이 되어도 공유를 켜지 않고 묻기만 한다. 끝난 약속은 지운다 (ADR 0015)
 - 공유는 기본이 꺼짐이고, 켤 때 기간(1시간 / 오늘까지 / 끌 때까지)을 고른다. 켠 것을 잊지 않게 공유 중임을 화면에 항상 보여 준다
 
 ## 서비스 분리 규칙 (ADR 0012)
@@ -91,6 +92,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 <feature>/application/               기능 예외 (예: RoomNotFoundException)
 <feature>/adapter/in/web/            컨트롤러, Request/Response DTO
 <feature>/adapter/in/kafka/          다른 서비스의 이벤트 받기
+<feature>/adapter/in/schedule/       때가 되면 유스케이스 부르기 (서버가 여럿이어도 한 번만 되게)
 <feature>/adapter/out/event/         이벤트 보내기 (outbox)
 <feature>/adapter/out/persistence/   JPA 엔티티/리포지토리, jOOQ 조회, 포트 구현
 common/error/                        공통 예외 (DomainValidationException, NotFoundException)
