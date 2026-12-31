@@ -62,7 +62,8 @@ internal class RoomJpaEntity(
         protected set
 
     /** 컬렉션을 통째로 바꾸면 모두 지우고 다시 넣으므로, 달라진 참여자만 빼고 더한다. */
-    fun update(ownerId: UUID, inviteCode: String, participants: Set<ParticipantEmbeddable>, lastMessageSeq: Long, deletedMessageCount: Long) {
+    fun update(name: String, ownerId: UUID, inviteCode: String, participants: Set<ParticipantEmbeddable>, lastMessageSeq: Long, deletedMessageCount: Long) {
+        this.name = name
         this.lastMessageSeq = lastMessageSeq
         this.deletedMessageCount = deletedMessageCount
         this.ownerId = ownerId

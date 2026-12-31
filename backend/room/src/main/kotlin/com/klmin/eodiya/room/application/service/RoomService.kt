@@ -13,6 +13,7 @@ import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageRangeResult
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
+import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.NextMessageResult
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
@@ -48,6 +49,7 @@ class RoomService(
     JoinRoomUseCase,
     LeaveRoomUseCase,
     ManageRoomUseCase,
+    MuteRoomUseCase,
     GetPresenceUseCase,
     RefreshRoomsUseCase,
     MessageSequenceUseCase {
@@ -67,7 +69,7 @@ class RoomService(
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
         val rooms = loadRoomPort.findByMember(query.memberId, query.cursor, query.size + 1)
         val page = rooms.take(query.size)
-        return RoomListResult(page.withUnreadCounts(query.memberId), page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
+        return RoomListResult(page.toSummaries(query.memberId), page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
     }
 
     override fun getInvitation(inviteCode: String): InvitationResult {
@@ -125,6 +127,22 @@ class RoomService(
     }
 
     @Transactional
+    override fun rename(roomId: UUID, name: String, requesterId: UUID): RoomDetailResult {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
+        val renamed = room.rename(name, requesterId)
+        if (renamed.name != room.name) {
+            saveRoomPort.update(renamed)
+            events.renamed(roomId)
+        }
+        return renamed.toDetail(requesterId)
+    }
+
+    @Transactional
+    override fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean) {
+        if (!saveRoomPort.setMuted(roomId, memberId, muted)) throw RoomNotFoundException()
+    }
+
+    @Transactional
     override fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult {
         val renewed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).renewInviteCode(requesterId)
         saveRoomPort.update(renewed)
@@ -134,8 +152,8 @@ class RoomService(
     // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun getPresence(roomId: UUID): PresenceResult {
-        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), 0, 0)
-        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.lastMessageSeq, room.deletedMessageCount)
+        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), "", 0, 0)
+        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.name, room.lastMessageSeq, room.deletedMessageCount)
     }
 
     @Transactional
@@ -156,7 +174,7 @@ class RoomService(
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
         saveRoomPort.update(room)
         saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
-        return NextMessageResult(room.lastMessageSeq, room.name, room.participants.map { it.memberId } - memberId)
+        return NextMessageResult(room.lastMessageSeq, room.name, room.participants.map { it.memberId } - memberId - loadRoomPort.findMutedIds(roomId))
     }
 
     @Transactional
@@ -164,9 +182,12 @@ class RoomService(
         if (!saveRoomPort.raiseReadSeq(roomId, memberId, seq)) throw RoomNotFoundException()
     }
 
-    private fun List<Room>.withUnreadCounts(memberId: UUID): List<RoomSummaryResult> {
-        val readSeqs = loadRoomPort.findReadSeqs(memberId, map { it.id })
-        return map { RoomSummaryResult(it, it.unreadCount(memberId, readSeqs[it.id] ?: 0)) }
+    private fun List<Room>.toSummaries(memberId: UUID): List<RoomSummaryResult> {
+        val states = loadRoomPort.findStates(memberId, map { it.id })
+        return map { room ->
+            val state = states[room.id]
+            RoomSummaryResult(room, room.unreadCount(memberId, state?.readSeq ?: 0), state?.muted == true)
+        }
     }
 
     private fun Room.rangeFor(memberId: UUID) = MessageRangeResult(participants.first { it.memberId == memberId }.joinedSeq, deletedMessageCount)
@@ -175,7 +196,9 @@ class RoomService(
 
     private fun Room.toDetail(viewerId: UUID): RoomDetailResult {
         val memberIds = participants.map { it.memberId }
-        return RoomDetailResult(this, getMembersUseCase.getNicknames(memberIds), getBlocksUseCase.getBlockedBy(viewerId, memberIds))
+        // 방금 만들거나 들어온 방은 아직 없어 꺼지지 않은 것으로 읽는다
+        val muted = loadRoomPort.findStates(viewerId, listOf(id))[id]?.muted == true
+        return RoomDetailResult(this, getMembersUseCase.getNicknames(memberIds), getBlocksUseCase.getBlockedBy(viewerId, memberIds), muted)
     }
 
     private companion object {

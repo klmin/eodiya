@@ -56,6 +56,7 @@ class InternalApiTests {
         // 두 번 물어도 같은 값이어야 한다. 이것으로 같은 참여인지 가린다
         assertThat(presence(room.id)).isEqualTo(presence)
         assertThat(presence["participants"].last()["joinedAt"].asString()).startsWith("$joinedAt".substringBefore("."))
+        assertThat(presence["roomName"].asString()).isNotEmpty()
         assertThat(presence["latestMessageSeq"].asLong()).isEqualTo(1)
         assertThat(presence["deletedMessageCount"].asLong()).isZero()
         assertThat(presence(UUID.randomUUID())["participants"]).isEmpty()

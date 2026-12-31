@@ -7,8 +7,7 @@ import java.util.UUID
 class LiveRoom(
     private val participants: List<LiveParticipant>,
     private val blocks: List<Block>,
-    private val latestMessageSeq: Long,
-    private val deletedMessageCount: Long,
+    private val state: RoomState,
     private val now: Instant,
 ) {
 
@@ -18,8 +17,7 @@ class LiveRoom(
         return LiveView(
             sharing = viewer.isSharing(now),
             sharingExpiresAt = viewer.sharing?.takeIf { viewer.isSharing(now) }?.expiresAt,
-            latestMessageSeq = latestMessageSeq,
-            deletedMessageCount = deletedMessageCount,
+            state = state,
             participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer), Block(viewerId, it.memberId) in blocks) },
         )
     }
@@ -48,12 +46,13 @@ data class LiveParticipant(val participant: Participant, val sharing: Sharing?, 
     fun isSharing(now: Instant): Boolean = sharing?.isActive(now) == true && sharing.joinedAt == participant.joinedAt
 }
 
-/** latestMessageSeq 는 새 메시지가 왔다는, deletedMessageCount 는 지운 메시지가 있다는 신호다. 내용은 채팅 API 로 읽는다. */
+/** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가 있다는 신호다. */
+data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long)
+
 data class LiveView(
     val sharing: Boolean,
     val sharingExpiresAt: Instant?,
-    val latestMessageSeq: Long,
-    val deletedMessageCount: Long,
+    val state: RoomState,
     val participants: List<VisibleParticipant>,
 )
 

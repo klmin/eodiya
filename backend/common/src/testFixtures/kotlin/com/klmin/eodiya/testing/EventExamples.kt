@@ -14,6 +14,7 @@ object EventExamples {
     private val memberSaved = read("member-saved.v1.json")
     private val memberWithdrawn = read("member-withdrawn.v1.json")
     private val participantsLeft = read("participants-left.v1.json")
+    private val roomRenamed = read("room-renamed.v1.json")
     private val visibilityChanged = read("visibility-changed.v1.json")
 
     fun messageSent(roomId: UUID, sender: UUID, recipients: List<UUID>, seq: Long = 12, preview: String = "어디야?"): String = messageSent
@@ -39,6 +40,8 @@ object EventExamples {
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
         .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())
         .replace("2026-12-30T10:00:00.123456Z", joinedAt.toString())
+
+    fun roomRenamed(roomId: UUID): String = roomRenamed.replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
 
     fun visibilityChanged(roomId: UUID): String = visibilityChanged.replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
 

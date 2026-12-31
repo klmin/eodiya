@@ -8,6 +8,7 @@ import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.testing.EventExamples
@@ -63,6 +64,9 @@ class OutboxEventTests {
     private lateinit var manageRoomUseCase: ManageRoomUseCase
 
     @Autowired
+    private lateinit var muteRoomUseCase: MuteRoomUseCase
+
+    @Autowired
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
     @Autowired
@@ -111,6 +115,37 @@ class OutboxEventTests {
         repeat(2) { deleteMessageUseCase.delete(room.id, 1, owner) }
 
         assertThat(wal.take("message-deleted.v1")).containsExactly(jsonMapper.readTree(EventExamples.messageDeleted(room.id, seq = 1)))
+    }
+
+    @Test
+    fun leavesOutThoseWhoMutedTheRoom() {
+        val owner = testMembers.signUp("방장")
+        val friend = testMembers.signUp("친구")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+
+        muteRoomUseCase.setMuted(room.id, friend, true)
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "꺼짐"))
+        muteRoomUseCase.setMuted(room.id, friend, false)
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "켜짐"))
+        // 다시 들어오면 켜진 채로 시작한다
+        muteRoomUseCase.setMuted(room.id, friend, true)
+        leaveRoomUseCase.leave(room.id, friend)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "다시"))
+
+        assertThat(wal.take("message-sent.v1").map { event -> event["recipientIds"].toList().map { it.asString() } })
+            .containsExactly(emptyList(), listOf("$friend"), listOf("$friend"))
+    }
+
+    @Test
+    fun announcesRenamingOnlyWhenTheNameChanges() {
+        val owner = testMembers.signUp("방장")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+
+        repeat(2) { manageRoomUseCase.rename(room.id, "우리 가족", owner) }
+
+        assertThat(wal.take("room-renamed.v1")).containsExactly(jsonMapper.readTree(EventExamples.roomRenamed(room.id)))
     }
 
     @Test

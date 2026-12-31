@@ -62,6 +62,11 @@ class Room private constructor(
         )
     }
 
+    fun rename(name: String, requesterId: UUID): Room {
+        requireOwner(requesterId)
+        return with(name = validName(name))
+    }
+
     /** 초대 링크를 새로 만든다. 예전 링크로는 더 들어올 수 없다. */
     fun renewInviteCode(requesterId: UUID): Room {
         requireOwner(requesterId)
@@ -73,6 +78,7 @@ class Room private constructor(
     }
 
     private fun with(
+        name: String = this.name,
         ownerId: UUID = this.ownerId,
         inviteCode: InviteCode = this.inviteCode,
         participants: List<Participant> = this.participants,
@@ -84,12 +90,14 @@ class Room private constructor(
         const val NAME_MAX_LENGTH = 50
         const val MAX_PARTICIPANTS = 20
 
-        fun open(id: UUID, name: String, ownerId: UUID, now: Instant): Room {
+        fun open(id: UUID, name: String, ownerId: UUID, now: Instant): Room = Room(id, validName(name), ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, 0, now)
+
+        private fun validName(name: String): String {
             val trimmed = name.trim()
             if (trimmed.isEmpty() || trimmed.length > NAME_MAX_LENGTH) {
                 throw DomainValidationException("방 이름은 1~${NAME_MAX_LENGTH}자여야 합니다.")
             }
-            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, 0, now)
+            return trimmed
         }
 
         fun restore(

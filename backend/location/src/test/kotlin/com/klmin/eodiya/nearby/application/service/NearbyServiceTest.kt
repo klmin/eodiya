@@ -5,6 +5,7 @@ import com.klmin.eodiya.location.application.port.`in`.ViewLiveRoomUseCase
 import com.klmin.eodiya.location.domain.Coordinate
 import com.klmin.eodiya.location.domain.LiveLocation
 import com.klmin.eodiya.location.domain.LiveView
+import com.klmin.eodiya.location.domain.RoomState
 import com.klmin.eodiya.location.domain.VisibleParticipant
 import com.klmin.eodiya.nearby.application.port.`in`.FindNearbyQuery
 import com.klmin.eodiya.nearby.application.port.out.FindPlacesPort
@@ -82,6 +83,6 @@ class NearbyServiceTest {
         val participants = points.mapIndexed { index, point ->
             VisibleParticipant(if (index == 0) query.memberId else friends[index - 1], point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
         }
-        every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, 0, 0, participants)
+        every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, RoomState("방", 0, 0), participants)
     }
 }

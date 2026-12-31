@@ -17,6 +17,7 @@ class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUse
     @KafkaListener(topics = ["eodiya.room"], groupId = "location", containerFactory = KafkaConfig.UNTIL_DONE)
     fun onRoom(record: ConsumerRecord<String, String>) {
         record.readEvent<Changed>("participant-joined.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
+        record.readEvent<Changed>("room-renamed.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
         record.readEvent<Changed>("visibility-changed.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
         record.readEvent<Left>("participants-left.v1", jsonMapper)?.let { handleRoomChangeUseCase.left(it.roomId, it.participants) }
     }

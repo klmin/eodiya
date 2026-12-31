@@ -5,4 +5,4 @@ import java.util.UUID
 
 data class RoomListResult(val rooms: List<RoomSummaryResult>, val nextCursor: UUID?)
 
-data class RoomSummaryResult(val room: Room, val unreadCount: Long)
+data class RoomSummaryResult(val room: Room, val unreadCount: Long, val muted: Boolean)

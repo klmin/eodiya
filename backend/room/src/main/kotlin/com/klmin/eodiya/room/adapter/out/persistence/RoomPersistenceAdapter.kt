@@ -2,6 +2,7 @@ package com.klmin.eodiya.room.adapter.out.persistence
 
 import com.klmin.eodiya.common.jooq.tables.references.ROOM_PARTICIPANTS
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
+import com.klmin.eodiya.room.application.port.out.ParticipantStateResult
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Participant
@@ -36,11 +37,17 @@ internal class RoomPersistenceAdapter(
 
     override fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room> = repository.findByMember(memberId, before, Limit.of(limit)).map { it.toDomain() }
 
-    override fun findReadSeqs(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, Long> = with(ROOM_PARTICIPANTS) {
-        dsl.select(ROOM_ID, READ_SEQ).from(this)
+    override fun findStates(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, ParticipantStateResult> = with(ROOM_PARTICIPANTS) {
+        dsl.select(ROOM_ID, READ_SEQ, MUTED).from(this)
             .where(MEMBER_ID.eq(memberId), ROOM_ID.`in`(roomIds))
-            .associate { it[ROOM_ID]!! to it[READ_SEQ]!! }
+            .associate { it[ROOM_ID]!! to ParticipantStateResult(it[READ_SEQ]!!, it[MUTED]!!) }
     }
+
+    override fun findMutedIds(roomId: UUID): Set<UUID> = with(ROOM_PARTICIPANTS) {
+        dsl.select(MEMBER_ID).from(this).where(ROOM_ID.eq(roomId), MUTED.isTrue).fetchSet { it[MEMBER_ID]!! }
+    }
+
+    override fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean): Boolean = repository.setMuted(roomId, memberId, muted) > 0
 
     override fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Boolean = repository.raiseReadSeq(roomId, memberId, seq) > 0
 
@@ -48,7 +55,7 @@ internal class RoomPersistenceAdapter(
     override fun save(room: Room) = entityManager.persist(room.toEntity())
 
     override fun update(room: Room) {
-        entityOf(room).update(room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq, room.deletedMessageCount)
+        entityOf(room).update(room.name, room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq, room.deletedMessageCount)
     }
 
     override fun delete(room: Room) = repository.delete(entityOf(room))

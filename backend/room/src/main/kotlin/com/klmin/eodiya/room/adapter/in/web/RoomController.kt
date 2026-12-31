@@ -6,6 +6,7 @@ import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -14,8 +15,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -31,6 +34,7 @@ class RoomController(
     private val getRoomUseCase: GetRoomUseCase,
     private val leaveRoomUseCase: LeaveRoomUseCase,
     private val manageRoomUseCase: ManageRoomUseCase,
+    private val muteRoomUseCase: MuteRoomUseCase,
 ) {
 
     @RateLimited("open-room", limit = 30, periodSeconds = 3600)
@@ -50,6 +54,17 @@ class RoomController(
 
     @GetMapping("/{id}")
     fun get(@CurrentMemberId memberId: UUID, @PathVariable id: UUID): RoomResponse = RoomResponse.from(getRoomUseCase.getRoom(id, memberId))
+
+    @RateLimited("rename-room", limit = 30, periodSeconds = 3600)
+    @PatchMapping("/{id}")
+    fun rename(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: RenameRoomRequest): RoomResponse = RoomResponse.from(manageRoomUseCase.rename(id, request.name!!, memberId))
+
+    /** 나에게 오는 이 방의 새 메시지 알림. 기기마다가 아니라 내 모든 기기에 해당한다. */
+    @PutMapping("/{id}/notifications")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun setMuted(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: MuteRoomRequest) {
+        muteRoomUseCase.setMuted(id, memberId, request.muted!!)
+    }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

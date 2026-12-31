@@ -14,6 +14,7 @@ data class RoomResponse(
     @field:Schema(requiredMode = REQUIRED) val ownerId: UUID,
     @field:Schema(requiredMode = REQUIRED) val inviteCode: String,
     @field:Schema(requiredMode = REQUIRED) val participants: List<ParticipantResponse>,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 이 방의 알림을 껐는지") val muted: Boolean,
 ) {
     companion object {
         fun from(result: RoomDetailResult) = with(result.room) {
@@ -23,6 +24,7 @@ data class RoomResponse(
                 ownerId,
                 inviteCode.value,
                 participants.map { ParticipantResponse(it.memberId, result.nicknames.getValue(it.memberId), it.memberId in result.blockedIds) },
+                result.muted,
             )
         }
     }
@@ -39,9 +41,10 @@ data class RoomSummaryResponse(
     @field:Schema(requiredMode = REQUIRED) val name: String,
     @field:Schema(requiredMode = REQUIRED) val participantCount: Int,
     @field:Schema(requiredMode = REQUIRED) val unreadCount: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 이 방의 알림을 껐는지") val muted: Boolean,
 ) {
     companion object {
-        fun from(result: RoomSummaryResult) = with(result) { RoomSummaryResponse(room.id, room.name, room.participants.size, unreadCount) }
+        fun from(result: RoomSummaryResult) = with(result) { RoomSummaryResponse(room.id, room.name, room.participants.size, unreadCount, muted) }
     }
 }
 
