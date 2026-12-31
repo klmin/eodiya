@@ -48,7 +48,7 @@ internal class RoomPersistenceAdapter(
     override fun save(room: Room) = entityManager.persist(room.toEntity())
 
     override fun update(room: Room) {
-        entityOf(room).update(room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq)
+        entityOf(room).update(room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq, room.deletedMessageCount)
     }
 
     override fun delete(room: Room) = repository.delete(entityOf(room))
@@ -56,7 +56,7 @@ internal class RoomPersistenceAdapter(
     // 같은 트랜잭션에서 잠그고 읽은 엔티티가 1차 캐시에서 나온다
     private fun entityOf(room: Room) = checkNotNull(repository.findByIdOrNull(room.id)) { "room not found: ${room.id}" }
 
-    private fun Room.toEntity() = RoomJpaEntity(id, name, ownerId, inviteCode.value, participants.toEmbeddables(), lastMessageSeq, createdAt)
+    private fun Room.toEntity() = RoomJpaEntity(id, name, ownerId, inviteCode.value, participants.toEmbeddables(), lastMessageSeq, deletedMessageCount, createdAt)
 
     private fun List<Participant>.toEmbeddables() = map { ParticipantEmbeddable(it.memberId, it.joinedAt, it.joinedSeq) }.toSet()
 
@@ -67,6 +67,7 @@ internal class RoomPersistenceAdapter(
         InviteCode(inviteCode),
         participants.map { Participant(it.memberId, it.joinedAt, it.joinedSeq) }.sortedWith(compareBy(Participant::joinedAt, Participant::memberId)),
         lastMessageSeq,
+        deletedMessageCount,
         createdAt,
     )
 }

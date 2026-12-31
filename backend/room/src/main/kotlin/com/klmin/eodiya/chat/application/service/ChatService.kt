@@ -1,6 +1,8 @@
 package com.klmin.eodiya.chat.application.service
 
 import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
+import com.klmin.eodiya.chat.application.MessageNotFoundException
+import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
@@ -30,6 +32,7 @@ class ChatService(
     private val publishMessagePort: PublishMessagePort,
     private val clock: Clock,
 ) : SendMessageUseCase,
+    DeleteMessageUseCase,
     ReadMessagesUseCase {
 
     @Transactional
@@ -44,17 +47,29 @@ class ChatService(
         return MessageResult(message, nickname)
     }
 
+    // 방을 먼저 잠근다. 보내기와 방 없애기도 방, 메시지 순서로 잠근다
+    @Transactional
+    override fun delete(roomId: UUID, seq: Long, requesterId: UUID) {
+        val joinedSeq = messageSequenceUseCase.hold(roomId, requesterId).joinedSeq
+        val message = chatMessagePort.find(roomId, seq)?.takeIf { seq > joinedSeq } ?: throw MessageNotFoundException()
+        val deleted = message.delete(requesterId)
+        if (deleted === message) return
+        chatMessagePort.update(deleted)
+        messageSequenceUseCase.countDeleted(roomId)
+        publishMessagePort.publishDeleted(deleted)
+    }
+
     // 참여자인지 본 뒤에 나갔다면, 그 뒤의 메시지는 읽히지 않아야 한다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(query: ListMessagesQuery): MessageListResult = with(query) {
-        val joinedSeq = messageSequenceUseCase.getJoinedSeq(roomId, memberId)
+        val (joinedSeq, deletedMessageCount) = messageSequenceUseCase.getRange(roomId, memberId)
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
         val found = when (cursor) {
             is MessageCursor.Before -> chatMessagePort.findBefore(roomId, cursor.seq, joinedSeq, size + 1)
             is MessageCursor.After -> chatMessagePort.findAfter(roomId, maxOf(cursor.seq, joinedSeq), size + 1)
         }
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size })
+        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
     }
 
     @Transactional

@@ -21,10 +21,11 @@ class RoomEventListener(private val handleRoomChangeUseCase: HandleRoomChangeUse
         record.readEvent<Left>("participants-left.v1", jsonMapper)?.let { handleRoomChangeUseCase.left(it.roomId, it.participants) }
     }
 
-    // 새 메시지가 왔다는 신호만 화면에 보낸다. 내용은 채팅 API 로 읽는다
+    // 새 메시지가 왔거나 지웠다는 신호만 화면에 보낸다. 내용은 채팅 API 로 읽는다
     @KafkaListener(topics = ["eodiya.chat"], groupId = "location-chat")
     fun onChat(record: ConsumerRecord<String, String>) {
         record.readEvent<Changed>("message-sent.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
+        record.readEvent<Changed>("message-deleted.v1", jsonMapper)?.let { handleRoomChangeUseCase.changed(it.roomId) }
     }
 
     private class Changed(val roomId: UUID)

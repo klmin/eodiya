@@ -82,6 +82,6 @@ class NearbyServiceTest {
         val participants = points.mapIndexed { index, point ->
             VisibleParticipant(if (index == 0) query.memberId else friends[index - 1], point != null, point?.let { LiveLocation(Coordinate(it.latitude, it.longitude, 10.0), Instant.EPOCH, Instant.MAX) })
         }
-        every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, 0, participants)
+        every { viewLiveRoom.view(query.roomId, query.memberId) } returns LiveView(sharing, null, 0, 0, participants)
     }
 }

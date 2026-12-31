@@ -1,6 +1,7 @@
 package com.klmin.eodiya.chat.domain
 
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.error.ForbiddenException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -22,5 +23,20 @@ class ChatMessageTest {
         assertThat(send("가".repeat(1000)).text).hasSize(1000)
     }
 
-    private fun send(text: String) = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 1, UUID.randomUUID(), text, Instant.EPOCH)
+    @Test
+    fun onlyTheSenderDeletesAndNothingOfTheTextRemains() {
+        val message = send("비밀이야기")
+        assertThatThrownBy { message.delete(UUID.randomUUID()) }.isInstanceOf(ForbiddenException::class.java)
+
+        val deleted = message.delete(sender)
+
+        assertThat(deleted.deleted).isTrue()
+        assertThat(deleted.text).isEmpty()
+        assertThat(deleted.seq).isEqualTo(message.seq)
+        assertThat(deleted.delete(sender)).isSameAs(deleted)
+    }
+
+    private val sender = UUID.randomUUID()
+
+    private fun send(text: String) = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 1, sender, text, Instant.EPOCH)
 }

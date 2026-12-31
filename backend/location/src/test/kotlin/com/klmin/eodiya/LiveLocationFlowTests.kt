@@ -201,7 +201,7 @@ class LiveLocationFlowTests {
                 Callable {
                     var leaked = 0
                     while (!done.get()) {
-                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), emptyList(), latestMessageSeq = 0, now).viewedBy(last)!!
+                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), emptyList(), latestMessageSeq = 0, deletedMessageCount = 0, now).viewedBy(last)!!
                         if (view.participants.first().location != null) leaked++
                     }
                     leaked
@@ -354,6 +354,12 @@ class LiveLocationFlowTests {
 
         val signal = socket.await { it["latestMessageSeq"].asLong() == 1L }
         assertThat(signal.toString()).doesNotContain("어디야")
+
+        // 지우면 번호는 그대로이고 지운 수가 늘어난다
+        roomService.rooms.getValue(UUID.fromString(roomId)).deletedMessageCount.incrementAndGet()
+        publish("eodiya.chat", "message-deleted.v1", EventExamples.messageDeleted(UUID.fromString(roomId)))
+
+        socket.await { it["deletedMessageCount"].asLong() == 1L && it["latestMessageSeq"].asLong() == 1L }
     }
 
     @Test

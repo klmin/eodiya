@@ -102,8 +102,8 @@ class LiveLocationService(
 
     // 참여자 목록은 매번 방의 주인에게 묻는다. 공유 상태가 남아 있어도 방을 나간 사람은 여기서 빠진다
     override fun snapshot(roomId: UUID): LiveRoom {
-        val (participants, blocks, latestMessageSeq) = roomPort.getPresence(roomId)
-        return LiveRoom(liveLocationPort.findParticipants(roomId, participants), blocks, latestMessageSeq, clock.instant())
+        val (participants, blocks, latestMessageSeq, deletedMessageCount) = roomPort.getPresence(roomId)
+        return LiveRoom(liveLocationPort.findParticipants(roomId, participants), blocks, latestMessageSeq, deletedMessageCount, clock.instant())
     }
 
     override fun changed(roomId: UUID) = notifyLiveRoomPort.changed(roomId)

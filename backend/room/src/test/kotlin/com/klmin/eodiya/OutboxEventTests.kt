@@ -1,5 +1,6 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.outbox.Outbox
@@ -64,6 +65,9 @@ class OutboxEventTests {
     @Autowired
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
+    @Autowired
+    private lateinit var deleteMessageUseCase: DeleteMessageUseCase
+
     private lateinit var wal: WalEvents
 
     @BeforeEach
@@ -96,6 +100,17 @@ class OutboxEventTests {
         sendMessageUseCase.send(SendMessageCommand(room.id, owner, "가".repeat(99) + "😀 뒷부분"))
 
         assertThat(wal.take("message-sent.v1").map { it["preview"].asString() }).containsExactly("가".repeat(99))
+    }
+
+    @Test
+    fun announcesDeletionOnceWithoutTheText() {
+        val owner = testMembers.signUp("방장")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "어디야?"))
+
+        repeat(2) { deleteMessageUseCase.delete(room.id, 1, owner) }
+
+        assertThat(wal.take("message-deleted.v1")).containsExactly(jsonMapper.readTree(EventExamples.messageDeleted(room.id, seq = 1)))
     }
 
     @Test

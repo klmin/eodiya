@@ -15,11 +15,11 @@ class InternalRoomController(private val getPresenceUseCase: GetPresenceUseCase)
 
     @GetMapping("/internal/rooms/{roomId}/presence")
     fun presence(@PathVariable roomId: UUID): PresenceResponse = with(getPresenceUseCase.getPresence(roomId)) {
-        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, blocks.map { BlockResponse(it.blockerId, it.blockedId) }, latestMessageSeq)
+        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, blocks.map { BlockResponse(it.blockerId, it.blockedId) }, latestMessageSeq, deletedMessageCount)
     }
 }
 
-data class PresenceResponse(val participants: List<PresentResponse>, val blocks: List<BlockResponse>, val latestMessageSeq: Long)
+data class PresenceResponse(val participants: List<PresentResponse>, val blocks: List<BlockResponse>, val latestMessageSeq: Long, val deletedMessageCount: Long)
 
 data class BlockResponse(val blockerId: UUID, val blockedId: UUID)
 

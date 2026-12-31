@@ -32,6 +32,7 @@ data class LiveRoomResponse(
     @field:Schema(requiredMode = REQUIRED, description = "내가 이 방에서 공유 중인지") val sharing: Boolean,
     @field:Schema(types = ["string", "null"], format = "date-time") val sharingExpiresAt: Instant?,
     @field:Schema(requiredMode = REQUIRED, description = "방의 마지막 메시지 번호. 없으면 0") val latestMessageSeq: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다") val deletedMessageCount: Long,
     @field:Schema(requiredMode = REQUIRED) val participants: List<LiveParticipantResponse>,
 ) {
     companion object {
@@ -39,6 +40,7 @@ data class LiveRoomResponse(
             view.sharing,
             view.sharingExpiresAt,
             view.latestMessageSeq,
+            view.deletedMessageCount,
             view.participants.map { LiveParticipantResponse(it.memberId, it.sharing, it.location?.let(LocationResponse::from), it.blocked) },
         )
     }

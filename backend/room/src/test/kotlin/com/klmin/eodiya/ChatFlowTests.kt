@@ -32,6 +32,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
@@ -198,6 +199,62 @@ class ChatFlowTests {
     }
 
     @Test
+    fun deletingKeepsThePlaceButNotTheText() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, owner, "비밀이야기")
+        send(room, friend, "응")
+
+        assertThat(delete(room.id, friend, 1)).isEqualTo(403)
+        repeat(2) { assertThat(delete(room.id, owner, 1)).isEqualTo(204) }
+
+        val seen = list(room, friend)
+        assertThat(seen.messages.map { it.message.seq to it.message.deleted }).containsExactly(1L to true, 2L to false)
+        assertThat(seen.messages.map { it.message.text }).containsExactly("", "응")
+        assertThat(seen.deletedMessageCount).isEqualTo(1)
+        assertThat(getPresenceUseCase.getPresence(room.id).deletedMessageCount).isEqualTo(1)
+        assertThat(jdbcClient.sql("select text from chat_messages where room_id = ? and seq = 1").param(room.id).query(String::class.java).single()).isEmpty()
+        assertThat(send(room, friend, "다음").message.seq).isEqualTo(3)
+    }
+
+    @Test
+    fun deletesOnlyMessagesTheMemberCanSee() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, friend, "나가기 전")
+
+        assertThat(delete(room.id, owner, 9)).isEqualTo(404)
+        assertThat(delete(room.id, member(), 1)).isEqualTo(404)
+        leaveRoomUseCase.leave(room.id, friend)
+        assertThat(delete(room.id, friend, 1)).isEqualTo(404)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        assertThat(delete(room.id, friend, 1)).isEqualTo(404)
+        assertThat(texts(room, owner)).containsExactly("나가기 전")
+    }
+
+    // 지운 수가 빠지면 열려 있는 화면이 지운 것을 모르고, 번호가 겹치면 메시지를 잃는다
+    @Test
+    fun deletingWhileOthersSendLosesNothing() {
+        val owner = member()
+        val room = room(owner)
+        repeat(20) { send(room, owner, "x") }
+        Executors.newFixedThreadPool(SENDERS * 2).use { pool ->
+            val deleting = (1L..20).map { seq -> pool.submit { delete(room.id, owner, seq) } }
+            val sending = (1..20).map { pool.submit { send(room, owner, "y") } }
+            (deleting + sending).forEach { it.get(30, TimeUnit.SECONDS) }
+        }
+
+        val seen = list(room, owner)
+        assertThat(seen.seqs()).isEqualTo((1L..40).toList())
+        assertThat(seen.messages.map { it.message.text }).isEqualTo(List(20) { "" } + List(20) { "y" })
+        assertThat(seen.deletedMessageCount).isEqualTo(20)
+    }
+
+    @Test
     fun deletingTheRoomDeletesItsMessages() {
         val owner = member()
         val room = room(owner)
@@ -243,6 +300,11 @@ class ChatFlowTests {
         with(csrf())
         contentType = MediaType.APPLICATION_JSON
         content = json
+    }.andReturn().response.status
+
+    private fun delete(roomId: UUID, member: UUID, seq: Long): Int = mockMvc.delete("/api/rooms/$roomId/messages/$seq") {
+        with(login(member))
+        with(csrf())
     }.andReturn().response.status
 
     private fun markRead(roomId: UUID, member: UUID, seq: Long): Int = mockMvc.put("/api/rooms/$roomId/messages/read") {

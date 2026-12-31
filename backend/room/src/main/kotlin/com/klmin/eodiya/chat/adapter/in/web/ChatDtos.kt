@@ -25,21 +25,25 @@ data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED) val senderNickname: String,
     @field:Schema(requiredMode = REQUIRED) val text: String,
     @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 메시지. 내용은 비어 있다") val blocked: Boolean,
+    @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
     @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
 ) {
     override fun toString() = "MessageResponse(seq=$seq)"
 
     companion object {
-        fun from(result: MessageResult) = with(result.message) { MessageResponse(seq, senderId, result.senderNickname, if (result.blocked) "" else text, result.blocked, sentAt) }
+        fun from(result: MessageResult) = with(result.message) {
+            MessageResponse(seq, senderId, result.senderNickname, if (result.blocked) "" else text, result.blocked, deleted, sentAt)
+        }
     }
 }
 
 data class MessageListResponse(
     @field:Schema(requiredMode = REQUIRED, description = "오래된 것부터") val messages: List<MessageResponse>,
     @field:Schema(types = ["integer", "null"], format = "int64", description = "같은 방향으로 더 있으면 다음에 넘길 값") val nextCursor: Long?,
+    @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다") val deletedMessageCount: Long,
 ) {
     companion object {
-        fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor)
+        fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor, result.deletedMessageCount)
     }
 }
 

@@ -19,6 +19,7 @@ class Room private constructor(
     val inviteCode: InviteCode,
     val participants: List<Participant>,
     val lastMessageSeq: Long,
+    val deletedMessageCount: Long,
     val createdAt: Instant,
 ) {
     fun hasParticipant(memberId: UUID): Boolean = participants.any { it.memberId == memberId }
@@ -34,6 +35,9 @@ class Room private constructor(
 
     /** 다음 메시지의 번호를 매긴다. 번호는 바뀐 방의 lastMessageSeq 다. */
     fun nextMessage(): Room = with(lastMessageSeq = lastMessageSeq + 1)
+
+    /** 메시지 하나를 지웠다. 번호는 그대로라, 열려 있는 화면은 이 수로 알아챈다. */
+    fun messageDeleted(): Room = with(deletedMessageCount = deletedMessageCount + 1)
 
     /** 볼 수 있는 메시지 가운데 readSeq 뒤의 것. 방을 읽은 뒤에 readSeq 를 읽어 더 클 수도 있다. */
     fun unreadCount(memberId: UUID, readSeq: Long): Long {
@@ -73,7 +77,8 @@ class Room private constructor(
         inviteCode: InviteCode = this.inviteCode,
         participants: List<Participant> = this.participants,
         lastMessageSeq: Long = this.lastMessageSeq,
-    ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, createdAt)
+        deletedMessageCount: Long = this.deletedMessageCount,
+    ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, createdAt)
 
     companion object {
         const val NAME_MAX_LENGTH = 50
@@ -84,7 +89,7 @@ class Room private constructor(
             if (trimmed.isEmpty() || trimmed.length > NAME_MAX_LENGTH) {
                 throw DomainValidationException("방 이름은 1~${NAME_MAX_LENGTH}자여야 합니다.")
             }
-            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, now)
+            return Room(id, trimmed, ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, 0, now)
         }
 
         fun restore(
@@ -94,7 +99,8 @@ class Room private constructor(
             inviteCode: InviteCode,
             participants: List<Participant>,
             lastMessageSeq: Long,
+            deletedMessageCount: Long,
             createdAt: Instant,
-        ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, createdAt)
+        ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, createdAt)
     }
 }

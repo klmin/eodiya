@@ -57,6 +57,7 @@ class InternalApiTests {
         assertThat(presence(room.id)).isEqualTo(presence)
         assertThat(presence["participants"].last()["joinedAt"].asString()).startsWith("$joinedAt".substringBefore("."))
         assertThat(presence["latestMessageSeq"].asLong()).isEqualTo(1)
+        assertThat(presence["deletedMessageCount"].asLong()).isZero()
         assertThat(presence(UUID.randomUUID())["participants"]).isEmpty()
     }
 

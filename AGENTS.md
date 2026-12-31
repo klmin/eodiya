@@ -74,6 +74,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 
 - 메시지는 그 방의 참여자에게만, 들어온 뒤의 것(`seq > joined_seq`)만 보낸다. 서버가 조회할 때마다 확인한다
 - 차단한 사람의 메시지는 내용을 비워 보내고 알림을 보내지 않는다. 자리는 남겨 번호가 이어지게 한다
+- 지운 메시지는 내용을 비우고 자리(`seq`)를 남긴다. 지울 때 방의 `deleted_message_count` 를 같이 올려야 열린 화면이 알아챈다 (ADR 0014)
 - 메시지 내용을 로그·예외 메시지·WebSocket 신호에 싣지 않는다. 푸시 알림에는 받는 브라우저만 풀 수 있게 암호화해서 싣는다
 - 안 읽은 수는 메시지를 세지 않고 `last_message_seq - greatest(joined_seq, read_seq)` 로 구한다
 - `seq` 는 방 행을 잠근 뒤에만 매긴다. 잠그지 않으면 이어 읽는 쪽이 메시지를 건너뛴다
