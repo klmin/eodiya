@@ -100,6 +100,9 @@ test("서로 켠 동안에만 위치가 보인다", async ({ browser }) => {
   await owner.getByRole("button", { name: "목적지 정하기" }).click();
   await map.click();
   await expect(map.getByText("🏁 목적지")).toBeVisible();
+  // 도착 예정은 누를 때만 방에 알린다
+  await owner.getByRole("button", { name: "걸어서 5분쯤" }).click();
+  await expect(friend.getByRole("log")).toContainText("쯤 도착할 것 같아요. (걸어서)");
   await ownerContext.setGeolocation({ latitude: 37.4992, longitude: 127.0276 });
   await expect(friend.getByRole("log")).toContainText("도착했어요", { timeout: 15_000 });
   await expect(map).toBeHidden();
