@@ -30,7 +30,7 @@ export function WithdrawForm() {
     <form action={formAction} className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         모든 방에서 나가고 위치 공유가 꺼져요. 이메일과 닉네임은 지워지고, 보낸 메시지는 방에
-        “탈퇴한 회원” 이름으로 남아요.
+        “탈퇴한 회원” 이름으로 남아요. 지우고 싶은 메시지는 탈퇴하기 전에 방에서 지워 주세요.
       </p>
       <Field label="비밀번호" name="password" type="password" autoComplete="current-password" />
       <FormError message={state.error} />

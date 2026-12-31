@@ -202,6 +202,11 @@ export interface components {
              * @description 방의 마지막 메시지 번호. 없으면 0
              */
             latestMessageSeq: number;
+            /**
+             * Format: int64
+             * @description 방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다
+             */
+            deletedMessageCount: number;
             participants: components["schemas"]["LiveParticipantResponse"][];
         };
         LocationResponse: {

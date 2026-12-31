@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/messages/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/participants/{participantId}": {
         parameters: {
             query?: never;
@@ -222,6 +238,8 @@ export interface components {
             text: string;
             /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
             blocked: boolean;
+            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
+            deleted: boolean;
             /** Format: date-time */
             sentAt: string;
         };
@@ -247,6 +265,11 @@ export interface components {
              * @description 같은 방향으로 더 있으면 다음에 넘길 값
              */
             nextCursor?: number | null;
+            /**
+             * Format: int64
+             * @description 이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다
+             */
+            deletedMessageCount: number;
         };
         BlockedListResponse: {
             members: components["schemas"]["BlockedMemberResponse"][];
@@ -564,6 +587,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationResponse"];
                 };
+            };
+        };
+    };
+    deleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

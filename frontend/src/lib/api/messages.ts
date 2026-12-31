@@ -18,6 +18,10 @@ export function listMessages(
   return request<MessagePage>([messagesPath(roomId), ...query].join("?"));
 }
 
+export function deleteMessage(roomId: string, seq: number): Promise<void> {
+  return request<void>(`${messagesPath(roomId)}/${seq}`, { method: "DELETE" });
+}
+
 export function markRead(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/read`, {
     method: "PUT",

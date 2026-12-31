@@ -1,9 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
-import type { Message } from "@/lib/api/messages";
+import { deleteMessage, type Message } from "@/lib/api/messages";
 
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
@@ -36,8 +37,22 @@ export function ChatSection({
 
   useEffect(() => {
     // 번호가 그대로여도 부른다. 앞에서 읽기에 실패했으면 다음 소식에서 다시 읽는다
-    void feed.sync(live?.latestMessageSeq);
+    void feed.sync(live?.latestMessageSeq, live?.deletedMessageCount);
   }, [feed, live]);
+
+  const remove = useMutation({
+    mutationFn: (seq: number) => deleteMessage(roomId, seq),
+    onSuccess: (_, seq) => feed.erase(seq),
+  });
+
+  function confirmRemove(seq: number) {
+    if (
+      window.confirm(
+        "이 메시지를 모두에게서 지울까요? 되돌릴 수 없고, 이미 간 알림은 남을 수 있어요.",
+      )
+    )
+      remove.mutate(seq);
+  }
 
   return (
     <section className="flex flex-col gap-3">
@@ -57,7 +72,13 @@ export function ChatSection({
           )}
           <ol role="log" aria-label="대화" className="flex flex-col gap-3">
             {messages.map((message) => (
-              <MessageItem key={message.seq} message={message} isMine={message.senderId === myId} />
+              <MessageItem
+                key={message.seq}
+                message={message}
+                isMine={message.senderId === myId}
+                deleting={remove.isPending}
+                onDelete={() => confirmRemove(message.seq)}
+              />
             ))}
           </ol>
         </div>
@@ -72,12 +93,32 @@ export function ChatSection({
           </Button>
         </div>
       )}
+      {remove.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(remove.error, "지우지 못했습니다. 다시 시도해 주세요.")}
+        </p>
+      )}
       <MessageForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
     </section>
   );
 }
 
-function MessageItem({ message, isMine }: { message: Message; isMine: boolean }) {
+function MessageItem({
+  message,
+  isMine,
+  deleting,
+  onDelete,
+}: {
+  message: Message;
+  isMine: boolean;
+  deleting: boolean;
+  onDelete: () => void;
+}) {
+  const notice = message.blocked
+    ? "차단한 사람의 메시지예요."
+    : message.deleted
+      ? "지운 메시지예요."
+      : null;
   return (
     <li className={`flex flex-col gap-1 ${isMine ? "items-end" : "items-start"}`}>
       <span className="text-xs text-muted-foreground">
@@ -86,10 +127,20 @@ function MessageItem({ message, isMine }: { message: Message; isMine: boolean })
       <p
         className={`max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
           isMine ? "bg-primary text-primary-foreground" : "bg-muted"
-        } ${message.blocked ? "text-muted-foreground italic" : ""}`}
+        } ${notice ? "italic opacity-70" : ""}`}
       >
-        {message.blocked ? "차단한 사람의 메시지예요." : message.text}
+        {notice ?? message.text}
       </p>
+      {isMine && !notice && (
+        <button
+          type="button"
+          className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
+          disabled={deleting}
+          onClick={onDelete}
+        >
+          지우기
+        </button>
+      )}
     </li>
   );
 }

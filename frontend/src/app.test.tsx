@@ -404,6 +404,33 @@ describe("대화", () => {
     expect(screen.queryByText("어디야")).toBeNull();
   });
 
+  it("내 메시지만 지울 수 있고, 지우면 자리만 남는다", async () => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [message(1, FRIEND, "어디야"), message(2, ME.id, "잘못 보냄")],
+          deletedMessageCount: 0,
+        }),
+      [`DELETE ${MESSAGES}/2`]: () => new Response(null, { status: 204 }),
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const button = await screen.findByRole("button", { name: "지우기" });
+
+    await userEvent.click(button);
+    expect(screen.getByText("잘못 보냄")).toBeInTheDocument();
+    await userEvent.click(button);
+
+    expect(await screen.findByText("지운 메시지예요.")).toBeInTheDocument();
+    expect(screen.queryByText("잘못 보냄")).toBeNull();
+    expect(screen.queryByRole("button", { name: "지우기" })).toBeNull();
+    expect(screen.getByText("어디야")).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(1);
+  });
+
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
     let fail = true;
     const fetchMock = stubApi({

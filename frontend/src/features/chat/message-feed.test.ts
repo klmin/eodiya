@@ -7,17 +7,25 @@ import { MessageFeed } from "./message-feed";
 vi.mock("@/lib/api/messages", () => ({ listMessages: vi.fn() }));
 const list = vi.mocked(listMessages);
 
-const page = (seqs: number[], nextCursor: number | null = null): MessagePage => ({
+const page = (
+  seqs: number[],
+  nextCursor: number | null = null,
+  deleted: number[] = [],
+  deletedMessageCount = deleted.length,
+): MessagePage => ({
   messages: seqs.map((seq) => ({
     seq,
     senderId: "a",
     senderNickname: "민",
     blocked: false,
-    text: `${seq}`,
+    deleted: deleted.includes(seq),
+    text: deleted.includes(seq) ? "" : `${seq}`,
     sentAt: "2026-12-30T00:00:00Z",
   })),
   nextCursor,
+  deletedMessageCount,
 });
+const texts = (feed: MessageFeed) => feed.getState().messages.map((m) => m.text);
 const seqs = (feed: MessageFeed) => feed.getState().messages.map((m) => m.seq);
 
 beforeEach(() => {
@@ -80,6 +88,57 @@ describe("MessageFeed", () => {
     list.mockResolvedValueOnce(page([2, 3]));
     await feed.sync(3);
     expect(seqs(feed)).toEqual([1, 2, 3]);
+    expect(feed.getState().error).toBeNull();
+  });
+
+  it("지운 수가 늘면 읽어 둔 만큼 다시 읽어 비우고, 그대로면 읽지 않는다", async () => {
+    const feed = new MessageFeed("r");
+    list.mockResolvedValueOnce(page([3, 4], 3));
+    await feed.sync(4, 0);
+    list.mockResolvedValueOnce(page([1, 2]));
+    await feed.loadOlder();
+    list.mockReset();
+
+    list
+      .mockResolvedValueOnce(page([3, 4], 3, [], 1))
+      .mockResolvedValueOnce(page([1, 2], null, [2]));
+    await feed.sync(4, 1);
+    await feed.sync(4, 1);
+
+    expect(texts(feed)).toEqual(["1", "", "3", "4"]);
+    expect(list.mock.calls.map(([, cursor]) => cursor)).toEqual([{ before: 5 }, { before: 3 }]);
+  });
+
+  it("다시 읽는 사이에 붙은 지난 대화에서도 지운 것을 비운다", async () => {
+    const feed = new MessageFeed("r");
+    list.mockResolvedValueOnce(page([3, 4], 3));
+    await feed.sync(4, 0);
+
+    let respondOlder!: (page: MessagePage) => void;
+    list.mockReturnValueOnce(new Promise((resolve) => (respondOlder = resolve)));
+    const older = feed.loadOlder();
+    list.mockResolvedValueOnce(page([3, 4], 3, [], 1));
+    await feed.sync(4, 1);
+    // 지우기 전에 읽힌 답이 늦게 왔다
+    list.mockResolvedValueOnce(page([3, 4], 3, [], 1));
+    list.mockResolvedValueOnce(page([1, 2], null, [1]));
+    respondOlder(page([1, 2]));
+    await older;
+
+    await vi.waitFor(() => expect(texts(feed)).toEqual(["", "2", "3", "4"]));
+  });
+
+  it("지운 것을 읽다 실패하면 다음 신호에서 다시 읽는다", async () => {
+    const feed = new MessageFeed("r");
+    list.mockResolvedValueOnce(page([1]));
+    await feed.sync(1, 0);
+    list.mockRejectedValueOnce(new Error("끊김"));
+    await feed.sync(1, 1);
+    expect(feed.getState().error).not.toBeNull();
+
+    list.mockResolvedValueOnce(page([1], null, [1]));
+    await feed.sync(1, 1);
+    expect(texts(feed)).toEqual([""]);
     expect(feed.getState().error).toBeNull();
   });
 });

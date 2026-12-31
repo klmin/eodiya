@@ -120,6 +120,16 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(friend.getByRole("log")).toContainText("다 왔어");
   await expect(friend.getByRole("log")).not.toContainText("혼잣말");
 
+  // 지우면 친구의 열린 화면에서도 사라진다
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "다 왔어" })
+    .getByRole("button", { name: "지우기" })
+    .click();
+  await expect(friend.getByRole("log")).toContainText("지운 메시지예요.");
+  await expect(friend.getByRole("log")).not.toContainText("다 왔어");
+
   await friend.getByRole("link", { name: "← 내 방" }).click();
   await expect(friend.getByRole("link", { name: "가족" })).toBeVisible();
   await expect(friend.getByRole("img", { name: /안 읽은 메시지/ })).toBeHidden();
