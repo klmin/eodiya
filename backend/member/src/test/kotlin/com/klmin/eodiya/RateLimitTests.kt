@@ -32,7 +32,7 @@ class RateLimitTests {
 
     @Test
     fun blocksLoginPerAddressAndTellsWhenToRetry() {
-        repeat(30) { assertThat(login("203.0.113.7").statusCode()).isEqualTo(401) }
+        repeat(60) { assertThat(login("203.0.113.7").statusCode()).isEqualTo(200) }
 
         val blocked = login("203.0.113.7")
         assertThat(blocked.statusCode()).isEqualTo(429)
@@ -41,23 +41,23 @@ class RateLimitTests {
         assertThat(blocked.body()).contains("요청이 너무 많습니다")
         // 앞에 다른 주소를 지어내도 프록시가 마지막에 적은 주소로 센다
         assertThat(login("198.51.100.1, 203.0.113.7").statusCode()).isEqualTo(429)
-        assertThat(login("203.0.113.8").statusCode()).isEqualTo(401)
+        assertThat(login("203.0.113.8").statusCode()).isEqualTo(200)
     }
 
     @Test
     fun countsIpv6ByNetwork() {
-        repeat(30) { login("2001:db8:1:1::${it + 1}") }
+        repeat(60) { login("2001:db8:1:1::${it + 1}") }
 
         assertThat(login("2001:db8:1:1::ffff").statusCode()).isEqualTo(429)
-        assertThat(login("2001:db8:1:2::1").statusCode()).isEqualTo(401)
+        assertThat(login("2001:db8:1:2::1").statusCode()).isEqualTo(200)
     }
 
     @Test
     fun toleratesAddressesWithPortAndGarbage() {
-        repeat(30) { assertThat(login("203.0.113.20:${5000 + it}").statusCode()).isEqualTo(401) }
+        repeat(60) { assertThat(login("203.0.113.20:${5000 + it}").statusCode()).isEqualTo(200) }
         assertThat(login("203.0.113.20:9999").statusCode()).isEqualTo(429)
 
-        repeat(30) { assertThat(login("garbage$it").statusCode()).isEqualTo(401) }
+        repeat(60) { assertThat(login("garbage$it").statusCode()).isEqualTo(200) }
         assertThat(login("garbage").statusCode()).isEqualTo(429)
     }
 
@@ -79,8 +79,7 @@ class RateLimitTests {
             .header("X-Forwarded-For", forwardedFor)
             .header("Cookie", "XSRF-TOKEN=t")
             .header("X-XSRF-TOKEN", "t")
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString("""{"email":"nobody@example.com","password":"wrong-password"}"""))
+            .POST(HttpRequest.BodyPublishers.noBody())
             .build(),
         HttpResponse.BodyHandlers.ofString(),
     )

@@ -2,11 +2,12 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { goTo } from "@/lib/go-to";
 import { renderWithQuery } from "@/test/render";
 
 import { App } from "./app";
 
-const ME = { id: "019b0000-0000-7000-8000-000000000001", email: "a@b.c", nickname: "민" };
+const ME = { id: "019b0000-0000-7000-8000-000000000001", nickname: "민" };
 const FRIEND = "019b0000-0000-7000-8000-000000000002";
 const ROOM_ID = "019b0000-0000-7000-8000-0000000000aa";
 const CODE = "abcdefghijklmnopqrstuv";
@@ -37,6 +38,7 @@ const loggedIn = {
 const guest = { "GET /api/me": () => Response.json({}, { status: 401 }) };
 const path = () => screen.getByTestId("location").textContent;
 
+vi.mock("@/lib/go-to", () => ({ goTo: vi.fn() }));
 vi.mock("@/features/location/room-map", () => ({
   default: ({ people }: { people: { name: string }[] }) => (
     <div data-testid="map">{people.map((p) => p.name).join()}</div>
@@ -59,6 +61,8 @@ class FakeSocket {
 beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   document.cookie = "XSRF-TOKEN=t";
+  sessionStorage.clear();
+  vi.mocked(goTo).mockClear();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -126,112 +130,55 @@ describe("위치 공유가 이어지는 조건", () => {
 });
 
 describe("App 경로", () => {
-  it("로그인하지 않고 초대 링크를 열면 로그인한 뒤 초대 화면으로 돌아온다", async () => {
+  it("로그인 서버에 다녀오면 원래 열려던 초대 화면으로 돌아온다", async () => {
+    let me = guest["GET /api/me"];
     stubApi({
-      ...guest,
-      "POST /api/session": () => Response.json(ME),
+      "GET /api/me": () => me(),
+      "GET /api/me/sharings": () => Response.json({ sharings: [] }),
+      "POST /api/session": () => Response.json({ url: "https://auth.example/authorize" }),
       [`GET /api/invitations/${CODE}`]: () =>
         Response.json({ roomName: "우리 가족", ownerNickname: "친구", participantCount: 1 }),
     });
-    renderWithQuery(<App />, { route: `/join/${CODE}` });
+    const { unmount } = renderWithQuery(<App />, { route: `/join/${CODE}` });
+    await userEvent.click(await screen.findByRole("button", { name: "로그인하고 시작하기" }));
+    await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("https://auth.example/authorize"));
+    unmount();
 
-    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
-    await userEvent.type(screen.getByLabelText("비밀번호"), "correct-horse");
-    await userEvent.click(screen.getByRole("button", { name: "로그인" }));
+    me = () => Response.json(ME);
+    renderWithQuery(<App />, { route: "/login" });
 
     expect(await screen.findByRole("heading", { name: "우리 가족" })).toBeInTheDocument();
     expect(path()).toBe(`/join/${CODE}`);
   });
 
-  it("로그인에 실패하면 이메일은 남기고 오류를 보여 준다", async () => {
+  it("로그인하지 못하고 돌아오면 알리고, 다시 눌러도 가려던 곳을 잊지 않는다", async () => {
+    sessionStorage.setItem("login.next", `/join/${CODE}`);
     stubApi({
       ...guest,
-      "POST /api/session": () =>
-        Response.json({ detail: "이메일이나 비밀번호가 맞지 않습니다." }, { status: 401 }),
+      "POST /api/session": () => Response.json({ detail: "연결할 수 없습니다." }, { status: 503 }),
     });
-    renderWithQuery(<App />, { route: "/login" });
+    renderWithQuery(<App />, { route: "/login?error" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("로그인하지 못했어요");
 
-    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
-    await userEvent.type(screen.getByLabelText("비밀번호"), "wrong");
-    await userEvent.click(screen.getByRole("button", { name: "로그인" }));
+    await userEvent.click(screen.getByRole("button", { name: "로그인하고 시작하기" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("맞지 않습니다");
-    expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
+    expect(await screen.findByText("연결할 수 없습니다.")).toBeInTheDocument();
+    expect(goTo).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("login.next")).toBe(`/join/${CODE}`);
   });
 
-  const getCode = async (route: string) => {
-    renderWithQuery(<App />, { route });
-    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
-    await userEvent.click(screen.getByRole("button", { name: "인증 코드 받기" }));
-    await userEvent.type(await screen.findByLabelText("인증 코드"), "12345678");
-  };
-  const sent = (fetchMock: ReturnType<typeof stubApi>, url: string) =>
-    JSON.parse(
-      String(fetchMock.mock.calls.find(([called]) => called === url)?.[1]?.body),
-    ) as object;
-  const noContent = () => new Response(null, { status: 204 });
-
-  it("가입한 뒤 자동 로그인만 실패하면 가입은 끝났다고 알린다", async () => {
-    const fetchMock = stubApi({
-      ...guest,
-      "POST /api/email-codes": noContent,
-      "POST /api/members": () => Response.json(ME, { status: 201 }),
-      "POST /api/session": () =>
-        Response.json({ detail: "요청이 너무 많습니다." }, { status: 429 }),
-    });
-    await getCode("/signup");
-    await userEvent.type(screen.getByLabelText("닉네임"), "민");
-    await userEvent.type(screen.getByLabelText("비밀번호"), "correct-horse");
-    await userEvent.click(screen.getByRole("button", { name: "가입하고 시작하기" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("가입은 끝났어요");
-    expect(sent(fetchMock, "/api/email-codes")).toEqual({ email: "a@b.c", purpose: "SIGN_UP" });
-    expect(sent(fetchMock, "/api/members")).toEqual({
-      email: "a@b.c",
-      code: "12345678",
-      nickname: "민",
-      password: "correct-horse",
-    });
-  });
-
-  it("코드로 비밀번호를 바꾸면 바로 로그인하고, 코드가 틀리면 쓴 값을 남긴다", async () => {
-    let wrong = true;
-    const fetchMock = stubApi({
-      ...guest,
+  it("로그아웃하면 로그인 서버에서도 로그아웃하러 간다", async () => {
+    stubApi({
+      ...loggedIn,
       "GET /api/rooms": () => Response.json({ rooms: [] }),
-      "GET /api/me/sharings": () => Response.json({ sharings: [] }),
-      "POST /api/email-codes": noContent,
-      "POST /api/password-resets": () =>
-        wrong ? Response.json({ detail: "코드가 틀림" }, { status: 400 }) : noContent(),
-      "POST /api/session": () => Response.json(ME),
+      "DELETE /api/session": () => Response.json({ url: "https://auth.example/logout" }),
     });
-    await getCode("/reset-password");
-    await userEvent.type(screen.getByLabelText("새 비밀번호"), "new-password");
-    await userEvent.click(screen.getByRole("button", { name: "비밀번호 바꾸기" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("코드가 틀림");
-    expect(screen.getByLabelText("인증 코드")).toHaveValue("12345678");
+    renderWithQuery(<App />);
 
-    wrong = false;
-    await userEvent.type(screen.getByLabelText("새 비밀번호"), "new-password");
-    await userEvent.click(screen.getByRole("button", { name: "비밀번호 바꾸기" }));
+    await userEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
 
-    await vi.waitFor(() => expect(path()).toBe("/"));
-    expect(sent(fetchMock, "/api/password-resets")).toEqual({
-      email: "a@b.c",
-      code: "12345678",
-      newPassword: "new-password",
-    });
-  });
-
-  it("이미 받은 코드는 새로 요청하지 않고 입력한다", async () => {
-    const fetchMock = stubApi(guest);
-    renderWithQuery(<App />, { route: "/reset-password" });
-    await userEvent.type(await screen.findByLabelText("이메일"), "a@b.c");
-    await userEvent.click(screen.getByRole("button", { name: "이미 코드를 받았어요" }));
-
-    expect(await screen.findByLabelText("인증 코드")).toBeInTheDocument();
-    expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
-    expect(fetchMock.mock.calls.some(([url]) => url === "/api/email-codes")).toBe(false);
+    await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith("https://auth.example/logout"));
+    await vi.waitFor(() => expect(path()).toBe("/login"));
   });
 
   it("초대 링크로 들어가면 방 화면으로 간다", async () => {

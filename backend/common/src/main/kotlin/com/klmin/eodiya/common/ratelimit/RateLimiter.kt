@@ -17,11 +17,6 @@ class RateLimiter(private val redis: StringRedisTemplate) {
         ?.takeIf { it > 0 }
         ?.let(Duration::ofMillis)
 
-    /** 쓴 것을 하나 되돌린다. */
-    fun giveBack(key: String) {
-        redis.execute(GIVE_BACK, listOf("eodiya:rate:$key"))
-    }
-
     private companion object {
         // 세는 것과 만료를 한 번에 한다. 나누면 중간에 끊겼을 때 만료 없는 키가 남아 영영 막힌다
         val USE: RedisScript<Long> = RedisScript.of(
@@ -31,12 +26,6 @@ class RateLimiter(private val redis: StringRedisTemplate) {
             if used <= tonumber(ARGV[1]) then return 0 end
             return math.max(redis.call('PTTL', KEYS[1]), 1)
             """.trimIndent(),
-            Long::class.javaObjectType,
-        )
-
-        // 그사이 만료됐으면 건드리지 않는다. 만료 없는 키가 새로 생기지 않게
-        val GIVE_BACK: RedisScript<Long> = RedisScript.of(
-            "if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end return 0",
             Long::class.javaObjectType,
         )
     }

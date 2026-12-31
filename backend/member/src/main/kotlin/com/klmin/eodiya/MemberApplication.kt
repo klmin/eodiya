@@ -4,7 +4,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
-// 로그인은 member 기능이 직접 한다. 기본 사용자(user)와 임의 비밀번호를 만들지 않게 뺀다
+// 로그인은 로그인 서버가 맡는다. 기본 사용자(user)와 임의 비밀번호를 만들지 않게 뺀다
 @SpringBootApplication(exclude = [UserDetailsServiceAutoConfiguration::class])
 class MemberApplication
 

@@ -71,8 +71,8 @@ class PushService(
     }
 
     private companion object {
-        /** 로그인 세션도 마지막으로 쓴 뒤 이만큼 유지된다 (member 의 spring.session.timeout). */
-        val LOGIN_LIFETIME: Duration = Duration.ofDays(14)
+        /** 로그인도 길어야 이만큼 유지된다 (member 의 LoginSession.LIFETIME). */
+        val LOGIN_LIFETIME: Duration = Duration.ofDays(7)
 
         /** 신원 토큰의 유효 시간(1분)보다 넉넉하게. */
         val LATE_REQUEST: Duration = Duration.ofHours(1)

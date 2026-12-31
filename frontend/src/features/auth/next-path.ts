@@ -9,3 +9,14 @@ export function safeNextPath(value: string | null): string {
 export function withNext(path: string, next: string): string {
   return next === "/" ? path : `${path}?${new URLSearchParams({ next })}`;
 }
+
+// 로그인 서버에 다녀오는 동안 이 탭에 적어 둔다. 로그인할 때마다 새로 적는다
+const NEXT_KEY = "login.next";
+
+export function rememberNext(next: string) {
+  sessionStorage.setItem(NEXT_KEY, next);
+}
+
+export function recallNext(): string {
+  return safeNextPath(sessionStorage.getItem(NEXT_KEY));
+}

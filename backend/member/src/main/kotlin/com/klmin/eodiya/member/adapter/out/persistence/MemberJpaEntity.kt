@@ -9,18 +9,18 @@ import java.util.UUID
 
 @Entity
 @Table(name = "members")
-internal class MemberJpaEntity(id: UUID, email: String, passwordHash: String, nickname: String, createdAt: Instant) {
+internal class MemberJpaEntity(id: UUID, issuer: String?, subject: String?, nickname: String, createdAt: Instant) {
 
     @Id
     var id: UUID = id
         protected set
 
-    @Column(nullable = false, length = 254)
-    var email: String = email
+    @Column(length = 200)
+    var issuer: String? = issuer
         protected set
 
-    @Column(name = "password_hash", nullable = false, length = 200)
-    var passwordHash: String = passwordHash
+    @Column(length = 255)
+    var subject: String? = subject
         protected set
 
     @Column(nullable = false, length = 20)
@@ -35,9 +35,9 @@ internal class MemberJpaEntity(id: UUID, email: String, passwordHash: String, ni
     var withdrawnAt: Instant? = null
         protected set
 
-    fun update(email: String, passwordHash: String, nickname: String, withdrawnAt: Instant?) {
-        this.email = email
-        this.passwordHash = passwordHash
+    fun update(issuer: String?, subject: String?, nickname: String, withdrawnAt: Instant?) {
+        this.issuer = issuer
+        this.subject = subject
         this.nickname = nickname
         this.withdrawnAt = withdrawnAt
     }

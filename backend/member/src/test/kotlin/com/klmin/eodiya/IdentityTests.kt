@@ -1,6 +1,7 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.common.security.Identity
+import com.klmin.eodiya.common.security.SsoClient
 import com.klmin.eodiya.testing.EventExamples
 import com.klmin.eodiya.testing.WalEvents
 import jakarta.servlet.http.Cookie
@@ -13,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
@@ -49,9 +49,17 @@ class IdentityTests {
     @Autowired
     private lateinit var jsonMapper: JsonMapper
 
+    @Autowired
+    private lateinit var fakeSso: FakeSso
+
+    @Autowired
+    private lateinit var sso: SsoClient
+
+    private val browser by lazy { SsoBrowser(mockMvc, fakeSso, sso) }
+
     private lateinit var events: WalEvents
 
-    private val email = "${UUID.randomUUID()}@example.com"
+    private val subject = "${UUID.randomUUID()}"
 
     @BeforeEach
     fun openWal() {
@@ -63,7 +71,7 @@ class IdentityTests {
 
     @Test
     fun turnsTheSessionIntoAnIdentityOtherServicesCanVerify() {
-        val memberId = testMembers.signUp(email = email)
+        val memberId = testMembers.signUp(subject = subject)
         val phone = login()
         val laptop = login()
 
@@ -75,7 +83,7 @@ class IdentityTests {
 
     @Test
     fun checksCsrfForRequestsThatChangeSomething() {
-        testMembers.signUp(email = email)
+        testMembers.signUp(subject = subject)
         val session = login()
 
         mockMvc.get("/internal/identity").andExpect { status { isUnauthorized() } }
@@ -88,7 +96,7 @@ class IdentityTests {
 
     @Test
     fun announcesEveryWayALoginEnds() {
-        val memberId = testMembers.signUp(email = email)
+        val memberId = testMembers.signUp(subject = subject)
 
         val loggedOut = login()
         val replaced = login()
@@ -97,28 +105,19 @@ class IdentityTests {
         mockMvc.delete("/api/session") {
             cookie(loggedOut)
             with(csrf())
-        }.andExpect { status { isNoContent() } }
+        }.andExpect { status { isOk() } }
         val current = login(replaced)
         val currentId = identityOf(current).loginId
         mockMvc.post("/api/me/withdrawal") {
             cookie(current)
             with(csrf())
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"password":"${TestMembers.PASSWORD}"}"""
         }.andExpect { status { isNoContent() } }
 
         val expected = listOf(loggedOutId, replacedId, currentId).map { jsonMapper.readTree(EventExamples.loginEnded(memberId, listOf(it))) }
         assertThat(events.take("login-ended.v1")).containsExactlyElementsOf(expected)
     }
 
-    private fun login(previous: Cookie? = null): Cookie = checkNotNull(
-        mockMvc.post("/api/session") {
-            previous?.let { cookie(it) }
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"email":"$email","password":"${TestMembers.PASSWORD}"}"""
-            with(csrf())
-        }.andReturn().response.getCookie("EODIYA_SESSION"),
-    )
+    private fun login(previous: Cookie? = null): Cookie = browser.login(subject, previous = previous)
 
     private fun identityOf(session: Cookie): Identity {
         val token = mockMvc.get("/internal/identity") { cookie(session) }.andExpect { status { isOk() } }.andReturn().response.contentAsString

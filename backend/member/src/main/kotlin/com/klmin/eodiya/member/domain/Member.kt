@@ -2,42 +2,35 @@ package com.klmin.eodiya.member.domain
 
 import com.klmin.eodiya.common.error.DomainValidationException
 import java.time.Instant
-import java.util.Locale
 import java.util.UUID
 
-/** 회원. 생성은 register(가입) / restore(저장된 회원) 로만 한다. 비밀번호는 해시만 갖는다. */
+/** 회원. 생성은 join(처음 로그인) / restore(저장된 회원) 로만 한다. 탈퇴하면 account 가 없다. */
 class Member private constructor(
     val id: UUID,
-    val email: String,
-    val passwordHash: String,
+    val account: Account?,
     val nickname: String,
     val createdAt: Instant,
     val withdrawnAt: Instant?,
 ) {
-    fun rename(nickname: String) = Member(id, email, passwordHash, validateNickname(nickname), createdAt, withdrawnAt)
+    fun rename(nickname: String) = Member(id, account, validateNickname(nickname), createdAt, withdrawnAt)
 
-    /**
-     * 누구인지 알 수 있는 것을 모두 지운다. 남는 것은 보낸 메시지가 가리키는 id 뿐이다.
-     * 이메일 자리에 넣는 값은 이메일 형식이 아니어서 로그인하거나 비밀번호를 재설정할 수 없고, 쓰던 이메일로는 다시 가입할 수 있다.
-     */
-    fun withdraw(now: Instant) = Member(id, "withdrawn:$id", "", WITHDRAWN_NICKNAME, createdAt, now)
+    /** 누구인지 알 수 있는 것을 모두 지운다. 남는 것은 보낸 메시지가 가리키는 id 뿐이다. */
+    fun withdraw(now: Instant) = Member(id, null, WITHDRAWN_NICKNAME, createdAt, now)
 
     companion object {
-        const val EMAIL_MAX_LENGTH = 254
         const val NICKNAME_MAX_LENGTH = 20
         const val WITHDRAWN_NICKNAME = "탈퇴한 회원"
+        const val DEFAULT_NICKNAME = "새 회원"
 
-        fun register(id: UUID, email: String, passwordHash: String, nickname: String, now: Instant) = Member(id, normalizeEmail(email), passwordHash, validateNickname(nickname), now, null)
+        /** 로그인 서버의 닉네임은 규칙이 다를 수 있다. 맞지 않는다고 로그인을 막지 않고 맞춰서 받는다. 나중에 바꿀 수 있다. */
+        fun join(id: UUID, account: Account, nickname: String?, now: Instant) = Member(id, account, fit(nickname), now, null)
 
-        fun restore(id: UUID, email: String, passwordHash: String, nickname: String, createdAt: Instant, withdrawnAt: Instant? = null) = Member(id, email, passwordHash, nickname, createdAt, withdrawnAt)
+        fun restore(id: UUID, account: Account?, nickname: String, createdAt: Instant, withdrawnAt: Instant? = null) = Member(id, account, nickname, createdAt, withdrawnAt)
 
-        /** 대소문자만 다른 주소로 두 번 가입하지 못하게 소문자로 맞춘다. 로그인할 때도 같은 규칙으로 찾는다. */
-        fun normalizeEmail(email: String): String {
-            val normalized = email.trim().lowercase(Locale.ROOT)
-            if (normalized.length > EMAIL_MAX_LENGTH || !EMAIL.matches(normalized)) {
-                throw DomainValidationException("이메일 형식이 올바르지 않습니다.")
-            }
-            return normalized
+        private fun fit(nickname: String?): String {
+            // 이모지는 두 칸이라 가운데서 잘리면 저장할 수 없는 글자가 남는다
+            val cut = nickname.orEmpty().trim().take(NICKNAME_MAX_LENGTH).dropLastWhile(Char::isHighSurrogate)
+            return cut.trim().ifEmpty { DEFAULT_NICKNAME }
         }
 
         private fun validateNickname(nickname: String): String {
@@ -47,7 +40,5 @@ class Member private constructor(
             }
             return trimmed
         }
-
-        private val EMAIL = Regex("[^@\\s]+@[^@\\s]+")
     }
 }

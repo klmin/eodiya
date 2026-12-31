@@ -15,12 +15,13 @@ spring:
     problemdetails:
       enabled: true
   session:
-    timeout: 14d
+    # 로그인 서버에 다녀오는 동안. 로그인하면 LoginSession.LIFETIME 으로 늘린다
+    timeout: 30m
     data:
       redis:
-        # 비밀번호를 바꾸면 그 회원의 세션을 모두 지울 수 있게 회원별 색인을 둔다
+        # 탈퇴하거나 로그인 서버에서 로그아웃하면 그 회원의 세션을 찾아 지울 수 있게 회원별 색인을 둔다
         repository-type: indexed
-        # 로그인 중에 비밀번호가 바뀌었는지 다시 확인하기 전에 세션이 저장돼 있어야 한다 (MemberController.login)
+        # 로그인 중에 탈퇴했는지 다시 확인하기 전에 세션이 저장돼 있어야 한다 (SsoController)
         flush-mode: immediate
 
 server:
@@ -29,12 +30,12 @@ server:
   forward-headers-strategy: native
   servlet:
     session:
-      timeout: 14d
+      timeout: 30m
       cookie:
         name: EODIYA_SESSION
         http-only: true
         same-site: lax
-        max-age: 14d
+        max-age: 7d
         # 운영은 항상 https 라 기본이 true. 크롬은 http://localhost 에서도 받는다
         secure: ${SESSION_COOKIE_SECURE:true}
 
@@ -77,13 +78,15 @@ eodiya:
   outbox: true
   # 다른 서비스가 /internal 을 부를 때 내는 열쇠. 부르는 쪽과 같은 값. 기본값은 로컬 전용이고, 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다
   internal-api-key: ${INTERNAL_API_KEY:local-only}
-  # 인증 코드 메일. provider: mailpit(로컬, 밖으로 보내지 않음) | resend | ses
-  mail:
-    provider: ${MAIL_PROVIDER:mailpit}
-    from: ${MAIL_FROM:}
-    resend-api-key: ${RESEND_API_KEY:}
-    mailpit-url: ${MAILPIT_URL:http://localhost:8025}
-  # 로그인·가입 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
+  # 로그인 서버 (ADR 0022). 기본값은 compose.yaml 의 가짜 서버이고, 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다
+  sso:
+    issuer: ${SSO_ISSUER:http://localhost:8099/eodiya}
+    client-id: ${SSO_CLIENT_ID:eodiya}
+    # 로그인 서버에 자신을 증명하는 RSA 개인키. PKCS#8 을 base64 로 적은 한 줄. random 이면 뜰 때 만든다(가짜 서버는 확인하지 않는다)
+    client-key: ${SSO_CLIENT_KEY:random}
+    # 브라우저가 보는 이 서비스의 주소. 로그인 서버에 등록한 주소의 앞부분과 같아야 한다
+    site-url: ${SITE_URL:http://localhost:3000}
+  # 로그인 등의 횟수 제한 (@RateLimited). E2E 처럼 한 곳에서 몰아 부를 때만 끈다
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
 

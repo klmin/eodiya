@@ -4,34 +4,39 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 
 | 파일 | 하는 일 |
 |---|---|
-| `stack.yaml` | 서버, 고정 IP, S3, ECR, SES, GitHub Actions 가 맡을 역할 (CloudFormation) |
+| `stack.yaml` | 서버, 고정 IP, S3, ECR, GitHub Actions 가 맡을 역할 (CloudFormation) |
 | `setup.sh` | 위의 것을 만들고 비밀값을 만들어 SSM Parameter Store 에 넣는다 |
 | `../prod/` | 서버에서 도는 compose, Caddy, 배포와 백업 스크립트 |
 | `../../.github/workflows/deploy.yml` | 이미지를 만들어 서버에 배포한다. 사람이 누를 때만 돈다 |
 
 ## 처음 한 번
 
-준비물: AWS 계정(관리자 권한), 메일을 보낼 주소. **만드는 순간부터 요금이 나온다.** 서버를 계속 켜 두면 한 달에 70달러쯤이다.
+준비물: AWS 계정(관리자 권한), DNS 를 바꿀 수 있는 도메인. **만드는 순간부터 요금이 나온다.** 서버를 계속 켜 두면 한 달에 70달러쯤이다.
 
 1. AWS 콘솔에서 리전을 **서울(ap-northeast-2)** 로 바꾸고 CloudShell 을 열어 돌린다. 화면에 남은 일이 나온다
 
    ```bash
-   git clone --depth 1 https://github.com/klmin/eodiya.git && bash eodiya/infra/aws/setup.sh 보내는메일주소
+   git clone --depth 1 https://github.com/klmin/eodiya.git && bash eodiya/infra/aws/setup.sh eodiya.klmin.dev
    ```
 
-2. 그 주소로 온 AWS 메일의 링크를 누른다
+2. DNS 에 A 레코드를 더한다. 값은 화면에 나온 고정 IP 다. Cloudflare 라면 프록시를 끈다(DNS only). 켜면 인증서를 받지 못하고, 접속 주소가 Cloudflare 의 것으로 보여 횟수 제한이 틀어진다
 3. GitHub 저장소의 Settings > Secrets and variables > Actions 에 `AWS_DEPLOY_ROLE_ARN` 을 넣는다
 4. Actions > deploy > Run workflow. 다음부터 배포는 이것만 누른다. 다시 뜨는 몇 분 동안은 접속이 안 된다
 
 만들다 실패해 스택이 `ROLLBACK_COMPLETE` 로 남으면 CloudFormation 콘솔에서 지우고 다시 돌린다.
 
-### 메일 받을 사람 더하기
+### 로그인 서버에 등록하기
 
-SES 는 처음에 **확인한 주소에만** 보낸다(샌드박스). 같이 써 볼 사람의 주소를 등록하면 그 사람에게 확인 메일이 간다. 링크를 눌러야 가입 코드를 받는다.
+로그인은 auth-service(`https://auth.klmin.dev`)가 맡는다 ([ADR 0022](../../docs/adr/0022-sso.md)). 그쪽에 클라이언트 `eodiya` 를 아래 주소로 등록해야 로그인된다. 한 글자라도 다르면 거절된다. 등록하기 전에도 배포는 된다.
 
-```bash
-aws sesv2 create-email-identity --region ap-northeast-2 --email-identity 친구메일주소
-```
+| 등록하는 것 | 값 |
+|---|---|
+| 로그인 뒤 돌아올 주소 | `https://eodiya.klmin.dev/api/login/sso/callback` |
+| 로그아웃 뒤 돌아올 주소 | `https://eodiya.klmin.dev/login` |
+| 공개키(JWKS) | `https://eodiya.klmin.dev/api/login/sso/jwks` |
+| 로그아웃 알림(back-channel) | `https://eodiya.klmin.dev/api/login/sso/logout` |
+
+클라이언트 비밀값은 없다. `private_key_jwt` 로 인증하고, PKCE 를 쓰고, scope 는 `openid` 뿐이다.
 
 ## 값 바꾸기
 
@@ -43,12 +48,9 @@ read -rsp '카카오 REST API 키: ' key && aws ssm put-parameter --region ap-no
 
 `POSTGRES_PASSWORD` 는 이것만으로 바뀌지 않는다. 데이터베이스 안의 비밀번호를 먼저 바꿔야 한다.
 
-## 도메인이 생기면
+## 도메인 바꾸기
 
-1. 도메인의 A 레코드를 고정 IP(스택 출력 `PublicIp`)로 건다
-2. `/eodiya/prod/SITE_HOST` 를 그 도메인으로 바꾸고 다시 배포한다. 인증서는 Caddy 가 받는다
-3. SES 에 도메인을 인증하고 샌드박스 해제를 신청한다. `MAIL_ADDRESS` 를 그 도메인의 주소로 바꾼다
-
+새 도메인의 A 레코드를 걸고, 로그인 서버에 새 주소를 등록하고, `setup.sh` 를 새 도메인으로 다시 돌린 뒤 배포한다. 인증서는 Caddy 가 받는다.
 주소가 바뀌면 로그인, 알림 구독, 예전 초대 링크는 이어지지 않는다. 사람을 많이 부르기 전에 바꾼다.
 
 ## 서버 보기

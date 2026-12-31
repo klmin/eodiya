@@ -8,7 +8,7 @@ import { PushKeeper } from "@/features/push/push-keeper";
 import { getMe, meKey } from "@/lib/api/members";
 
 import { forgetOtherMember } from "./me-cache";
-import { safeNextPath, withNext } from "./next-path";
+import { recallNext, safeNextPath, withNext } from "./next-path";
 
 function useMeQuery() {
   const queryClient = useQueryClient();
@@ -44,5 +44,8 @@ export function GuestOnly() {
   const { data: me, isPending } = useMeQuery();
   const [searchParams] = useSearchParams();
   if (isPending) return <Loading />;
-  return me ? <Navigate to={safeNextPath(searchParams.get("next"))} replace /> : <Outlet />;
+  if (!me) return <Outlet />;
+  // 로그인 서버에서 돌아왔으면 주소에 next 가 없다
+  const next = searchParams.get("next");
+  return <Navigate to={next ? safeNextPath(next) : recallNext()} replace />;
 }

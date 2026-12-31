@@ -26,7 +26,7 @@ Capacitor 로 배포한 웹을 연다. 이유와 한계는 [ADR 0010](../docs/ad
 
 ```bash
 npm run build
-APP_URL=https://배포주소 npx cap sync   # 주소는 이때 앱에 들어간다
+APP_URL=https://배포주소 npx cap sync   # 주소는 이때 앱에 들어간다. 로그인 서버가 다르면 SSO_HOST 도
 npx cap open android                    # 또는 ios (맥, Xcode)
 ```
 
@@ -99,6 +99,7 @@ npm run test:e2e                  # 기본 대상 http://localhost:3000 (E2E_BAS
                                   # 테스트 데이터도 같은 주소의 /api 로 만든다
 ```
 
+로그인은 `compose.yaml` 의 가짜 로그인 서버에서 한다(`e2e/sign-up.ts`). 손으로 볼 때는 아무 이름이나 적으면 된다.
 CI(`.github/workflows/e2e.yml`)도 같은 방식으로 돈다.
 
 ## API 타입

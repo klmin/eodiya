@@ -49,13 +49,12 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SPRING_DATA_REDIS_HOST` | localhost | 불필요 | **필수** | 로그인 세션을 두는 Redis. 로컬은 `bootRun` 이 넣어 준다. 비밀번호가 있으면 `SPRING_DATA_REDIS_PASSWORD` |
 | `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 서비스 사이의 이벤트([events/](../events/README.md)). 닿지 않는 동안의 이벤트는 다시 붙으면 간다 |
 | `SESSION_COOKIE_SECURE` | true | 사파리로 http://localhost 를 보거나, 앱 에뮬레이터에서 http 로 붙을 때만 false | true 유지 | 세션 쿠키를 https 에서만 보낸다 |
-| `MAIL_PROVIDER` | mailpit | - | **필수**: `ses` 또는 `resend` | 인증 코드 메일을 보낼 서비스. `mailpit` 은 밖으로 보내지 않고 http://localhost:8025 에 모아 보여 준다 |
-| `MAIL_FROM` | (없음) | - | **필수** | 보내는 주소. 예: `어디야 <no-reply@example.com>`. SES 나 Resend 에서 도메인을 먼저 인증한다 |
-| `RESEND_API_KEY` | (없음) | - | `resend` 면 **필수 (비밀)** | |
-| `AWS_REGION` | (없음) | - | `ses` 면 필요할 수 있음 | SES 리전. 권한은 키 대신 EC2 인스턴스의 IAM 역할(`ses:SendEmail`)로 준다. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
-| `MAILPIT_URL` | http://localhost:8025 | - | - | `mailpit` 일 때만 |
+| `SSO_ISSUER` | http://localhost:8099/eodiya | - | **필수** | 로그인 서버(OIDC)의 주소. 기본값은 `compose.yaml` 의 가짜 서버. 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다(아래 둘도 같다) |
+| `SSO_CLIENT_ID` | eodiya | - | - | 로그인 서버에 등록한 이름 |
+| `SSO_CLIENT_KEY` | random | - | **필수 (비밀)** | 로그인 서버에 이 서비스임을 증명하는 RSA 개인키. PKCS#8 DER 을 base64 로 적은 한 줄. `random` 이면 뜰 때 만든다. 만드는 법은 `infra/aws/setup.sh` |
+| `SITE_URL` | http://localhost:3000 | 프론트 포트가 다를 때만 | **필수** | 브라우저가 보는 이 서비스의 주소. 로그인하고 돌아올 곳을 정한다. 로그인 서버에 등록한 주소와 같아야 한다 |
 | `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | room 이 `/internal` 을 부를 때 내는 열쇠. room, location 과 같은 값. 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다. 예: `openssl rand -hex 32` |
-| `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인·가입 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
+| `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8090 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8091 | - | 선택 | Actuator(health, prometheus). 외부에 열지 않는다 |
 | `API_DOCS_ENABLED` | true | - | **false 권장** | Swagger UI, `/v3/api-docs` |
@@ -159,7 +158,6 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | `BACKEND_PORT` | 8080 | 호스트에 여는 gateway 포트 |
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
-| `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(메일 확인) 포트 |
 | `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | (없음) | 새 메시지 푸시 알림 (개인키는 비밀) |
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL 의 관리용 데이터베이스. 서비스의 것은 따로 만든다 |
@@ -173,6 +171,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 | 변수 | 기본값 | 설명 |
 |---|---|---|
 | `APP_URL` | (없음, **필수**) | 앱이 여는 웹 주소. `http://` 는 개발할 때만 쓴다 |
+| `SSO_HOST` | auth.klmin.dev | 앱 안에서 열 로그인 서버의 호스트. 다른 주소는 앱 밖의 브라우저로 열린다 |
 
 ## 모니터링 스택 (infra/observability)
 
@@ -185,7 +184,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | gateway: `MEMBER_URL`, `ROOM_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `ROOM_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `VAPID_*`. room: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `INTERNAL_API_KEY`, `PHOTO_BUCKET`. member: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | gateway: `MEMBER_URL`, `ROOM_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `ROOM_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `VAPID_*`. room: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `INTERNAL_API_KEY`, `PHOTO_BUCKET`. member: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `SSO_ISSUER`, `SSO_CLIENT_KEY`, `SITE_URL`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 
