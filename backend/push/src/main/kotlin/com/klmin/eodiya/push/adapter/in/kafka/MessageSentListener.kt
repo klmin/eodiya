@@ -16,7 +16,7 @@ class MessageSentListener(private val notifyMessageUseCase: NotifyMessageUseCase
     @KafkaListener(topics = ["eodiya.chat"], groupId = "push")
     fun on(record: ConsumerRecord<String, String>) {
         val event = record.readEvent<MessageSent>("message-sent.v1", jsonMapper) ?: return
-        notifyMessageUseCase.notify(with(event) { NotifyMessageCommand(roomId, roomName, senderNickname, preview, recipientIds) })
+        notifyMessageUseCase.notify(with(event) { NotifyMessageCommand(roomId, roomName, senderNickname, preview, recipientIds, mentionedIds) })
     }
 
     private class MessageSent(
@@ -25,5 +25,7 @@ class MessageSentListener(private val notifyMessageUseCase: NotifyMessageUseCase
         val senderNickname: String,
         val preview: String,
         val recipientIds: List<UUID>,
+        /** room 이 아직 예전 버전이면 비어 있다. */
+        val mentionedIds: List<UUID> = emptyList(),
     )
 }

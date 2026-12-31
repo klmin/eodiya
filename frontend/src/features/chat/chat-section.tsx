@@ -35,10 +35,12 @@ type Spot = { feed: MessageFeed; seq: number };
 export function ChatSection({
   roomId,
   myId,
+  mentionable,
   live,
 }: {
   roomId: string;
   myId: string;
+  mentionable: string[];
   live: LiveRoom | null;
 }) {
   const [latest] = useState(() => new MessageFeed(roomId));
@@ -235,6 +237,7 @@ export function ChatSection({
       <MessageForm
         roomId={roomId}
         messages={latestMessages}
+        mentionable={mentionable}
         replyTo={replyTo && hiddenNotice(replyTo) === null ? replyTo : undefined}
         onCancelReply={() => setReply(null)}
         onSent={(message, replied) => {

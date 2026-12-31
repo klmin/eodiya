@@ -57,6 +57,10 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
   // 차단이 바뀌면 이미 읽은 대화에서도 가리거나 다시 보여야 하므로 처음부터 읽는다
   const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
+  // 차단한 사람은 답을 볼 수 없으니 부를 사람으로 권하지 않는다
+  const mentionable = room.participants
+    .filter((p) => p.memberId !== myId && !p.blocked)
+    .map((p) => p.nickname);
   return (
     <>
       <AppointmentCard room={room} myId={myId} live={live} />
@@ -79,7 +83,13 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
           )
         }
       />
-      <ChatSection key={blockedIds.join()} roomId={room.id} myId={myId} live={live} />
+      <ChatSection
+        key={blockedIds.join()}
+        roomId={room.id}
+        myId={myId}
+        mentionable={mentionable}
+        live={live}
+      />
     </>
   );
 }

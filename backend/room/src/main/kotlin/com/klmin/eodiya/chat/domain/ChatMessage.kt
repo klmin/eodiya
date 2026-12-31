@@ -27,6 +27,15 @@ class ChatMessage private constructor(
         return if (deleted) this else ChatMessage(id, roomId, seq, senderId, "", sentAt, deleted = true, requestId = requestId)
     }
 
+    /**
+     * nicknames 가운데 이 글이 @닉네임 으로 부른 사람. 메일 주소가 아니게 @ 는 맨 앞이나 빈칸 뒤에 있어야 한다.
+     * "@민수야" 처럼 말이 이어져도 된다. "민" 과 "민수" 가 다 맞으면 긴 쪽이고, 닉네임이 같으면 모두다.
+     */
+    fun mentioned(nicknames: Map<UUID, String>): Set<UUID> = text.indices
+        .filter { text[it] == '@' && (it == 0 || text[it - 1].isWhitespace()) }
+        .mapNotNull { at -> nicknames.values.filter { text.startsWith(it, at + 1) }.maxByOrNull { it.length } }
+        .flatMapTo(mutableSetOf()) { called -> nicknames.filterValues { it == called }.keys }
+
     companion object {
         const val TEXT_MAX_LENGTH = 1000
         const val PHOTO_TEXT = "📷 사진"

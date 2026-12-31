@@ -15,8 +15,8 @@ import java.util.UUID
 @Component
 internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessagePort {
 
-    override fun publish(message: ChatMessage, roomName: String, senderNickname: String, recipientIds: List<UUID>) = with(message) {
-        outbox.append(CHANNEL, roomId, "message-sent.v1", MessageSentEvent(roomId, roomName, seq, senderId, senderNickname, recipientIds, preview()))
+    override fun publish(message: ChatMessage, roomName: String, senderNickname: String, recipientIds: List<UUID>, mentionedIds: Set<UUID>) = with(message) {
+        outbox.append(CHANNEL, roomId, "message-sent.v1", MessageSentEvent(roomId, roomName, seq, senderId, senderNickname, recipientIds, mentionedIds, preview()))
     }
 
     override fun publishDeleted(message: ChatMessage) = outbox.append(CHANNEL, message.roomId, "message-deleted.v1", MessageDeletedEvent(message.roomId, message.seq))
@@ -36,6 +36,7 @@ internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessageP
         val senderId: UUID,
         val senderNickname: String,
         val recipientIds: List<UUID>,
+        val mentionedIds: Set<UUID>,
         val preview: String,
     ) {
         override fun toString() = "MessageSentEvent(roomId=$roomId, seq=$seq)"

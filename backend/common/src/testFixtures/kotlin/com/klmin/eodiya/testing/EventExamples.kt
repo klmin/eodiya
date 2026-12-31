@@ -21,10 +21,11 @@ object EventExamples {
     private val roomOwnerChanged = read("room-owner-changed.v1.json")
     private val visibilityChanged = read("visibility-changed.v1.json")
 
-    fun messageSent(roomId: UUID, sender: UUID, recipients: List<UUID>, seq: Long = 12, preview: String = "어디야?"): String = messageSent
+    fun messageSent(roomId: UUID, sender: UUID, recipients: List<UUID>, seq: Long = 12, preview: String = "어디야?", mentioned: List<UUID> = emptyList()): String = messageSent
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
         .replace("019b0000-0000-7000-8000-000000000002", sender.toString())
         .replace("\"019b0000-0000-7000-8000-000000000003\"", recipients.joinToString { "\"$it\"" })
+        .replace("\"019b0000-0000-7000-8000-000000000004\"", mentioned.joinToString { "\"$it\"" })
         .replace("\"seq\": 12", "\"seq\": $seq")
         .replace("어디야?", preview)
 

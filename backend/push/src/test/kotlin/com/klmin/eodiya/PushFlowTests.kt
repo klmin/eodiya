@@ -106,6 +106,25 @@ class PushFlowTests {
         assertThat(fakePush.next()).isEqualTo("phone" to PushMessage(roomId, "가족", "방장: 하나만"))
     }
 
+    // 방의 알림을 꺼 받을 사람에 없어도, 부르면 온다. 새 메시지 알림에 덮이지 않는다
+    @Test
+    fun callsThoseMentionedDifferently() {
+        val other = Identity(UUID.randomUUID(), UUID.randomUUID().toString())
+        subscribe(phone, "phone")
+        subscribe(other, "other")
+
+        publish("eodiya.chat", "message-sent.v1", EventExamples.messageSent(roomId, UUID.randomUUID(), listOf(other.principal), preview = "@민 어디야?", mentioned = listOf(member)))
+        publish("eodiya.chat", "message-sent.v1", EventExamples.messageSent(roomId, UUID.randomUUID(), listOf(member), preview = "@민 빨리", mentioned = listOf(member)))
+
+        val received = mapOf(fakePush.next()!!, fakePush.next()!!)
+        assertThat(received["other"]).isEqualTo(PushMessage(roomId, "가족", "방장: @민 어디야?"))
+        assertThat(received.getValue("phone").body).isEqualTo("📣 방장 님이 불렀어요: @민 어디야?")
+        assertThat(received.getValue("phone").topic).isNotEqualTo(roomId)
+        // 부른 사람에게 보통의 알림을 한 번 더 보내지 않는다
+        assertThat(fakePush.next()?.second?.body).isEqualTo("📣 방장 님이 불렀어요: @민 빨리")
+        assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
+    }
+
     @Test
     fun remindsOfAnAppointmentUnlessItStarted() {
         subscribe(phone, "phone")

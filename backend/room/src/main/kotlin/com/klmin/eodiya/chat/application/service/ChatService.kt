@@ -62,10 +62,12 @@ class ChatService(
         // 너무 늦어 이미 지웠으면 없는 사진을 가리키지 않게 보내지 않는다
         message.photoId?.let { if (!photoTrashPort.remove(it)) throw UnavailableException("사진을 보내지 못했습니다. 다시 시도해 주세요.", "photo expired") }
         chatMessagePort.save(message)
-        val nickname = getMembersUseCase.getNickname(command.senderId)
-        // 차단한 사람에게는 알림이 가지 않게 뺀다
-        val recipientIds = next.recipientIds - getBlocksUseCase.getBlockersOf(command.senderId, next.recipientIds)
-        publishMessagePort.publish(message, next.roomName, nickname, recipientIds)
+        val nicknames = getMembersUseCase.getNicknames(next.otherIds + command.senderId)
+        val nickname = nicknames.getValue(command.senderId)
+        // 차단한 사람에게는 알림이 가지 않게 뺀다. 부른 것은 방의 알림을 끈 사람에게도 간다
+        val blockerIds = getBlocksUseCase.getBlockersOf(command.senderId, next.otherIds)
+        val mentionedIds = message.mentioned(nicknames) - blockerIds - command.senderId
+        publishMessagePort.publish(message, next.roomName, nickname, next.recipientIds - blockerIds, mentionedIds)
         return MessageResult(message, nickname, replyTo = replyTo?.let { listOf(it).shownTo(command.senderId).single() })
     }
 
