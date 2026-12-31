@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { NotFoundMessage } from "@/components/not-found-message";
 import { LoadError, Loading } from "@/components/query-state";
+import { AppointmentCard } from "@/features/appointment/appointment-card";
 import { useMe } from "@/features/auth/use-me";
 import { BlockButton } from "@/features/blocks/block-button";
 import { ChatSection } from "@/features/chat/chat-section";
@@ -57,6 +58,7 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
   return (
     <>
+      <AppointmentCard roomId={room.id} live={live} />
       <LiveSection
         room={room}
         myId={myId}

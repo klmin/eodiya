@@ -30,6 +30,20 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await friend.getByRole("button", { name: "알림 끄기" }).click();
   await expect(friend.getByRole("button", { name: "알림 켜기" })).toBeVisible();
 
+  // 약속을 정하면 친구의 열린 화면에도 보이고, 곧 시작하면 공유를 켤지 묻는다
+  const soon = new Date(Date.now() + 10 * 60_000);
+  const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60_000);
+  await page.getByRole("button", { name: "약속 정하기" }).click();
+  await page.getByLabel("만날 곳").fill("홍대입구역 9번 출구");
+  await page.getByLabel("만날 시각").fill(local.toISOString().slice(0, 16));
+  await page.getByRole("button", { name: "정하기", exact: true }).click();
+  const friendAppointment = friend.getByRole("region", { name: "약속" });
+  await expect(friendAppointment).toContainText("홍대입구역 9번 출구");
+  await expect(friendAppointment).toContainText("위치를 공유할까요?");
+  friend.once("dialog", (dialog) => dialog.accept());
+  await friend.getByRole("button", { name: "약속 취소" }).click();
+  await expect(page.getByRole("button", { name: "약속 정하기" })).toBeVisible();
+
   // 방장이 방을 없애면 친구는 더 볼 수 없다
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "방 없애기" }).click();

@@ -1,0 +1,67 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { errorMessage } from "@/lib/api/client";
+import { type Appointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
+
+import { toLocalInput } from "./local-time";
+
+type Props = { roomId: string; appointment: Appointment | null; onClose: () => void };
+
+export function AppointmentForm({ roomId, appointment, onClose }: Props) {
+  const queryClient = useQueryClient();
+  const [place, setPlace] = useState(appointment?.place ?? "");
+  const [time, setTime] = useState(appointment ? toLocalInput(new Date(appointment.startsAt)) : "");
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: () =>
+      saveAppointment(roomId, { place: place.trim(), startsAt: new Date(time).toISOString() }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: roomKeys.appointment(roomId) });
+      onClose();
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (place.trim() && time && !isPending) mutate();
+      }}
+    >
+      <Input
+        aria-label="만날 곳"
+        placeholder="만날 곳 (예: 강남역 11번 출구)"
+        maxLength={50}
+        required
+        value={place}
+        onChange={(event) => setPlace(event.target.value)}
+      />
+      <Input
+        aria-label="만날 시각"
+        type="datetime-local"
+        required
+        value={time}
+        onChange={(event) => setTime(event.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">
+        방에 있는 모두에게 보여요. 시작 30분 전에 알려 드려요.
+      </p>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={isPending || !place.trim() || !time}>
+          정하기
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={isPending} onClick={onClose}>
+          닫기
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {errorMessage(error)}
+        </p>
+      )}
+    </form>
+  );
+}
