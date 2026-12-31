@@ -111,6 +111,36 @@
         }
       }
     },
+    "/api/rooms/{roomId}/appointment/answer" : {
+      "put" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "answer",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnswerAppointmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/notifications" : {
       "put" : {
         "tags" : [ "room-controller" ],
@@ -720,6 +750,24 @@
         },
         "required" : [ "place", "startsAt", "timeZone" ]
       },
+      "AnswerAppointmentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "place" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "going" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "going", "place", "startsAt" ]
+      },
       "MuteRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -910,6 +958,19 @@
         },
         "required" : [ "deletedMessageCount", "messages" ]
       },
+      "AppointmentAnswerResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "going" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "going", "memberId" ]
+      },
       "AppointmentResponse" : {
         "type" : "object",
         "properties" : {
@@ -920,9 +981,16 @@
           "startsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "answers" : {
+            "type" : "array",
+            "description" : "답한 사람만 있다",
+            "items" : {
+              "$ref" : "#/components/schemas/AppointmentAnswerResponse"
+            }
           }
         },
-        "required" : [ "place", "startsAt" ]
+        "required" : [ "answers", "place", "startsAt" ]
       },
       "RoomAppointmentResponse" : {
         "type" : "object",

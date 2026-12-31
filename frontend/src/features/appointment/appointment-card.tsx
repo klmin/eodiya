@@ -5,8 +5,15 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/features/location/use-now";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
-import { type Appointment, getAppointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
+import {
+  type Appointment,
+  getAppointment,
+  type Room,
+  roomKeys,
+  saveAppointment,
+} from "@/lib/api/rooms";
 
+import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
 import { timeText } from "./local-time";
 
@@ -16,7 +23,16 @@ const KEPT_MS = 180 * MINUTE_MS;
 const DAY_MS = 1440 * MINUTE_MS;
 
 /** 방의 약속. 시간이 되어도 위치 공유를 켜지 않고, 켤지 묻기만 한다. */
-export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRoom | null }) {
+export function AppointmentCard({
+  room,
+  myId,
+  live,
+}: {
+  room: Room;
+  myId: string;
+  live: LiveRoom | null;
+}) {
+  const roomId = room.id;
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const { data, error } = useQuery({
@@ -38,6 +54,7 @@ export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRo
   }, [latestMessageSeq, roomId, queryClient]);
 
   if (data === undefined && !error) return null;
+  const declined = data?.answers.some((a) => a.memberId === myId && !a.going);
   return (
     <section aria-label="약속" className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
       {editing ? (
@@ -48,7 +65,8 @@ export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRo
         />
       ) : data ? (
         <>
-          <Details appointment={data} notSharing={live?.sharing === false} />
+          <Details appointment={data} notSharing={live?.sharing === false && !declined} />
+          <AppointmentAnswers room={room} myId={myId} appointment={data} />
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
               약속 바꾸기

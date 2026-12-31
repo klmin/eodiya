@@ -7,12 +7,23 @@ import java.util.UUID
 /** 방에 있는 사람이면 누구나 정하고 바꾸고 취소한다. 참여자가 아니면 RoomNotFoundException. */
 interface ManageAppointmentUseCase {
     /** 정한 것이 없거나 끝났으면 null. */
-    fun get(roomId: UUID, memberId: UUID): Appointment?
+    fun get(roomId: UUID, memberId: UUID): AppointmentResult?
 
-    /** 이미 있으면 바꾼다. 달라진 것이 있을 때만 방에 말을 남긴다. */
+    /** 이미 있으면 바꾸고 답을 새로 받는다. 달라진 것이 있을 때만 방에 말을 남긴다. */
     fun set(command: SetAppointmentCommand)
 
     fun cancel(roomId: UUID, memberId: UUID)
+
+    /** 가는지 답한다. 그사이 약속이 바뀌었거나 없어졌으면 ConflictException. */
+    fun answer(command: AnswerAppointmentCommand)
+}
+
+/** answers 는 지금 방에 있고 답한 사람마다 가는지. */
+data class AppointmentResult(val appointment: Appointment, val answers: Map<UUID, Boolean>)
+
+/** place 와 startsAt 은 답한 사람이 본 약속이다. 바뀐 약속에 답한 것이 되지 않게 비교한다. */
+data class AnswerAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val going: Boolean) {
+    override fun toString() = "AnswerAppointmentCommand(roomId=$roomId)"
 }
 
 /** timeZone 은 방에 남기는 말에 시각을 적는 데 쓴다. 예) Asia/Seoul */

@@ -40,6 +40,9 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   const friendAppointment = friend.getByRole("region", { name: "약속" });
   await expect(friendAppointment).toContainText("홍대입구역 9번 출구");
   await expect(friendAppointment).toContainText("위치를 공유할까요?");
+  await friend.getByRole("button", { name: "못 가요" }).click();
+  await expect(page.getByRole("list", { name: "약속에 오는 사람" })).toContainText("못 가요: 친구");
+  await expect(friendAppointment).not.toContainText("위치를 공유할까요?");
   friend.once("dialog", (dialog) => dialog.accept());
   await friend.getByRole("button", { name: "약속 취소" }).click();
   await expect(page.getByRole("button", { name: "약속 정하기" })).toBeVisible();

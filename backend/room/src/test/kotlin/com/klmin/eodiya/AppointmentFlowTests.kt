@@ -166,6 +166,60 @@ class AppointmentFlowTests {
     }
 
     @Test
+    fun everyoneSeesWhoIsComing() {
+        val startsAt = after(Duration.ofDays(1))
+        set(owner, "강남역", startsAt)
+        assertThat(answers(owner)).isEmpty()
+
+        repeat(2) { assertThat(answer(owner, "강남역", startsAt, going = true)).isEqualTo(204) }
+        assertThat(answer(friend, "강남역", startsAt, going = true)).isEqualTo(204)
+        assertThat(answer(friend, "강남역", startsAt, going = false)).isEqualTo(204)
+
+        assertThat(answers(friend)).isEqualTo(mapOf(owner to true, friend to false))
+        // 같은 답은 다시 말하지 않는다
+        assertThat(messages().drop(1)).containsExactly("🙋 약속에 갈게요.", "🙋 약속에 갈게요.", "🙅 약속에 못 가요.")
+
+        leaveRoomUseCase.leave(room.id, friend)
+        assertThat(answers(owner)).isEqualTo(mapOf(owner to true))
+        assertThat(answer(friend, "강남역", startsAt, going = true)).isEqualTo(404)
+    }
+
+    // 답은 그 시각과 장소에 한 것이다
+    @Test
+    fun asksAgainWhenTheAppointmentChanges() {
+        val startsAt = after(Duration.ofDays(1))
+        assertThat(answer(owner, "강남역", startsAt, going = true)).isEqualTo(409)
+        set(owner, "강남역", startsAt)
+        answer(friend, "강남역", startsAt, going = true)
+
+        set(owner, "홍대입구역", startsAt)
+
+        assertThat(answers(owner)).isEmpty()
+        assertThat(answer(friend, "강남역", startsAt, going = true)).isEqualTo(409)
+        assertThat(answer(friend, "홍대입구역", startsAt.plusSeconds(60), going = true)).isEqualTo(409)
+        assertThat(answer(friend, "홍대입구역", startsAt, going = true)).isEqualTo(204)
+
+        // 취소하면 답도 남지 않는다
+        call(HttpMethod.DELETE, owner)
+        set(owner, "홍대입구역", startsAt)
+        assertThat(answers(owner)).isEmpty()
+    }
+
+    @Test
+    fun doesNotRemindWhoIsNotComing() {
+        val startsAt = after(Duration.ofDays(1))
+        set(owner, "강남역", startsAt)
+        answer(friend, "강남역", startsAt, going = false)
+        startAt(after(Duration.ofMinutes(20)))
+
+        remindAll()
+
+        assertThat(reminders().single()["recipientIds"].toList().map { it.asString() }).containsExactly("$owner")
+        // 알렸다고 저장해도 답은 그대로다
+        assertThat(answers(owner)).isEqualTo(mapOf(friend to false))
+    }
+
+    @Test
     fun doesNotRemindWhatAlreadyStarted() {
         set(owner, "강남역", after(Duration.ofDays(1)))
         startAt(after(Duration.ofMinutes(-1)))
@@ -229,7 +283,11 @@ class AppointmentFlowTests {
 
     private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul"): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone"}""", roomId).first
 
-    private fun call(method: HttpMethod, member: UUID, json: String? = null, roomId: UUID = room.id): Pair<Int, ByteArray> = mockMvc.request(method, "/api/rooms/$roomId/appointment") {
+    private fun answers(member: UUID): Map<UUID, Boolean> = appointment(member)!!["answers"].associate { UUID.fromString(it["memberId"].asString()) to it["going"].asBoolean() }
+
+    private fun answer(member: UUID, place: String, startsAt: Instant, going: Boolean): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","going":$going}""", path = "/answer").first
+
+    private fun call(method: HttpMethod, member: UUID, json: String? = null, roomId: UUID = room.id, path: String = ""): Pair<Int, ByteArray> = mockMvc.request(method, "/api/rooms/$roomId/appointment$path") {
         with(authentication(UsernamePasswordAuthenticationToken.authenticated(member, null, emptyList())))
         json?.let {
             contentType = MediaType.APPLICATION_JSON

@@ -58,7 +58,7 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
   return (
     <>
-      <AppointmentCard roomId={room.id} live={live} />
+      <AppointmentCard room={room} myId={myId} live={live} />
       <LiveSection
         room={room}
         myId={myId}
