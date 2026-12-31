@@ -206,7 +206,7 @@ class RoomService(
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage(clock.instant())
         saveRoomPort.update(room)
         saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
-        return NextMessageResult(room.lastMessageSeq, room.name, room.audience() - memberId)
+        return NextMessageResult(room.lastMessageSeq, room.rangeFor(memberId).joinedSeq, room.name, room.audience() - memberId)
     }
 
     @Transactional

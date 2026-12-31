@@ -110,6 +110,23 @@ describe("MessageFeed", () => {
     expect(list.mock.calls.map(([, cursor]) => cursor)).toEqual([{ before: 5 }, { before: 3 }]);
   });
 
+  it("답장이 가리키는 메시지를 지우면, 읽어 둔 것보다 앞에 있어도 비운다", async () => {
+    const replyTo = { seq: 1, senderNickname: "민", text: "1", blocked: false, deleted: false };
+    const reply = (deleted: boolean, count: number): MessagePage => {
+      const read = page([3], 3, [], count);
+      const original = { ...replyTo, text: deleted ? "" : "1", deleted };
+      return { ...read, messages: read.messages.map((m) => ({ ...m, replyTo: original })) };
+    };
+    const feed = new MessageFeed("r");
+    list.mockResolvedValueOnce(reply(false, 0));
+    await feed.sync(3, 0);
+    list.mockResolvedValueOnce(reply(true, 1));
+    await feed.sync(3, 1);
+
+    expect(texts(feed)).toEqual(["3"]);
+    expect(feed.getState().messages[0]?.replyTo).toMatchObject({ text: "", deleted: true });
+  });
+
   it("다시 읽는 사이에 붙은 지난 대화에서도 지운 것을 비운다", async () => {
     const feed = new MessageFeed("r");
     list.mockResolvedValueOnce(page([3, 4], 3));

@@ -107,7 +107,11 @@ export class MessageFeed {
     let before: number | null = (this.state.messages.at(-1)?.seq ?? 0) + 1;
     while (before !== null && before > (this.state.messages[0]?.seq ?? before)) {
       const page: MessagePage = await listMessages(this.roomId, { before });
-      page.messages.filter((m) => m.deleted).forEach((m) => deleted.add(m.seq));
+      // 답장의 원래 메시지는 읽어 둔 것보다 앞에 있을 수 있어 따로 본다
+      for (const { seq, deleted: gone, replyTo } of page.messages) {
+        if (gone) deleted.add(seq);
+        if (replyTo?.deleted) deleted.add(replyTo.seq);
+      }
       before = page.nextCursor ?? null;
     }
     this.eraseAll(deleted);
@@ -117,9 +121,13 @@ export class MessageFeed {
 
   private eraseAll(seqs: Set<number>) {
     this.set({
-      messages: this.state.messages.map((m) =>
-        seqs.has(m.seq) ? { ...m, text: "", photo: false, deleted: true } : m,
-      ),
+      messages: this.state.messages.map((m) => {
+        if (seqs.has(m.seq))
+          return { ...m, text: "", photo: false, deleted: true, replyTo: undefined };
+        if (m.replyTo && seqs.has(m.replyTo.seq))
+          return { ...m, replyTo: { ...m.replyTo, text: "", deleted: true } };
+        return m;
+      }),
     });
   }
 

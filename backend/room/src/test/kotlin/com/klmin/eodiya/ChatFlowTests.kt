@@ -220,6 +220,49 @@ class ChatFlowTests {
     }
 
     @Test
+    fun repliesShowTheOriginalAsItIsNow() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, owner, "어디야?")
+        val reply = reply(room, friend, "강남역", 1)
+        assertThat(reply.replyTo?.message?.text).isEqualTo("어디야?")
+        reply(room, owner, "응", 2)
+
+        assertThat(list(room, friend).messages.map { it.replyTo?.message?.text }).containsExactly(null, "어디야?", "강남역")
+        // 원래 메시지가 다른 페이지에 있어도 같이 온다
+        assertThat(list(room, friend, MessageCursor.After(1), 1).messages.single().replyTo?.message?.text).isEqualTo("어디야?")
+
+        delete(room.id, owner, 1)
+        val original = list(room, friend).messages[1].replyTo!!.message
+        assertThat(original.deleted).isTrue()
+        assertThat(original.text).isEmpty()
+
+        delete(room.id, friend, 2)
+        assertThat(list(room, friend).messages.map { it.replyTo?.message?.seq }).containsExactly(null, null, 2L)
+    }
+
+    @Test
+    fun repliesNeverReachMessagesFromBeforeJoining() {
+        val owner = member()
+        val room = room(owner)
+        send(room, owner, "들어오기 전")
+        val friend = member()
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        reply(room, owner, "이어서", 1)
+
+        assertThat(list(room, owner).messages.last().replyTo?.message?.text).isEqualTo("들어오기 전")
+        assertThat(list(room, friend).messages.single().replyTo).isNull()
+
+        // 볼 수 없는 것, 없는 것, 이번에 매길 번호에는 답장하지 못하고 번호도 쓰지 않는다
+        listOf(1, 3, 99).forEach { assertThat(post(room.id, friend, """{"text":"응","replyToSeq":$it}""")).isEqualTo(404) }
+        listOf(0, -1).forEach { assertThat(post(room.id, friend, """{"text":"응","replyToSeq":$it}""")).isEqualTo(400) }
+        assertThat(post(room.id, friend, """{"text":"응","replyToSeq":2}""")).isEqualTo(201)
+        assertThat(list(room, friend).seqs()).containsExactly(2, 3)
+    }
+
+    @Test
     fun deletesOnlyMessagesTheMemberCanSee() {
         val owner = member()
         val friend = member()
@@ -286,6 +329,8 @@ class ChatFlowTests {
     private fun room(owner: UUID): Room = openRoomUseCase.open(OpenRoomCommand(owner, "강남역")).room
 
     private fun send(room: Room, sender: UUID, text: String) = sendMessageUseCase.send(SendMessageCommand(room.id, sender, text))
+
+    private fun reply(room: Room, sender: UUID, text: String, to: Long) = sendMessageUseCase.send(SendMessageCommand(room.id, sender, text, replyToSeq = to))
 
     private fun list(room: Room, member: UUID, cursor: MessageCursor = MessageCursor.Before(null), size: Int = 50) = readMessagesUseCase.list(ListMessagesQuery(room.id, member, cursor, size))
 

@@ -97,6 +97,23 @@ class BlockFlowTests {
     }
 
     @Test
+    fun hidesBlockedMessagesInsideRepliesToo() {
+        val (me, friend, roomId) = roomOfTwo()
+        val other = testMembers.signUp()
+        joinRoomUseCase.join(inviteCode(roomId, me), other)
+        sendMessageUseCase.send(SendMessageCommand(roomId, friend, "비밀이야기"))
+        sendMessageUseCase.send(SendMessageCommand(roomId, other, "그렇구나", replyToSeq = 1))
+        sendMessageUseCase.send(SendMessageCommand(roomId, friend, "맞아", replyToSeq = 2))
+        manageBlocksUseCase.block(Block(me, friend))
+
+        val (_, replied, blocked) = messages(roomId, me)
+        assertThat(replied["replyTo"]["blocked"].asBoolean()).isTrue()
+        assertThat(replied["replyTo"]["text"].asString()).isEmpty()
+        assertThat(blocked.has("replyTo")).isFalse()
+        assertThat(messages(roomId, other)[1]["replyTo"]["text"].asString()).isEqualTo("비밀이야기")
+    }
+
+    @Test
     fun doesNotNotifyTheOneWhoBlocked() {
         val (me, friend, roomId) = roomOfTwo()
         val other = testMembers.signUp()
