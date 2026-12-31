@@ -45,12 +45,10 @@ put MAIL_ADDRESS String "$MAIL_ADDRESS"
 exists SITE_HOST || create SITE_HOST String "$(output PublicIp).sslip.io"
 exists POSTGRES_PASSWORD || create POSTGRES_PASSWORD SecureString "$(openssl rand -hex 32)"
 exists INTERNAL_API_KEY || create INTERNAL_API_KEY SecureString "$(openssl rand -hex 32)"
-# 웹 알림의 키 한 쌍. 바꾸면 모두 알림을 다시 켜야 한다
-if ! exists VAPID_PRIVATE_KEY || ! exists VAPID_PUBLIC_KEY; then
-  read -r private public < <(bash vapid-keys.sh)
-  create VAPID_PRIVATE_KEY SecureString "$private"
-  create VAPID_PUBLIC_KEY String "$public"
-fi
+# 웹 알림의 키 한 쌍. 바꾸면 모두 알림을 다시 켜야 한다. 공개키는 저장된 개인키에서 구해, 도중에 실패했어도 다시 돌리면 짝이 맞는다
+exists VAPID_PRIVATE_KEY || create VAPID_PRIVATE_KEY SecureString "$(openssl rand 32 | base64 | tr -d '\n=' | tr '/+' '_-')"
+public=$(aws ssm get-parameter --name "$PREFIX/VAPID_PRIVATE_KEY" --with-decryption --query Parameter.Value --output text | bash vapid-public-key.sh)
+put VAPID_PUBLIC_KEY String "$public"
 
 site=$(aws ssm get-parameter --name "$PREFIX/SITE_HOST" --query Parameter.Value --output text)
 cat <<DONE

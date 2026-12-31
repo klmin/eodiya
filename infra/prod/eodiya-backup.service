@@ -4,4 +4,5 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bash /opt/eodiya/app/infra/prod/backup.sh
+# 배포 중이면 끝날 때까지 기다린다
+ExecStart=/usr/bin/flock /opt/eodiya/deploy.lock /usr/bin/bash /opt/eodiya/app/infra/prod/backup.sh

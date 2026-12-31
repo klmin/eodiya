@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# EC2 안에서 돈다. SSM 문서 eodiya-deploy 가 새 파일을 /opt/eodiya/app 에 푼 뒤 부른다.
+# EC2 안에서 돈다. SSM 문서 eodiya-deploy 가 새 파일을 /opt/eodiya/app 에 푼 뒤 부른다. 잠금도 그 문서가 잡는다.
 #   deploy.sh <커밋 해시>
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$1
 ENV_FILE=/opt/eodiya/.env
 export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:?}
-
-# 두 배포가 겹치지 않게 한다
-exec 9> /opt/eodiya/deploy.lock
-flock 9
 
 hash_of() { sha256sum "$1" | cut -d' ' -f1; }
 
