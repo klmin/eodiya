@@ -12,8 +12,8 @@ interface MessageSequenceUseCase {
     /** 메시지 하나를 지웠다고 센다. hold 로 잠근 방에만 부른다. */
     fun countDeleted(roomId: UUID)
 
-    /** 메시지 하나의 반응이 바뀌었다고 센다. hold 로 잠근 방에만 부른다. */
-    fun countReactionChange(roomId: UUID)
+    /** 메시지 하나의 반응이나 글이 바뀌었다고 센다. hold 로 잠근 방에만 부른다. */
+    fun countMessageChange(roomId: UUID)
 
     /**
      * 다음 번호를 매긴다. 부르는 쪽 트랜잭션이 끝날 때까지 방을 잠그므로 번호 순서와 커밋 순서가 같고,
@@ -25,7 +25,7 @@ interface MessageSequenceUseCase {
     fun markRead(roomId: UUID, memberId: UUID, seq: Long): Boolean
 }
 
-/** joinedSeq 뒤의 메시지만 이 참여자에게 보인다. deletedMessageCount 는 방에서 지금까지 지운 수, reactionChangeCount 는 반응이 바뀐 횟수다. */
+/** joinedSeq 뒤의 메시지만 이 참여자에게 보인다. deletedMessageCount 는 방에서 지금까지 지운 수, reactionChangeCount 는 반응이나 글이 바뀐 횟수다. */
 data class MessageRangeResult(val joinedSeq: Long, val deletedMessageCount: Long, val reactionChangeCount: Long)
 
 /** joinedSeq 는 보낸 사람이 들어온 때의 번호다. otherIds 는 보낸 사람을 뺀 참여자이고, recipientIds 는 거기서 이 방의 알림을 끈 사람을 뺀 것이다. */

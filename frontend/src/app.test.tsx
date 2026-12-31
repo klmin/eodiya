@@ -1042,6 +1042,42 @@ describe("대화", () => {
     ).toHaveTextContent("👌 1");
   });
 
+  it("방금 보낸 내 글은 고칠 수 있고, 오래됐거나 남의 글은 고칠 수 없다", async () => {
+    const now = new Date().toISOString();
+    let mine = { ...message(3, ME.id, "7시에 바요"), sentAt: now, edited: false };
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [
+            message(1, ME.id, "오래된 글"),
+            { ...message(2, FRIEND, "친구 글"), sentAt: now },
+            mine,
+          ],
+        }),
+      [`PUT ${MESSAGES}/3`]: () => {
+        mine = { ...mine, text: "7시에 봐요", edited: true };
+        return Response.json(mine);
+      },
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+
+    // 고칠 수 있는 것은 하나뿐이다
+    await userEvent.click(await screen.findByRole("button", { name: "고치기" }));
+    const input = screen.getByLabelText("고칠 글");
+    expect(input).toHaveValue("7시에 바요");
+    expect(screen.getByRole("button", { name: "고치기" })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "7시에 봐요");
+    await userEvent.click(screen.getByRole("button", { name: "고치기" }));
+
+    expect(await screen.findByText("7시에 봐요")).toBeInTheDocument();
+    expect(screen.getByText(/ · 고침/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("고칠 글")).toBeNull();
+    expect(bodies(fetchMock, "PUT")).toContainEqual({ text: "7시에 봐요" });
+  });
+
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
     stubApi({
       ...loggedIn,

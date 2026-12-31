@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/messages/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editMessage"];
+        post?: never;
+        delete: operations["deleteMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages/{seq}/reaction": {
         parameters: {
             query?: never;
@@ -372,22 +388,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{roomId}/messages/{seq}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteMessage"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/rooms/{id}/participants/{participantId}": {
         parameters: {
             query?: never;
@@ -428,9 +428,8 @@ export interface components {
             /** @description 고른 options 의 자리(0부터). 비어 있으면 거둔다 */
             choices: number[];
         };
-        ReactRequest: {
-            /** @enum {string} */
-            reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
+        EditMessageRequest: {
+            text: string;
         };
         MessagePreviewResponse: {
             /** Format: int64 */
@@ -456,6 +455,8 @@ export interface components {
             blocked: boolean;
             /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
             deleted: boolean;
+            /** @description 보낸 뒤에 고친 메시지 */
+            edited: boolean;
             /** @description 사진을 보낸 메시지. 사진은 따로 받는다 */
             photo: boolean;
             /** Format: date-time */
@@ -477,6 +478,10 @@ export interface components {
             nicknames: string[];
             /** @description 나도 했는지 */
             mine: boolean;
+        };
+        ReactRequest: {
+            /** @enum {string} */
+            reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
         };
         MarkReadRequest: {
             /** Format: int64 */
@@ -567,7 +572,7 @@ export interface components {
             deletedMessageCount: number;
             /**
              * Format: int64
-             * @description 이 답에 반영된, 방에서 반응이 바뀐 횟수. deletedMessageCount 처럼 쓴다
+             * @description 이 답에 반영된, 방에서 메시지의 반응이나 글이 바뀐 횟수. deletedMessageCount 처럼 쓴다
              */
             reactionChangeCount: number;
         };
@@ -681,6 +686,54 @@ export interface operations {
                 "application/json": components["schemas"]["VoteRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    editMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    deleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -1419,27 +1472,6 @@ export interface operations {
             path: {
                 roomId: string;
                 pollId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    deleteMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-                seq: number;
             };
             cookie?: never;
         };

@@ -34,6 +34,14 @@ export function searchMessages(
   });
 }
 
+/** 내가 보낸 지 얼마 되지 않은 글만. 고친 메시지를 돌려받는다. 늦었으면 409 로 실패한다. */
+export function editMessage(roomId: string, seq: number, text: string): Promise<Message> {
+  return request<Message>(`${messagesPath(roomId)}/${seq}`, {
+    method: "PUT",
+    body: JSON.stringify({ text }),
+  });
+}
+
 export function deleteMessage(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/${seq}`, { method: "DELETE" });
 }

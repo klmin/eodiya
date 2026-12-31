@@ -6,7 +6,7 @@ import { getNotice, setNotice } from "@/lib/api/messages";
 
 const RETRY_MS = 10_000;
 
-/** 방의 공지. 걸거나 내리면 방에 메시지가 남고, 지우면 지운 수가 늘어나므로 그때 다시 읽는다. */
+/** 방의 공지. 걸거나 내리면 방에 메시지가 남고, 지우거나 고치면 바뀐 수가 늘어나므로 그때 다시 읽는다. */
 export function useNotice(roomId: string, live: LiveRoom | null) {
   const queryClient = useQueryClient();
   // 차단이 바뀌면 화면을 새로 만든다. 앞에서 읽어 둔, 이제 가려야 할 공지가 잠깐이라도 보이지 않게 따로 담는다
@@ -20,10 +20,11 @@ export function useNotice(roomId: string, live: LiveRoom | null) {
 
   const latestMessageSeq = live?.latestMessageSeq;
   const deletedMessageCount = live?.deletedMessageCount;
+  const reactionChangeCount = live?.reactionChangeCount;
   useEffect(() => {
     if (latestMessageSeq === undefined) return;
     void queryClient.invalidateQueries({ queryKey: ["messages", "notice", roomId] });
-  }, [queryClient, roomId, latestMessageSeq, deletedMessageCount]);
+  }, [queryClient, roomId, latestMessageSeq, deletedMessageCount, reactionChangeCount]);
 
   const change = useMutation({
     mutationFn: ({ seq, pinned }: { seq: number; pinned: boolean }) =>

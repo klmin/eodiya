@@ -12,5 +12,5 @@ data class MessageResult(val message: ChatMessage, val senderNickname: String, v
 /** 같은 반응을 한 사람들. mine 은 보는 사람도 했는지. 보는 사람이 차단한 사람은 빠져 있다. */
 data class ReactionResult(val reaction: Reaction, val nicknames: List<String>, val mine: Boolean)
 
-/** messages 는 항상 오래된 것부터. nextCursor 는 같은 방향으로 더 있을 때만 있다. deletedMessageCount 는 읽은 시점까지 방에서 지운 수, reactionChangeCount 는 반응이 바뀐 횟수다. */
+/** messages 는 항상 오래된 것부터. nextCursor 는 같은 방향으로 더 있을 때만 있다. deletedMessageCount 는 읽은 시점까지 방에서 지운 수, reactionChangeCount 는 반응이나 글이 바뀐 횟수다. */
 data class MessageListResult(val messages: List<MessageResult>, val nextCursor: Long?, val deletedMessageCount: Long, val reactionChangeCount: Long)

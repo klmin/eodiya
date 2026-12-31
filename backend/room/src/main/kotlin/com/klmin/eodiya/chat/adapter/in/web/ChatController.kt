@@ -1,6 +1,8 @@
 package com.klmin.eodiya.chat.adapter.`in`.web
 
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
+import com.klmin.eodiya.chat.application.port.`in`.EditMessageCommand
+import com.klmin.eodiya.chat.application.port.`in`.EditMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.ReactUseCase
@@ -31,6 +33,7 @@ class ChatController(
     private val sendMessageUseCase: SendMessageUseCase,
     private val readMessagesUseCase: ReadMessagesUseCase,
     private val deleteMessageUseCase: DeleteMessageUseCase,
+    private val editMessageUseCase: EditMessageUseCase,
     private val reactUseCase: ReactUseCase,
 ) {
 
@@ -73,6 +76,11 @@ class ChatController(
     fun deleteMessage(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long) {
         deleteMessageUseCase.delete(roomId, seq, memberId)
     }
+
+    /** 내가 보낸 글만, 보낸 지 15분 안에. 지났으면 409 다. 알림은 다시 가지 않는다. */
+    @RateLimited("edit-message", limit = 60, periodSeconds = 60)
+    @PutMapping("/{seq}")
+    fun editMessage(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long, @Valid @RequestBody request: EditMessageRequest): MessageResponse = MessageResponse.from(editMessageUseCase.edit(EditMessageCommand(roomId, seq, memberId, request.text!!)))
 
     /** 메시지마다 하나다. 다른 것을 하면 바뀐다. 알림은 가지 않는다. */
     @RateLimited("react", limit = 60, periodSeconds = 60)

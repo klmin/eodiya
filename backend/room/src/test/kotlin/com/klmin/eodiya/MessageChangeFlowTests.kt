@@ -34,7 +34,7 @@ import java.util.UUID
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
 @Testcontainers(disabledWithoutDocker = true)
-class ReactionFlowTests {
+class MessageChangeFlowTests {
 
     @Autowired
     private lateinit var mockMvc: MockMvc
@@ -131,11 +131,57 @@ class ReactionFlowTests {
         assertThat(jdbcClient.sql("select count(*) from message_reactions where room_id = ?").param(room.id).query(Int::class.java).single()).isZero()
     }
 
+    @Test
+    fun editingShowsEverywhereWithoutANewMessage() {
+        send(owner, "7시에 바요")
+        sendMessageUseCase.send(SendMessageCommand(room.id, friend, "네", replyToSeq = 1))
+
+        val edited = edit(owner, 1, "7시에 봐요")
+        assertThat(edited.status).isEqualTo(200)
+        assertThat(jsonMapper.readTree(edited.contentAsByteArray)["text"].asString()).isEqualTo("7시에 봐요")
+        // 같은 글은 바뀐 것이 아니다
+        assertThat(edit(owner, 1, "7시에 봐요").status).isEqualTo(200)
+
+        val (first, reply) = messages(friend)
+        assertThat(first["text"].asString() to first["edited"].asBoolean()).isEqualTo("7시에 봐요" to true)
+        assertThat(reply["replyTo"]["text"].asString()).isEqualTo("7시에 봐요")
+        assertThat(reply["edited"].asBoolean()).isFalse()
+        val presence = getPresenceUseCase.getPresence(room.id)
+        assertThat(presence.reactionChangeCount to presence.latestMessageSeq).isEqualTo(1L to 2L)
+
+        manageBlocksUseCase.block(Block(friend, owner))
+        assertThat(messages(friend).first()["edited"].asBoolean()).isFalse()
+    }
+
+    @Test
+    fun rejectsEditingWhatIsNotMineOrTooOld() {
+        send(owner, "들어오기 전")
+        val newcomer = testMembers.signUp()
+        assertThat(edit(newcomer, 1, "바꿈").status).isEqualTo(404)
+        joinRoomUseCase.join(room.inviteCode.value, newcomer)
+        assertThat(edit(newcomer, 1, "바꿈").status).isEqualTo(404)
+        assertThat(edit(friend, 1, "바꿈").status).isEqualTo(403)
+        listOf(" ", "가".repeat(1001)).forEach { assertThat(edit(owner, 1, it).status).isEqualTo(400) }
+
+        jdbcClient.sql("update chat_messages set sent_at = sent_at - interval '15 minutes' where room_id = ?").param(room.id).update()
+        assertThat(edit(owner, 1, "바꿈").status).isEqualTo(409)
+
+        send(owner, "지울 것")
+        deleteMessageUseCase.delete(room.id, 2, owner)
+        assertThat(edit(owner, 2, "되살리기").status).isEqualTo(404)
+        assertThat(messages(owner).map { it["text"].asString() }).containsExactly("들어오기 전", "")
+        assertThat(getPresenceUseCase.getPresence(room.id).reactionChangeCount).isZero()
+    }
+
+    private fun edit(member: UUID, seq: Long, text: String) = call(HttpMethod.PUT, member, "messages/$seq", """{"text":"$text"}""")
+
+    private fun messages(member: UUID): List<JsonNode> = jsonMapper.readTree(call(HttpMethod.GET, member, "messages").contentAsByteArray)["messages"].toList()
+
     private fun send(sender: UUID, text: String) = sendMessageUseCase.send(SendMessageCommand(room.id, sender, text))
 
     private fun react(member: UUID, seq: Long, reaction: String) = call(HttpMethod.PUT, member, "messages/$seq/reaction", """{"reaction":"$reaction"}""")
 
-    private fun reactions(member: UUID): List<String> = shown(jsonMapper.readTree(call(HttpMethod.GET, member, "messages").contentAsByteArray)["messages"].first())
+    private fun reactions(member: UUID): List<String> = shown(messages(member).first())
 
     private fun shown(message: JsonNode) = message["reactions"].toList().map { r -> "${r["reaction"].asString()} ${r["nicknames"].joinToString(",") { it.asString() }}${if (r["mine"].asBoolean()) " mine" else ""}" }
 

@@ -1,7 +1,9 @@
 package com.klmin.eodiya.chat.domain
 
+import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.ForbiddenException
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -20,11 +22,23 @@ class ChatMessage private constructor(
     val replyToSeq: Long? = null,
     /** 화면이 보낼 때마다 만든 id. 같은 사람이 같은 id 로 다시 보낸 것은 같은 메시지다. */
     val requestId: UUID? = null,
+    /** 보낸 뒤에 고쳤다. */
+    val edited: Boolean = false,
 ) {
     /** 보낸 사람만 지운다. 내용은 남기지 않고 자리만 남긴다. 이미 지웠으면 그대로다. 늦게 온 다시 보내기가 되살리지 않게 requestId 는 남긴다. */
     fun delete(requesterId: UUID): ChatMessage {
         if (senderId != requesterId) throw ForbiddenException("내가 보낸 메시지만 지울 수 있습니다.")
         return if (deleted) this else ChatMessage(id, roomId, seq, senderId, "", sentAt, deleted = true, requestId = requestId)
+    }
+
+    /** 보낸 사람만, 보낸 지 얼마 되지 않은 글만 고친다. 고치기 전의 글은 남기지 않는다. 같은 글이면 그대로다. */
+    fun edit(requesterId: UUID, text: String, now: Instant): ChatMessage {
+        if (senderId != requesterId) throw ForbiddenException("내가 보낸 메시지만 고칠 수 있습니다.")
+        if (deleted || photoId != null) throw DomainValidationException("글만 고칠 수 있습니다.")
+        val changed = validateText(text)
+        if (changed == this.text) return this
+        if (sentAt + EDITABLE_FOR <= now) throw ConflictException("보낸 지 ${EDITABLE_FOR.toMinutes()}분이 지나 고칠 수 없습니다.")
+        return ChatMessage(id, roomId, seq, senderId, changed, sentAt, deleted, photoId, replyToSeq, requestId, edited = true)
     }
 
     /**
@@ -39,10 +53,11 @@ class ChatMessage private constructor(
     companion object {
         const val TEXT_MAX_LENGTH = 1000
         const val PHOTO_TEXT = "📷 사진"
+        val EDITABLE_FOR: Duration = Duration.ofMinutes(15)
 
         fun send(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, now: Instant, photoId: UUID? = null, replyToSeq: Long? = null, requestId: UUID? = null) = ChatMessage(id, roomId, seq, senderId, validateText(text), now, deleted = false, photoId, replyToSeq, requestId)
 
-        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean, photoId: UUID?, replyToSeq: Long?, requestId: UUID?) = ChatMessage(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId)
+        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean, photoId: UUID?, replyToSeq: Long?, requestId: UUID?, edited: Boolean) = ChatMessage(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId, edited)
 
         private fun validateText(text: String): String {
             // PostgreSQL 은 NUL 문자를 저장하지 못한다
