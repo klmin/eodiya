@@ -30,6 +30,7 @@ import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomClosed
+import com.klmin.eodiya.room.domain.RoomCursor
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -73,9 +74,9 @@ class RoomService(
 
     override fun listMyRooms(query: ListMyRoomsQuery): RoomListResult {
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
-        val rooms = loadRoomPort.findByMember(query.memberId, query.cursor, query.size + 1)
+        val rooms = loadRoomPort.findByMember(query.memberId, query.cursor ?: RoomCursor.START, query.size + 1)
         val page = rooms.take(query.size)
-        return RoomListResult(page.toSummaries(query.memberId), page.lastOrNull()?.id?.takeIf { rooms.size > query.size })
+        return RoomListResult(page.toSummaries(query.memberId), page.lastOrNull()?.takeIf { rooms.size > query.size }?.let { RoomCursor(it.lastActiveAt, it.id) })
     }
 
     override fun getInvitation(inviteCode: String): InvitationResult {
@@ -190,7 +191,7 @@ class RoomService(
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun next(roomId: UUID, memberId: UUID): NextMessageResult {
-        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage(clock.instant())
         saveRoomPort.update(room)
         saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
         return NextMessageResult(room.lastMessageSeq, room.name, room.audience() - memberId)

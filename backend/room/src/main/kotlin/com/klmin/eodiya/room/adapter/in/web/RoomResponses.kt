@@ -6,6 +6,7 @@ import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
+import java.time.Instant
 import java.util.UUID
 
 data class RoomResponse(
@@ -41,19 +42,20 @@ data class RoomSummaryResponse(
     @field:Schema(requiredMode = REQUIRED) val name: String,
     @field:Schema(requiredMode = REQUIRED) val participantCount: Int,
     @field:Schema(requiredMode = REQUIRED) val unreadCount: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "마지막 메시지를 보낸 때. 없으면 방을 만든 때") val lastActiveAt: Instant,
     @field:Schema(requiredMode = REQUIRED, description = "내가 이 방의 알림을 껐는지") val muted: Boolean,
 ) {
     companion object {
-        fun from(result: RoomSummaryResult) = with(result) { RoomSummaryResponse(room.id, room.name, room.participants.size, unreadCount, muted) }
+        fun from(result: RoomSummaryResult) = with(result) { RoomSummaryResponse(room.id, room.name, room.participants.size, unreadCount, room.lastActiveAt, muted) }
     }
 }
 
 data class RoomListResponse(
     @field:Schema(requiredMode = REQUIRED) val rooms: List<RoomSummaryResponse>,
-    @field:Schema(types = ["string", "null"], format = "uuid") val nextCursor: UUID?,
+    @field:Schema(types = ["string", "null"]) val nextCursor: String?,
 ) {
     companion object {
-        fun from(result: RoomListResult) = RoomListResponse(result.rooms.map(RoomSummaryResponse::from), result.nextCursor)
+        fun from(result: RoomListResult) = RoomListResponse(result.rooms.map(RoomSummaryResponse::from), result.nextCursor?.toString())
     }
 }
 

@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -179,6 +180,32 @@ class ApiFlowTests {
         )
         assertThat(second["rooms"].toList().map { it["id"].asString() }).containsExactly(ids[0])
         assertThat(second["nextCursor"].isNull).isTrue()
+    }
+
+    // 읽는 사이에 대화가 오간 방은 앞으로 올라가고, 남은 방은 빠지거나 겹치지 않는다
+    @Test
+    fun roomsWithRecentMessagesComeFirst() {
+        val owner = member()
+        val rooms = List(4) { openRoom(owner)["id"].asString() }
+        fun talk(roomId: String) = mockMvc.post("/api/rooms/$roomId/messages") {
+            with(login(owner))
+            json("""{"text":"안녕"}""")
+        }.andExpect { status { isCreated() } }
+        fun list(query: String) = body(mockMvc.get("/api/rooms?$query") { with(login(owner)) }.andReturn().response.contentAsByteArray)
+        fun ids(page: JsonNode) = page["rooms"].toList().map { it["id"].asString() }
+
+        talk(rooms[1])
+        val first = list("size=2")
+        assertThat(ids(first)).containsExactly(rooms[1], rooms[3])
+        assertThat(Instant.parse(first["rooms"][0]["lastActiveAt"].asString())).isAfter(Instant.parse(first["rooms"][1]["lastActiveAt"].asString()))
+
+        talk(rooms[3])
+        assertThat(ids(list("size=2&cursor=${first["nextCursor"].asString()}"))).containsExactly(rooms[2], rooms[0])
+        assertThat(ids(list("size=4"))).containsExactly(rooms[3], rooms[1], rooms[2], rooms[0])
+
+        listOf("x", rooms[0], "1_x", "99999999999999999999_${rooms[0]}").forEach { cursor ->
+            mockMvc.get("/api/rooms?cursor=$cursor") { with(login(owner)) }.andExpect { status { isBadRequest() } }
+        }
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Participant
 import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.room.domain.RoomCursor
 import jakarta.persistence.EntityManager
 import org.jooq.DSLContext
 import org.springframework.data.domain.Limit
@@ -35,7 +36,7 @@ internal class RoomPersistenceAdapter(
         dsl.select(ROOM_ID).from(this).where(MEMBER_ID.eq(memberId)).orderBy(ROOM_ID).fetch { it[ROOM_ID]!! }
     }
 
-    override fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room> = repository.findByMember(memberId, before, Limit.of(limit)).map { it.toDomain() }
+    override fun findByMember(memberId: UUID, after: RoomCursor, limit: Int): List<Room> = repository.findByMember(memberId, after.lastActiveAt, after.roomId, Limit.of(limit)).map { it.toDomain() }
 
     override fun findStates(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, ParticipantStateResult> = with(ROOM_PARTICIPANTS) {
         dsl.select(ROOM_ID, READ_SEQ, MUTED).from(this)
@@ -55,7 +56,7 @@ internal class RoomPersistenceAdapter(
     override fun save(room: Room) = entityManager.persist(room.toEntity())
 
     override fun update(room: Room) {
-        entityOf(room).update(room.name, room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq, room.deletedMessageCount)
+        entityOf(room).update(room.name, room.ownerId, room.inviteCode.value, room.participants.toEmbeddables(), room.lastMessageSeq, room.deletedMessageCount, room.lastActiveAt)
     }
 
     override fun delete(room: Room) = repository.delete(entityOf(room))
@@ -63,7 +64,7 @@ internal class RoomPersistenceAdapter(
     // 같은 트랜잭션에서 잠그고 읽은 엔티티가 1차 캐시에서 나온다
     private fun entityOf(room: Room) = checkNotNull(repository.findByIdOrNull(room.id)) { "room not found: ${room.id}" }
 
-    private fun Room.toEntity() = RoomJpaEntity(id, name, ownerId, inviteCode.value, participants.toEmbeddables(), lastMessageSeq, deletedMessageCount, createdAt)
+    private fun Room.toEntity() = RoomJpaEntity(id, name, ownerId, inviteCode.value, participants.toEmbeddables(), lastMessageSeq, deletedMessageCount, lastActiveAt, createdAt)
 
     private fun List<Participant>.toEmbeddables() = map { ParticipantEmbeddable(it.memberId, it.joinedAt, it.joinedSeq) }.toSet()
 
@@ -75,6 +76,7 @@ internal class RoomPersistenceAdapter(
         participants.map { Participant(it.memberId, it.joinedAt, it.joinedSeq) }.sortedWith(compareBy(Participant::joinedAt, Participant::memberId)),
         lastMessageSeq,
         deletedMessageCount,
+        lastActiveAt,
         createdAt,
     )
 }
