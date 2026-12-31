@@ -40,8 +40,12 @@ export class MessageFeed {
     if (this.syncing) return;
     this.syncing = true;
     try {
-      while (!this.state.loaded || this.readUpTo < this.target) await this.readNext();
-      while (this.deletedSeen < this.deletedTarget) await this.readDeleted();
+      // 하나를 읽는 사이에 다른 신호가 올 수 있어, 둘 다 따라잡을 때까지 돈다
+      while (true) {
+        if (!this.state.loaded || this.readUpTo < this.target) await this.readNext();
+        else if (this.deletedSeen < this.deletedTarget) await this.readDeleted();
+        else break;
+      }
     } catch (error) {
       this.set({ error });
     } finally {

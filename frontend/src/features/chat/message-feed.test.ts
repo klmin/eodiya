@@ -128,6 +128,22 @@ describe("MessageFeed", () => {
     await vi.waitFor(() => expect(texts(feed)).toEqual(["", "2", "3", "4"]));
   });
 
+  it("지운 것을 다시 읽는 사이에 온 새 메시지도 이어 읽는다", async () => {
+    const feed = new MessageFeed("r");
+    list.mockResolvedValueOnce(page([1]));
+    await feed.sync(1, 0);
+
+    let respond!: (page: MessagePage) => void;
+    list.mockReturnValueOnce(new Promise((resolve) => (respond = resolve)));
+    list.mockResolvedValueOnce(page([2], null, [], 1));
+    const syncing = feed.sync(1, 1);
+    await feed.sync(2, 1);
+    respond(page([1], null, [1]));
+    await syncing;
+
+    expect(texts(feed)).toEqual(["", "2"]);
+  });
+
   it("지운 것을 읽다 실패하면 다음 신호에서 다시 읽는다", async () => {
     const feed = new MessageFeed("r");
     list.mockResolvedValueOnce(page([1]));
