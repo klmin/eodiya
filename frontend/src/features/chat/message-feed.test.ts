@@ -20,6 +20,7 @@ const page = (
     blocked: false,
     deleted: deleted.includes(seq),
     text: deleted.includes(seq) ? "" : `${seq}`,
+    photo: false,
     sentAt: "2026-12-30T00:00:00Z",
   })),
   nextCursor,

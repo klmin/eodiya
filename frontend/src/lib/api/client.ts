@@ -49,7 +49,7 @@ export async function csrfToken(): Promise<string> {
   return readCsrfCookie() ?? "";
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit, timeoutMs = 10_000): Promise<T> {
   if (!path.startsWith("/api/")) {
     throw new Error(`API 경로는 /api/ 로 시작해야 합니다: ${path}`);
   }
@@ -64,7 +64,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set("X-XSRF-TOKEN", await csrfToken());
   }
   // 백엔드가 응답하지 않을 때 화면이 계속 로딩 상태로 남지 않게. 호출하는 쪽 signal 과 함께 쓴다
-  const timeout = AbortSignal.timeout(10_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const signal = init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
 
   const res = await fetch(path, { ...init, headers, signal });

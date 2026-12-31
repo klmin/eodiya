@@ -82,6 +82,9 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `KAFKA_BOOTSTRAP_SERVERS` | localhost:9092 | 불필요 | **필수** | 회원 이벤트를 받고 방 이벤트의 토픽을 만든다 |
 | `MEMBER_URL` | http://localhost:8090 | - | **필수** | 신원의 공개키를 받고, 이름의 사본이 아직 없는 회원을 묻는 곳 |
 | `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | member, location 과 같은 값 |
+| `PHOTO_BUCKET` | photos | 불필요 | 권장 | 사진을 둘 S3 버킷. 이미지에서는 비어 있고, 비우면 사진 보내기만 꺼진다. 공개하지 않고 버전 관리를 끈다. 권한은 키 대신 EC2 의 IAM 역할(`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, 버킷의 `s3:ListBucket`)로 준다 |
+| `PHOTO_ENDPOINT` | http://localhost:19090 | 불필요 | 비워 둔다 | 로컬의 S3 흉내 주소. 넣으면 가짜 자격 증명을 쓴다. 이미지에서는 비어 있다 |
+| `AWS_REGION` | (없음) | - | 필요할 수 있음 | 버킷의 리전. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | member 와 같다 |
 | `SERVER_PORT` | 8120 | - | 선택 | API 포트. gateway 와 location 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8121 | - | 선택 | Actuator. 외부에 열지 않는다 |
@@ -181,7 +184,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | 로컬 (`bootRun`, `npm run dev`) | 없음 | 없음 |
 | 루트 compose | compose가 넣어 줌 (`.env`로 포트, DB 계정만 변경) | compose가 넣어 줌 |
-| 운영 | gateway: `MEMBER_URL`, `ROOM_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `ROOM_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `VAPID_*`. room: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `INTERNAL_API_KEY`. member: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
+| 운영 | gateway: `MEMBER_URL`, `ROOM_URL`, `PUSH_URL`, `LOCATION_URL`. location: `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `ROOM_URL`, `INTERNAL_API_KEY`, `KAKAO_REST_API_KEY`. push: `SPRING_DATASOURCE_*`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `VAPID_*`. room: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_HOST`, `KAFKA_BOOTSTRAP_SERVERS`, `MEMBER_URL`, `INTERNAL_API_KEY`, `PHOTO_BUCKET`. member: `SPRING_DATASOURCE_*`, `INTERNAL_API_KEY`, `MAIL_PROVIDER`, `MAIL_FROM`, `API_DOCS_ENABLED=false`, `OTEL_RESOURCE_ATTRIBUTES` (+ 모니터링 쓰면 `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_CONSOLE_FORMAT=logstash`) | `BACKEND_URL` (nginx 이미지) |
 
 ### 로그는 어떻게 남나
 

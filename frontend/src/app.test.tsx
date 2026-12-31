@@ -615,6 +615,34 @@ describe("대화", () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(1);
   });
 
+  it("사진은 따로 받아 보여 주고, 지우면 사라진다", async () => {
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [
+            { ...message(1, FRIEND, "📷 사진"), photo: true },
+            { ...message(2, ME.id, "📷 사진"), photo: true },
+          ],
+          deletedMessageCount: 0,
+        }),
+      [`DELETE ${MESSAGES}/2`]: () => new Response(null, { status: 204 }),
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+
+    expect(await screen.findByRole("img", { name: "친구 사진" })).toHaveAttribute(
+      "src",
+      `${MESSAGES}/1/photo`,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "지우기" }));
+
+    expect(await screen.findByText("지운 메시지예요.")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "내 사진" })).toBeNull();
+    expect(screen.getByRole("img", { name: "친구 사진" })).toBeInTheDocument();
+  });
+
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
     let fail = true;
     const fetchMock = stubApi({

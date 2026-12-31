@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages": {
         parameters: {
             query?: never;
@@ -146,6 +162,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["rename"];
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/messages/{seq}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["viewPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/me/blocks": {
@@ -266,9 +298,6 @@ export interface components {
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
         };
-        SendMessageRequest: {
-            text: string;
-        };
         MessageResponse: {
             /**
              * Format: int64
@@ -283,8 +312,13 @@ export interface components {
             blocked: boolean;
             /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
             deleted: boolean;
+            /** @description 사진을 보낸 메시지. 사진은 따로 받는다 */
+            photo: boolean;
             /** Format: date-time */
             sentAt: string;
+        };
+        SendMessageRequest: {
+            text: string;
         };
         RenameRoomRequest: {
             name: string;
@@ -555,6 +589,32 @@ export interface operations {
             };
         };
     };
+    sendPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
     listMessages: {
         parameters: {
             query?: {
@@ -715,6 +775,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomResponse"];
+                };
+            };
+        };
+    };
+    viewPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
         };

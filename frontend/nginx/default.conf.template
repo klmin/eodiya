@@ -39,6 +39,8 @@ server {
     # 브라우저는 같은 오리진의 /api 만 부른다. 백엔드 주소는 밖으로 드러나지 않는다.
     # BACKEND_URL 은 경로 없이 http://host:port 로 쓴다. 요청 경로(/api/...)는 그대로 넘어간다
     location /api/ {
+        # 사진 (서버의 한도와 같게)
+        client_max_body_size 3m;
         proxy_pass $backend_url;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

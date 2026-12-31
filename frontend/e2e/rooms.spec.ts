@@ -155,6 +155,15 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(friend.getByRole("log")).toContainText("지운 메시지예요.");
   await expect(friend.getByRole("log")).not.toContainText("다 왔어");
 
+  // 사진은 줄여서 보내고, 친구에게도 바로 보인다
+  await page.getByLabel("보낼 사진").setInputFiles("public/icons/icon-512.png");
+  await page.getByRole("button", { name: "사진 보내기" }).click();
+  const photo = friend.getByRole("img", { name: "방장 사진" });
+  await expect(photo).toBeVisible();
+  await expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
   await friend.getByRole("link", { name: "← 내 방" }).click();
   await expect(friend.getByRole("link", { name: "가족" })).toBeVisible();
   await expect(friend.getByRole("img", { name: /안 읽은 메시지/ })).toBeHidden();

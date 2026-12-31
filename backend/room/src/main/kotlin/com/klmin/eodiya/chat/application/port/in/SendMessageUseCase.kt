@@ -6,6 +6,7 @@ interface SendMessageUseCase {
     fun send(command: SendMessageCommand): MessageResult
 }
 
-data class SendMessageCommand(val roomId: UUID, val senderId: UUID, val text: String) {
+/** photoId 는 저장소에 올리고 지울 목록에 적어 둔 사진이다. 메시지가 저장되면 목록에서 뺀다. */
+data class SendMessageCommand(val roomId: UUID, val senderId: UUID, val text: String, val photoId: UUID? = null) {
     override fun toString() = "SendMessageCommand(roomId=$roomId, senderId=$senderId)"
 }

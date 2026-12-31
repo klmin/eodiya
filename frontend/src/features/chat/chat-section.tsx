@@ -4,10 +4,11 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
-import { deleteMessage, type Message } from "@/lib/api/messages";
+import { deleteMessage, type Message, photoUrl } from "@/lib/api/messages";
 
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
+import { PhotoForm } from "./photo-form";
 import { useMarkRead } from "./use-mark-read";
 
 const timeFormat = new Intl.DateTimeFormat("ko", {
@@ -74,6 +75,7 @@ export function ChatSection({
             {messages.map((message) => (
               <MessageItem
                 key={message.seq}
+                roomId={roomId}
                 message={message}
                 isMine={message.senderId === myId}
                 deleting={remove.isPending}
@@ -99,16 +101,19 @@ export function ChatSection({
         </p>
       )}
       <MessageForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
+      <PhotoForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
     </section>
   );
 }
 
 function MessageItem({
+  roomId,
   message,
   isMine,
   deleting,
   onDelete,
 }: {
+  roomId: string;
   message: Message;
   isMine: boolean;
   deleting: boolean;
@@ -124,13 +129,25 @@ function MessageItem({
       <span className="text-xs text-muted-foreground">
         {isMine ? "나" : message.senderNickname} · {timeFormat.format(new Date(message.sentAt))}
       </span>
-      <p
-        className={`max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
-          isMine ? "bg-primary text-primary-foreground" : "bg-muted"
-        } ${notice ? "italic opacity-70" : ""}`}
-      >
-        {notice ?? message.text}
-      </p>
+      {message.photo && !notice ? (
+        // 높이를 미리 잡아 두어, 사진이 늦게 와도 보던 자리가 밀리지 않는다
+        <a href={photoUrl(roomId, message.seq)} target="_blank" rel="noreferrer" className="h-48">
+          <img
+            src={photoUrl(roomId, message.seq)}
+            alt={`${isMine ? "내" : message.senderNickname} 사진`}
+            loading="lazy"
+            className="h-full max-w-full rounded-lg bg-muted object-contain"
+          />
+        </a>
+      ) : (
+        <p
+          className={`max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
+            isMine ? "bg-primary text-primary-foreground" : "bg-muted"
+          } ${notice ? "italic opacity-70" : ""}`}
+        >
+          {notice ?? message.text}
+        </p>
+      )}
       {isMine && !notice && (
         <button
           type="button"

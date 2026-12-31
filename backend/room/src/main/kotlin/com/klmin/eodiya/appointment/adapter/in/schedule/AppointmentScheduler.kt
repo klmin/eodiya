@@ -2,8 +2,6 @@ package com.klmin.eodiya.appointment.adapter.`in`.schedule
 
 import com.klmin.eodiya.appointment.application.port.`in`.FollowAppointmentsUseCase
 import org.slf4j.LoggerFactory
-import org.springframework.context.annotation.Configuration
-import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
@@ -27,7 +25,3 @@ class AppointmentScheduler(private val followAppointmentsUseCase: FollowAppointm
         const val EVERY_MS = 30_000L
     }
 }
-
-@Configuration(proxyBeanMethods = false)
-@EnableScheduling
-class AppointmentScheduleConfig

@@ -26,13 +26,14 @@ data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED) val text: String,
     @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 메시지. 내용은 비어 있다") val blocked: Boolean,
     @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
+    @field:Schema(requiredMode = REQUIRED, description = "사진을 보낸 메시지. 사진은 따로 받는다") val photo: Boolean,
     @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
 ) {
     override fun toString() = "MessageResponse(seq=$seq)"
 
     companion object {
         fun from(result: MessageResult) = with(result.message) {
-            MessageResponse(seq, senderId, result.senderNickname, if (result.blocked) "" else text, result.blocked, deleted, sentAt)
+            MessageResponse(seq, senderId, result.senderNickname, if (result.blocked) "" else text, result.blocked, deleted, photoId != null && !result.blocked, sentAt)
         }
     }
 }

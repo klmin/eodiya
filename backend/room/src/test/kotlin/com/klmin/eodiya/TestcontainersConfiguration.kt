@@ -7,6 +7,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean
 import org.springframework.test.context.DynamicPropertyRegistrar
 import org.testcontainers.containers.GenericContainer
+import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.kafka.KafkaContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -26,6 +27,15 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection(name = "redis")
     fun redisContainer(): GenericContainer<*> = GenericContainer(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379)
+
+    @Bean
+    fun s3Container(): GenericContainer<*> = GenericContainer(DockerImageName.parse("adobe/s3mock:5.2.3"))
+        .withEnv("COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS", "photos")
+        .withExposedPorts(9090)
+        .waitingFor(Wait.forHttp("/").forPort(9090))
+
+    @Bean
+    fun photoEndpoint(s3Container: GenericContainer<*>) = DynamicPropertyRegistrar { it.add("PHOTO_ENDPOINT") { "http://${s3Container.host}:${s3Container.getMappedPort(9090)}" } }
 
     @Bean(destroyMethod = "stop")
     fun fakeMembers() = FakeMemberService()

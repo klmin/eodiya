@@ -11,8 +11,10 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
+import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
+import com.klmin.eodiya.common.error.UnavailableException
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
@@ -30,6 +32,7 @@ class ChatService(
     private val getBlocksUseCase: GetBlocksUseCase,
     private val chatMessagePort: ChatMessagePort,
     private val publishMessagePort: PublishMessagePort,
+    private val photoTrashPort: PhotoTrashPort,
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
@@ -38,7 +41,9 @@ class ChatService(
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
         val next = messageSequenceUseCase.next(command.roomId, command.senderId)
-        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant())
+        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId)
+        // 너무 늦어 이미 지웠으면 없는 사진을 가리키지 않게 보내지 않는다
+        message.photoId?.let { if (!photoTrashPort.remove(it)) throw UnavailableException("사진을 보내지 못했습니다. 다시 시도해 주세요.", "photo expired") }
         chatMessagePort.save(message)
         val nickname = getMembersUseCase.getNickname(command.senderId)
         // 차단한 사람에게는 알림이 가지 않게 뺀다
@@ -55,6 +60,7 @@ class ChatService(
         val deleted = message.delete(requesterId)
         if (deleted === message) return
         chatMessagePort.update(deleted)
+        message.photoId?.let { photoTrashPort.put(it, clock.instant()) }
         messageSequenceUseCase.countDeleted(roomId)
         publishMessagePort.publishDeleted(deleted)
     }

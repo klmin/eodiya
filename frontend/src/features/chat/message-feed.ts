@@ -118,7 +118,7 @@ export class MessageFeed {
   private eraseAll(seqs: Set<number>) {
     this.set({
       messages: this.state.messages.map((m) =>
-        seqs.has(m.seq) ? { ...m, text: "", deleted: true } : m,
+        seqs.has(m.seq) ? { ...m, text: "", photo: false, deleted: true } : m,
       ),
     });
   }
