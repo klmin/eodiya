@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import { LinkedText } from "./linked-text";
+import { MessageText } from "./message-text";
 import { splitLinks } from "./split-links";
 
 const links = (text: string) =>
@@ -27,10 +27,18 @@ it.each([
 });
 
 it("주소는 새 창으로 열고, 어느 방에서 왔는지 알리지 않는다", () => {
-  render(<LinkedText text="<b>여기</b> https://a.kr" />);
+  render(<MessageText text="<b>여기</b> https://a.kr" nicknames={{ all: [], mine: "" }} />);
   const link = screen.getByRole("link", { name: "https://a.kr" });
   expect(link).toHaveAttribute("href", "https://a.kr");
   expect(link).toHaveAttribute("target", "_blank");
   expect(link.getAttribute("rel")).toContain("noreferrer");
   expect(screen.getByText(/<b>여기<\/b>/)).toBeInTheDocument();
+});
+
+it("부른 이름을 표시하고, 나를 부른 것은 따로 보인다", () => {
+  const nicknames = { all: ["민", "민수"], mine: "민" };
+  render(<MessageText text="@민 @민수야 https://a.kr/@민 봐" nicknames={nicknames} />);
+  expect(screen.getByText("@민").tagName).toBe("MARK");
+  expect(screen.getByText("@민수").tagName).toBe("STRONG");
+  expect(screen.getByRole("link")).toHaveTextContent("https://a.kr/@");
 });

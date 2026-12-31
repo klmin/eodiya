@@ -12,3 +12,24 @@ export function mentionCandidates(text: string, nicknames: string[]): string[] {
 export function completeMention(text: string, nickname: string): string {
   return text.replace(TYPING, (_, before: string) => `${before}@${nickname} `);
 }
+
+/** 방에 있는 사람들의 닉네임. all 에는 나도 있다. */
+export type Nicknames = { all: string[]; mine: string };
+
+type Part = { value: string; nickname?: string };
+
+/** 글을 부른 부분과 나머지로 나눈다. 서버가 부른 사람을 찾는 규칙(ChatMessage.mentioned)과 같다. */
+export function splitMentions(text: string, nicknames: string[]): Part[] {
+  const longestFirst = nicknames.toSorted((a, b) => b.length - a.length);
+  const parts: Part[] = [];
+  let end = 0;
+  for (const { index } of text.matchAll(/(?:^|\s)@/g)) {
+    const at = text.indexOf("@", index);
+    const nickname = longestFirst.find((name) => text.startsWith(name, at + 1));
+    if (nickname === undefined || at < end) continue;
+    parts.push({ value: text.slice(end, at) }, { value: `@${nickname}`, nickname });
+    end = at + 1 + nickname.length;
+  }
+  parts.push({ value: text.slice(end) });
+  return parts.filter((part) => part.value);
+}
