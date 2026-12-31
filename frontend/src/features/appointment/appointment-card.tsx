@@ -11,11 +11,13 @@ import {
   type Room,
   roomKeys,
   saveAppointment,
+  skipAppointment,
 } from "@/lib/api/rooms";
 
 import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
 import { timeText } from "./local-time";
+import { REPEAT_LABELS } from "./repeat";
 
 const MINUTE_MS = 60_000;
 const SOON_MS = 30 * MINUTE_MS;
@@ -40,8 +42,10 @@ export function AppointmentCard({
     queryFn: ({ signal }) => getAppointment(roomId, signal),
     refetchInterval: ({ state }) => (state.data ? untilOver(state.data) : false),
   });
-  const cancel = useMutation({
-    mutationFn: () => saveAppointment(roomId, null),
+  // 취소하거나 이번만 건너뛴다
+  const change = useMutation({
+    mutationFn: (skipped: Appointment | null) =>
+      skipped ? skipAppointment(roomId, skipped) : saveAppointment(roomId, null),
     onSettled: () => queryClient.invalidateQueries({ queryKey: roomKeys.appointment(roomId) }),
   });
 
@@ -67,17 +71,34 @@ export function AppointmentCard({
         <>
           <Details appointment={data} notSharing={live?.sharing === false && !declined} />
           <AppointmentAnswers room={room} myId={myId} appointment={data} />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
               약속 바꾸기
             </Button>
+            {data.repeat && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={change.isPending}
+                onClick={() => {
+                  if (window.confirm("이번 약속만 건너뛸까요? 다음 약속으로 넘어가요.")) {
+                    change.mutate(data);
+                  }
+                }}
+              >
+                이번만 건너뛰기
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
-              disabled={cancel.isPending}
+              disabled={change.isPending}
               onClick={() => {
-                if (window.confirm("약속을 취소할까요? 방에 있는 모두에게서 없어져요.")) {
-                  cancel.mutate();
+                const question = data.repeat
+                  ? "되풀이하는 약속을 모두 취소할까요? 방에 있는 모두에게서 없어져요."
+                  : "약속을 취소할까요? 방에 있는 모두에게서 없어져요.";
+                if (window.confirm(question)) {
+                  change.mutate(null);
                 }
               }}
             >
@@ -93,16 +114,16 @@ export function AppointmentCard({
           </Button>
         </div>
       ) : null}
-      {!editing && (cancel.error ?? error) && (
+      {!editing && (change.error ?? error) && (
         <p role="alert" className="text-destructive">
-          {errorMessage(cancel.error ?? error)}
+          {errorMessage(change.error ?? error)}
         </p>
       )}
     </section>
   );
 }
 
-// 켜 둔 화면에도 끝난 약속이 남지 않게, 서버가 지울 때쯤 다시 읽는다. 타이머는 하루 넘게 걸지 않는다
+// 켜 둔 화면에도 끝난 약속이 남지 않게, 서버가 지우거나 다음 것으로 넘길 때쯤 다시 읽는다. 타이머는 하루 넘게 걸지 않는다
 function untilOver({ startsAt }: Appointment): number {
   const left = Date.parse(startsAt) + KEPT_MS - Date.now();
   return Math.min(Math.max(left, MINUTE_MS), DAY_MS);
@@ -117,6 +138,7 @@ function Details({ appointment, notSharing }: { appointment: Appointment; notSha
         <p className="font-medium wrap-anywhere">📅 {appointment.place}</p>
         <p className="text-muted-foreground">
           <time dateTime={appointment.startsAt}>{timeText(appointment.startsAt)}</time>
+          {appointment.repeat && ` · ${REPEAT_LABELS[appointment.repeat]}`}
           {" · "}
           <a
             className="underline"

@@ -1,7 +1,10 @@
 package com.klmin.eodiya.appointment.adapter.out.persistence
 
+import com.klmin.eodiya.appointment.domain.Repeat
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.Instant
@@ -9,7 +12,7 @@ import java.util.UUID
 
 @Entity
 @Table(name = "appointments")
-internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean) {
+internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, timeZone: String) {
 
     @Id
     @Column(name = "room_id")
@@ -26,5 +29,14 @@ internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Insta
 
     @Column(nullable = false)
     var reminded: Boolean = reminded
+        protected set
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "repeats", length = 10)
+    var repeat: Repeat? = repeat
+        protected set
+
+    @Column(name = "time_zone", nullable = false, length = 64)
+    var timeZone: String = timeZone
         protected set
 }

@@ -33,14 +33,15 @@ class AppointmentTest {
         val started = set(after = Duration.ofHours(1))
         val now = started.startsAt.plusSeconds(60)
 
-        assertThat(Appointment.set(started.roomId, "홍대입구역", started.startsAt, now, started).place).isEqualTo("홍대입구역")
-        assertThatThrownBy { Appointment.set(started.roomId, "강남역", started.startsAt.plusSeconds(1), now, started) }
+        assertThat(Appointment.set(started.roomId, "홍대입구역", started.startsAt, null, SEOUL, now, started).place).isEqualTo("홍대입구역")
+        assertThatThrownBy { Appointment.set(started.roomId, "강남역", started.startsAt.plusSeconds(1), null, SEOUL, now, started) }
             .isInstanceOf(DomainValidationException::class.java)
     }
 
     @Test
     fun describesTheTimeInTheZoneOfWhoSetIt() {
-        assertThat(set(after = Duration.ofMinutes(630)).describe(ZoneId.of("Asia/Seoul"))).isEqualTo("1월 1일 (목) 오후 7:30, 강남역")
+        assertThat(set(after = Duration.ofMinutes(630)).describe()).isEqualTo("1월 1일 (목) 오후 7:30, 강남역")
+        assertThat(set(after = Duration.ofMinutes(630), repeat = Repeat.WEEKLY).describe()).isEqualTo("1월 1일 (목) 오후 7:30, 강남역 (매주)")
     }
 
     @Test
@@ -52,9 +53,44 @@ class AppointmentTest {
         assertThat(appointment.isOver(over)).isTrue()
     }
 
-    private fun set(place: String = "강남역", after: Duration = Duration.ofHours(1)) = Appointment.set(UUID.randomUUID(), place, NOW + after, NOW)
+    @Test
+    fun movesToTheNextOneOnlyWhenItRepeats() {
+        val once = set()
+        assertThat(once.at(once.startsAt)).isSameAs(once)
+        assertThat(once.at(once.startsAt + Appointment.KEPT_AFTER_START)).isNull()
+        assertThat(once.next(NOW)).isNull()
+
+        val weekly = set(repeat = Repeat.WEEKLY)
+        val next = weekly.at(weekly.startsAt + Appointment.KEPT_AFTER_START)!!
+        assertThat(next.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(7))
+        assertThat(next.place).isEqualTo(weekly.place)
+        assertThat(next.reminded).isFalse()
+        // 오래 멈춰 있었으면 지나간 것은 건너뛴다
+        assertThat(weekly.at(weekly.startsAt + Duration.ofDays(20))!!.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(21))
+    }
+
+    // 목요일에서 금요일, 그다음은 월요일. 시간대에 따라 요일이 다르다
+    @Test
+    fun weekdaysSkipTheWeekend() {
+        val thursday = set(repeat = Repeat.WEEKDAYS)
+        val friday = thursday.next(NOW)!!
+        assertThat(friday.startsAt).isEqualTo(thursday.startsAt + Duration.ofDays(1))
+        assertThat(friday.next(NOW)!!.startsAt).isEqualTo(thursday.startsAt + Duration.ofDays(4))
+    }
+
+    @Test
+    fun repeatsAtTheSameLocalTime() {
+        val newYork = ZoneId.of("America/New_York")
+        // 2026-03-08 에 서머타임이 시작한다
+        val before = Instant.parse("2026-03-07T23:00:00Z")
+        val next = Appointment.set(UUID.randomUUID(), "역", before, Repeat.DAILY, newYork, NOW).next(NOW)!!
+        assertThat(next.startsAt.atZone(newYork).toLocalTime()).isEqualTo(before.atZone(newYork).toLocalTime())
+    }
+
+    private fun set(place: String = "강남역", after: Duration = Duration.ofHours(1), repeat: Repeat? = null) = Appointment.set(UUID.randomUUID(), place, NOW + after, repeat, SEOUL, NOW)
 
     private companion object {
+        val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
         val NOW: Instant = Instant.parse("2026-01-01T00:00:00Z")
     }
 }

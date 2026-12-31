@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/appointment/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/invite-code": {
         parameters: {
             query?: never;
@@ -419,6 +435,11 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             timeZone: string;
+            /**
+             * @description 없으면 한 번뿐이다
+             * @enum {string|null}
+             */
+            repeat?: "DAILY" | "WEEKDAYS" | "WEEKLY" | null;
         };
         AnswerAppointmentRequest: {
             place: string;
@@ -494,6 +515,10 @@ export interface components {
              */
             reactionChangeCount: number;
         };
+        SkipAppointmentRequest: {
+            /** Format: date-time */
+            startsAt: string;
+        };
         RenameRoomRequest: {
             name: string;
         };
@@ -533,6 +558,11 @@ export interface components {
             place: string;
             /** Format: date-time */
             startsAt: string;
+            /**
+             * @description 되풀이하지 않으면 없다
+             * @enum {string}
+             */
+            repeat?: "DAILY" | "WEEKDAYS" | "WEEKLY";
             /** @description 답한 사람만 있다 */
             answers: components["schemas"]["AppointmentAnswerResponse"][];
         };
@@ -1011,6 +1041,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageListResponse"];
                 };
+            };
+        };
+    };
+    skip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

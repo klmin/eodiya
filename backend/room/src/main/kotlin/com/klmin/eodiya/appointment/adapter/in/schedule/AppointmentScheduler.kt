@@ -16,7 +16,14 @@ class AppointmentScheduler(private val followAppointmentsUseCase: FollowAppointm
         if (reminded > 0) log.info("appointments reminded: count={}", reminded)
     }
 
-    // 알리기가 실패해도 지우기는 멈추지 않게 따로 돈다
+    // 알리기가 실패해도 넘기기와 지우기는 멈추지 않게 따로 돈다
+    @Scheduled(fixedDelay = EVERY_MS)
+    fun repeat() {
+        do {
+            val more = followAppointmentsUseCase.repeatNext()
+        } while (more)
+    }
+
     @Scheduled(fixedDelay = EVERY_MS)
     fun forgetOver() = followAppointmentsUseCase.forgetOver()
 

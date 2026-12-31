@@ -613,6 +613,36 @@
         }
       }
     },
+    "/api/rooms/{roomId}/appointment/skip" : {
+      "post" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "skip",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SkipAppointmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/invite-code" : {
       "post" : {
         "tags" : [ "room-controller" ],
@@ -1094,6 +1124,11 @@
             "type" : "string",
             "maxLength" : 64,
             "minLength" : 0
+          },
+          "repeat" : {
+            "type" : [ "string", "null" ],
+            "description" : "없으면 한 번뿐이다",
+            "enum" : [ "DAILY", "WEEKDAYS", "WEEKLY" ]
           }
         },
         "required" : [ "place", "startsAt", "timeZone" ]
@@ -1260,6 +1295,16 @@
         },
         "required" : [ "deletedMessageCount", "messages", "reactionChangeCount" ]
       },
+      "SkipAppointmentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "startsAt" ]
+      },
       "RenameRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -1352,6 +1397,11 @@
           "startsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "repeat" : {
+            "type" : "string",
+            "description" : "되풀이하지 않으면 없다",
+            "enum" : [ "DAILY", "WEEKDAYS", "WEEKLY" ]
           },
           "answers" : {
             "type" : "array",
