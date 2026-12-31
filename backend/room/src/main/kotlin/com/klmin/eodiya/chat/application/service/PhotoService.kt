@@ -1,15 +1,16 @@
 package com.klmin.eodiya.chat.application.service
 
-import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
 import com.klmin.eodiya.chat.application.MessageNotFoundException
 import com.klmin.eodiya.chat.application.port.`in`.DiscardPhotosUseCase
+import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendPhotoCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendPhotoUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ViewPhotoUseCase
-import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
 import com.klmin.eodiya.chat.application.port.out.PhotoStorePort
 import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.domain.ChatMessage
@@ -27,8 +28,7 @@ import java.util.UUID
 class PhotoService(
     private val messageSequenceUseCase: MessageSequenceUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
-    private val getBlocksUseCase: GetBlocksUseCase,
-    private val chatMessagePort: ChatMessagePort,
+    private val readMessagesUseCase: ReadMessagesUseCase,
     private val photoStorePort: PhotoStorePort,
     private val photoTrashPort: PhotoTrashPort,
     private val clock: Clock,
@@ -47,12 +47,11 @@ class PhotoService(
         sendMessageUseCase.send(SendMessageCommand(roomId, senderId, ChatMessage.PHOTO_TEXT, photoId))
     }
 
+    // 대화에서 읽는 것과 같은 규칙과 스냅샷을 쓴다. 따로 확인하면 그 사이에 나간 사람이 볼 수 있다
     override fun viewPhoto(roomId: UUID, seq: Long, viewerId: UUID): ByteArray {
-        val joinedSeq = messageSequenceUseCase.getRange(roomId, viewerId).joinedSeq
-        val message = chatMessagePort.find(roomId, seq)?.takeIf { seq > joinedSeq }
-        val photoId = message?.photoId ?: throw MessageNotFoundException()
-        if (message.senderId in getBlocksUseCase.getBlockedBy(viewerId, setOf(message.senderId))) throw MessageNotFoundException()
-        return photoStorePort.load(photoId) ?: throw MessageNotFoundException()
+        val seen = readMessagesUseCase.list(ListMessagesQuery(roomId, viewerId, MessageCursor.After(seq - 1), size = 1)).messages.singleOrNull()
+        val photoId = seen?.takeIf { it.message.seq == seq && !it.blocked }?.message?.photoId
+        return photoId?.let(photoStorePort::load) ?: throw MessageNotFoundException()
     }
 
     @Transactional

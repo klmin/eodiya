@@ -112,7 +112,7 @@ class PhotoFlowTests {
         // 들어오기 전의 것, 방 밖, 없는 것
         assertThat(view(newcomer, 1).status).isEqualTo(404)
         assertThat(view(testMembers.signUp(), 1).status).isEqualTo(404)
-        assertThat(view(owner, 9).status).isEqualTo(404)
+        listOf(-1L, 0, 9, Long.MAX_VALUE).forEach { assertThat(view(owner, it).status).isEqualTo(404) }
 
         manageBlocksUseCase.block(Block(owner, friend))
         assertThat(view(owner, 1).status).isEqualTo(404)

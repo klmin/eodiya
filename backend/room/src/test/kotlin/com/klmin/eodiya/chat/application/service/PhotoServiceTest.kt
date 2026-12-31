@@ -19,7 +19,7 @@ class PhotoServiceTest {
     @Test
     fun leavesNothingToDiscardWithoutAStore() {
         val trash = mock(PhotoTrashPort::class.java)
-        val service = PhotoService(mock(), mock(), mock(), mock(), NoPhotoStore, trash, Clock.systemUTC())
+        val service = PhotoService(mock(), mock(), mock(), NoPhotoStore, trash, Clock.systemUTC())
 
         assertThatThrownBy { service.sendPhoto(SendPhotoCommand(UUID.randomUUID(), UUID.randomUUID(), testPhoto(10, 10))) }.isInstanceOf(UnavailableException::class.java)
 
