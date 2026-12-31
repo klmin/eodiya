@@ -682,6 +682,26 @@ describe("대화", () => {
     expect(screen.getByRole("img", { name: "친구 사진" })).toBeInTheDocument();
   });
 
+  it("자주 쓰는 말은 한 번 눌러 보내고, 쓰던 글은 그대로 둔다", async () => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [], deletedMessageCount: 0 }),
+      [`POST ${MESSAGES}`]: () => Response.json(message(1, ME.id, "어디야?"), { status: 201 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const input = await screen.findByRole("textbox", { name: "메시지" });
+    await userEvent.type(input, "어디야?");
+
+    await userEvent.click(screen.getByRole("button", { name: "어디야?" }));
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ text: "어디야?" }]);
+    // 쓰던 글이 마침 같은 말이어도 지우지 않는다
+    expect(await screen.findByRole("button", { name: "어디야?" })).toBeEnabled();
+    expect(input).toHaveValue("어디야?");
+  });
+
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
     let fail = true;
     const fetchMock = stubApi({
