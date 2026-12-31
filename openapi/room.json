@@ -380,7 +380,7 @@
     },
     "/api/rooms" : {
       "get" : {
-        "tags" : [ "room-controller" ],
+        "tags" : [ "room-list-controller" ],
         "operationId" : "list",
         "parameters" : [ {
           "name" : "cursor",
@@ -969,6 +969,30 @@
         },
         "required" : [ "reaction" ]
       },
+      "MessagePreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderNickname" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
+          }
+        },
+        "required" : [ "blocked", "deleted", "senderNickname", "seq", "text" ]
+      },
       "MessageResponse" : {
         "type" : "object",
         "properties" : {
@@ -1004,7 +1028,7 @@
             "format" : "date-time"
           },
           "replyTo" : {
-            "$ref" : "#/components/schemas/RepliedMessageResponse",
+            "$ref" : "#/components/schemas/MessagePreviewResponse",
             "description" : "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다"
           },
           "reactions" : {
@@ -1042,30 +1066,6 @@
           }
         },
         "required" : [ "mine", "nicknames", "reaction" ]
-      },
-      "RepliedMessageResponse" : {
-        "type" : "object",
-        "properties" : {
-          "seq" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "senderNickname" : {
-            "type" : "string"
-          },
-          "text" : {
-            "type" : "string"
-          },
-          "blocked" : {
-            "type" : "boolean",
-            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
-          },
-          "deleted" : {
-            "type" : "boolean",
-            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
-          }
-        },
-        "required" : [ "blocked", "deleted", "senderNickname", "seq", "text" ]
       },
       "MarkReadRequest" : {
         "type" : "object",
@@ -1312,6 +1312,10 @@
           "muted" : {
             "type" : "boolean",
             "description" : "내가 이 방의 알림을 껐는지"
+          },
+          "lastMessage" : {
+            "$ref" : "#/components/schemas/MessagePreviewResponse",
+            "description" : "마지막 메시지. 들어온 뒤에 온 것이 없으면 없다"
           }
         },
         "required" : [ "id", "lastActiveAt", "muted", "name", "participantCount", "unreadCount" ]

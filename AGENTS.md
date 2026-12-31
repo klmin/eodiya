@@ -82,6 +82,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 찾을 때도 읽을 때와 같은 것만 본다. 지웠거나 차단한 사람의 메시지는 찾은 수에도 넣지 않는다. 찾는 말은 접속 기록에 남지 않게 주소가 아니라 본문으로 받는다
 - 공지는 번호만 저장하고 내용은 `ReadMessagesUseCase.find` 로 읽는다. 대화에서 볼 수 없는 것은 공지로도 보이지 않는다 (ADR 0025)
 - 반응은 내용을 볼 수 있는 메시지에만 하고, 차단한 사람의 것은 빼고 보여 준다. 바꿀 때 방의 `reaction_change_count` 를 같이 올려야 열린 화면이 알아챈다. 알림은 보내지 않는다 (ADR 0026)
+- 방 목록의 마지막 메시지도 대화와 같은 규칙으로 가린다. chat 이 `ChatService.shownTo` 로 만들고 room 은 메시지 내용을 모른다 (ADR 0027)
 - 메시지 내용을 로그·예외 메시지·WebSocket 신호에 싣지 않는다. 푸시 알림에는 받는 브라우저만 풀 수 있게 암호화해서 싣는다
 - 안 읽은 수는 메시지를 세지 않고 `last_message_seq - greatest(joined_seq, read_seq)` 로 구한다
 - 보내는 화면은 보낼 때마다 `requestId` 를 만들고, 다시 보낼 때만 같은 것을 쓴다. 이미 남은 것인지는 방 행을 잠근 뒤에 본다 (ADR 0024)

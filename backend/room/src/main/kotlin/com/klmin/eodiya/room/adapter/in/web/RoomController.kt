@@ -4,14 +4,10 @@ import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
-import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
-import com.klmin.eodiya.room.domain.RoomCursor
 import jakarta.validation.Valid
-import jakarta.validation.constraints.Max
-import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -22,12 +18,12 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
 import java.util.UUID
 
+/** 내 방 목록은 마지막 메시지가 함께 나가서 chat 의 RoomListController 가 맡는다. */
 @RestController
 @RequestMapping("/api/rooms")
 class RoomController(
@@ -45,13 +41,6 @@ class RoomController(
         val response = RoomResponse.from(openRoomUseCase.open(request.toCommand(memberId)))
         return ResponseEntity.created(URI.create("/api/rooms/${response.id}")).body(response)
     }
-
-    @GetMapping
-    fun list(
-        @CurrentMemberId memberId: UUID,
-        @RequestParam cursor: String?,
-        @RequestParam(defaultValue = "20") @Min(1) @Max(ListMyRoomsQuery.MAX_SIZE.toLong()) size: Int,
-    ): RoomListResponse = RoomListResponse.from(getRoomUseCase.listMyRooms(ListMyRoomsQuery(memberId, cursor?.let(RoomCursor::parse), size)))
 
     @GetMapping("/{id}")
     fun get(@CurrentMemberId memberId: UUID, @PathVariable id: UUID): RoomResponse = RoomResponse.from(getRoomUseCase.getRoom(id, memberId))

@@ -43,7 +43,7 @@ data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다")
-    val replyTo: RepliedMessageResponse?,
+    val replyTo: MessagePreviewResponse?,
     @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 것은 빠진다") val reactions: List<ReactionResponse>,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다")
@@ -62,7 +62,7 @@ data class MessageResponse(
                 deleted,
                 photoId != null && !result.blocked,
                 sentAt,
-                result.replyTo?.takeUnless { result.blocked }?.let(RepliedMessageResponse::from),
+                result.replyTo?.takeUnless { result.blocked }?.let(MessagePreviewResponse::from),
                 if (result.hidden) emptyList() else result.reactions.map(ReactionResponse::from),
                 requestId,
             )
@@ -85,17 +85,18 @@ data class ReactRequest(
     val reaction: Reaction?,
 )
 
-data class RepliedMessageResponse(
+/** 답장의 원래 메시지와 방 목록에서 짧게 보여 주는 메시지. */
+data class MessagePreviewResponse(
     @field:Schema(requiredMode = REQUIRED) val seq: Long,
     @field:Schema(requiredMode = REQUIRED) val senderNickname: String,
     @field:Schema(requiredMode = REQUIRED) val text: String,
     @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 메시지. 내용은 비어 있다") val blocked: Boolean,
     @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
 ) {
-    override fun toString() = "RepliedMessageResponse(seq=$seq)"
+    override fun toString() = "MessagePreviewResponse(seq=$seq)"
 
     companion object {
-        fun from(result: MessageResult) = RepliedMessageResponse(result.message.seq, result.senderNickname, result.shownText, result.blocked, result.message.deleted)
+        fun from(result: MessageResult) = MessagePreviewResponse(result.message.seq, result.senderNickname, result.shownText, result.blocked, result.message.deleted)
     }
 }
 

@@ -215,6 +215,7 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(page.getByRole("log")).toContainText("어디쯤이야?");
   await friend.reload();
   await expect(friend.getByRole("img", { name: "안 읽은 메시지 1개" })).toBeVisible();
+  await expect(friend.getByRole("link", { name: "가족" })).toContainText("방장: 어디쯤이야?");
   await friend.getByRole("link", { name: "가족" }).click();
   await expect(friend.getByRole("log")).toContainText("어디쯤이야?");
   await friend.getByRole("link", { name: "← 내 방" }).click();
