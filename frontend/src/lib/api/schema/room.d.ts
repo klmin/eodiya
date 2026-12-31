@@ -347,7 +347,6 @@ export interface components {
         };
         RoomListResponse: {
             rooms: components["schemas"]["RoomSummaryResponse"][];
-            /** Format: uuid */
             nextCursor?: string | null;
         };
         RoomSummaryResponse: {
@@ -358,6 +357,11 @@ export interface components {
             participantCount: number;
             /** Format: int64 */
             unreadCount: number;
+            /**
+             * Format: date-time
+             * @description 마지막 메시지를 보낸 때. 없으면 방을 만든 때
+             */
+            lastActiveAt: string;
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
         };

@@ -8,6 +8,7 @@ import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.domain.RoomCursor
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -48,9 +49,9 @@ class RoomController(
     @GetMapping
     fun list(
         @CurrentMemberId memberId: UUID,
-        @RequestParam cursor: UUID?,
+        @RequestParam cursor: String?,
         @RequestParam(defaultValue = "20") @Min(1) @Max(ListMyRoomsQuery.MAX_SIZE.toLong()) size: Int,
-    ): RoomListResponse = RoomListResponse.from(getRoomUseCase.listMyRooms(ListMyRoomsQuery(memberId, cursor, size)))
+    ): RoomListResponse = RoomListResponse.from(getRoomUseCase.listMyRooms(ListMyRoomsQuery(memberId, cursor?.let(RoomCursor::parse), size)))
 
     @GetMapping("/{id}")
     fun get(@CurrentMemberId memberId: UUID, @PathVariable id: UUID): RoomResponse = RoomResponse.from(getRoomUseCase.getRoom(id, memberId))

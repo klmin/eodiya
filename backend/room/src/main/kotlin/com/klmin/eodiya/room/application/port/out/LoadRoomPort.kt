@@ -2,6 +2,7 @@ package com.klmin.eodiya.room.application.port.out
 
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.room.domain.RoomCursor
 import java.util.UUID
 
 interface LoadRoomPort {
@@ -16,7 +17,8 @@ interface LoadRoomPort {
 
     fun findIdsByMember(memberId: UUID): List<UUID>
 
-    fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room>
+    /** 최근에 대화한 순서로 after 의 다음부터. */
+    fun findByMember(memberId: UUID, after: RoomCursor, limit: Int): List<Room>
 
     /** 방마다 이 회원에게만 해당하는 것. 참여자가 아닌 방은 빠진다. */
     fun findStates(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, ParticipantStateResult>

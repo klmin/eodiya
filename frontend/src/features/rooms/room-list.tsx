@@ -5,6 +5,8 @@ import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { listRooms, roomKeys } from "@/lib/api/rooms";
 
+import { activityTime } from "./activity-time";
+
 export function RoomList() {
   const query = useInfiniteQuery({
     queryKey: roomKeys.list,
@@ -17,7 +19,10 @@ export function RoomList() {
   if (query.isPending) return <Loading />;
   if (query.error) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
 
-  const rooms = query.data.pages.flatMap((page) => page.rooms);
+  // 읽는 사이에 대화가 오가면 순서가 바뀌어 같은 방이 두 페이지에 올 수 있다
+  const rooms = [
+    ...new Map(query.data.pages.flatMap((page) => page.rooms).map((r) => [r.id, r])).values(),
+  ];
   if (rooms.length === 0) {
     return (
       <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -34,7 +39,12 @@ export function RoomList() {
               to={`/rooms/${room.id}`}
               className="flex items-center justify-between gap-4 p-4 hover:bg-accent"
             >
-              <span className="truncate font-medium">{room.name}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{room.name}</span>
+                <time dateTime={room.lastActiveAt} className="text-xs text-muted-foreground">
+                  {activityTime(room.lastActiveAt)}
+                </time>
+              </span>
               <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
                 {room.muted && (
                   <span role="img" aria-label="알림 꺼짐">

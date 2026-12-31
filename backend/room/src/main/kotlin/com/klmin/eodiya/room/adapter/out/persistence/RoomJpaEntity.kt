@@ -23,6 +23,7 @@ internal class RoomJpaEntity(
     participants: Set<ParticipantEmbeddable>,
     lastMessageSeq: Long,
     deletedMessageCount: Long,
+    lastActiveAt: Instant,
     createdAt: Instant,
 ) {
 
@@ -57,15 +58,20 @@ internal class RoomJpaEntity(
     var deletedMessageCount: Long = deletedMessageCount
         protected set
 
+    @Column(name = "last_active_at", nullable = false)
+    var lastActiveAt: Instant = lastActiveAt
+        protected set
+
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = createdAt
         protected set
 
     /** 컬렉션을 통째로 바꾸면 모두 지우고 다시 넣으므로, 달라진 참여자만 빼고 더한다. */
-    fun update(name: String, ownerId: UUID, inviteCode: String, participants: Set<ParticipantEmbeddable>, lastMessageSeq: Long, deletedMessageCount: Long) {
+    fun update(name: String, ownerId: UUID, inviteCode: String, participants: Set<ParticipantEmbeddable>, lastMessageSeq: Long, deletedMessageCount: Long, lastActiveAt: Instant) {
         this.name = name
         this.lastMessageSeq = lastMessageSeq
         this.deletedMessageCount = deletedMessageCount
+        this.lastActiveAt = lastActiveAt
         this.ownerId = ownerId
         this.inviteCode = inviteCode
         this.participants.retainAll(participants)

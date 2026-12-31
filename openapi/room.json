@@ -218,8 +218,7 @@
           "in" : "query",
           "required" : false,
           "schema" : {
-            "type" : "string",
-            "format" : "uuid"
+            "type" : "string"
           }
         }, {
           "name" : "size",
@@ -904,8 +903,7 @@
             }
           },
           "nextCursor" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid"
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "rooms" ]
@@ -928,12 +926,17 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "lastActiveAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "마지막 메시지를 보낸 때. 없으면 방을 만든 때"
+          },
           "muted" : {
             "type" : "boolean",
             "description" : "내가 이 방의 알림을 껐는지"
           }
         },
-        "required" : [ "id", "muted", "name", "participantCount", "unreadCount" ]
+        "required" : [ "id", "lastActiveAt", "muted", "name", "participantCount", "unreadCount" ]
       },
       "MessageListResponse" : {
         "type" : "object",
