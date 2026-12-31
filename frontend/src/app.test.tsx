@@ -344,6 +344,80 @@ describe("방의 위치 공유", () => {
   });
 });
 
+describe("방 설정", () => {
+  const openMyRoom = async (extra: Record<string, () => Response>, room: () => object) => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(room()),
+      ...extra,
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await screen.findByRole("heading", { name: "우리 가족" });
+    return fetchMock;
+  };
+  const bodies = (fetchMock: ReturnType<typeof stubApi>, method: string) =>
+    fetchMock.mock.calls
+      .filter(([, init]) => init?.method === method)
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+  it("방장이 이름을 바꾸고, 실패하면 쓴 이름을 남긴다", async () => {
+    let fail = true;
+    let room = { ...ROOM, ownerId: ME.id };
+    const fetchMock = await openMyRoom(
+      {
+        [`PATCH /api/rooms/${ROOM_ID}`]: () => {
+          if (fail) return Response.json({ detail: "잠시 후 다시" }, { status: 503 });
+          room = { ...room, name: "금요일 모임" };
+          return Response.json(room);
+        },
+      },
+      () => room,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "이름 바꾸기" }));
+    const input = screen.getByLabelText("방 이름");
+    await userEvent.clear(input);
+    await userEvent.type(input, "금요일 모임");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("잠시 후 다시")).toBeInTheDocument();
+    expect(screen.getByLabelText("방 이름")).toHaveValue("금요일 모임");
+
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("heading", { name: "금요일 모임" })).toBeInTheDocument();
+    expect(bodies(fetchMock, "PATCH")).toEqual([{ name: "금요일 모임" }, { name: "금요일 모임" }]);
+  });
+
+  it("방장이 아니면 이름을 바꿀 수 없고, 바뀐 이름은 바로 보인다", async () => {
+    let room = ROOM;
+    await openMyRoom({}, () => room);
+    expect(screen.queryByRole("button", { name: "이름 바꾸기" })).toBeNull();
+
+    room = { ...ROOM, name: "금요일 모임" };
+    const participants = ROOM.participants.map(({ memberId }) => ({ memberId, sharing: false }));
+    FakeSocket.last.push({ sharing: false, roomName: "금요일 모임", participants });
+
+    expect(await screen.findByRole("heading", { name: "금요일 모임" })).toBeInTheDocument();
+  });
+
+  it("이 방의 알림만 끈다", async () => {
+    let muted = false;
+    const fetchMock = await openMyRoom(
+      {
+        [`PUT /api/rooms/${ROOM_ID}/notifications`]: () => {
+          muted = true;
+          return new Response(null, { status: 204 });
+        },
+      },
+      () => ({ ...ROOM, muted }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "알림 끄기" }));
+
+    expect(await screen.findByRole("button", { name: "알림 켜기" })).toBeInTheDocument();
+    expect(bodies(fetchMock, "PUT")).toEqual([{ muted: true }]);
+  });
+});
+
 describe("대화", () => {
   const MESSAGES = `/api/rooms/${ROOM_ID}/messages`;
   const message = (seq: number, senderId: string, text: string) => ({

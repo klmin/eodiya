@@ -197,6 +197,7 @@ export interface components {
             sharing: boolean;
             /** Format: date-time */
             sharingExpiresAt?: string | null;
+            roomName: string;
             /**
              * Format: int64
              * @description 방의 마지막 메시지 번호. 없으면 0

@@ -22,6 +22,14 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await page.reload();
   await expect(page.getByRole("list", { name: "참여자" })).toContainText("친구");
 
+  // 방장이 이름을 바꾸면 친구의 열린 화면에도 바로 보인다
+  await page.getByRole("button", { name: "이름 바꾸기" }).click();
+  await page.getByLabel("방 이름").fill("토요일 홍대");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(friend.getByRole("heading", { name: "토요일 홍대" })).toBeVisible();
+  await friend.getByRole("button", { name: "알림 끄기" }).click();
+  await expect(friend.getByRole("button", { name: "알림 켜기" })).toBeVisible();
+
   // 방장이 방을 없애면 친구는 더 볼 수 없다
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "방 없애기" }).click();

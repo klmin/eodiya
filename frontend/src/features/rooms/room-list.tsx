@@ -36,6 +36,11 @@ export function RoomList() {
             >
               <span className="truncate font-medium">{room.name}</span>
               <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
+                {room.muted && (
+                  <span role="img" aria-label="알림 꺼짐">
+                    🔕
+                  </span>
+                )}
                 {room.unreadCount > 0 && (
                   <span
                     role="img"

@@ -35,6 +35,14 @@ export function LiveSection({
     }
   }, [liveMembers, members, room.id, queryClient]);
 
+  const liveName = live?.roomName;
+  useEffect(() => {
+    // 방장이 이름을 바꿨다
+    if (liveName !== undefined && liveName !== room.name) {
+      void queryClient.invalidateQueries({ queryKey: roomKeys.detail(room.id) });
+    }
+  }, [liveName, room.name, room.id, queryClient]);
+
   const liveSharing = live?.sharing;
   useEffect(() => {
     // 도착해서 서버가 껐거나 다른 기기에서 바꿨다. 화면 위의 공유 중 표시도 바로 맞춘다

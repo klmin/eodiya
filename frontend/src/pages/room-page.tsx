@@ -10,7 +10,9 @@ import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
+import { MuteToggle } from "@/features/rooms/mute-toggle";
 import { RemoveParticipant } from "@/features/rooms/remove-participant";
+import { RoomTitle } from "@/features/rooms/room-title";
 import { ApiError } from "@/lib/api/client";
 import { getRoom, isRoomId, type Room, roomKeys } from "@/lib/api/rooms";
 
@@ -39,9 +41,10 @@ function RoomDetail({ id }: { id: string }) {
   const isOwner = data.ownerId === me.id;
   return (
     <>
-      <h1 className="text-2xl font-semibold">{data.name}</h1>
+      <RoomTitle room={data} isOwner={isOwner} />
       <InviteLink room={data} isOwner={isOwner} />
       <LiveRoomContent key={data.id} room={data} myId={me.id} />
+      <MuteToggle room={data} />
       <LeaveRoom room={data} isOwner={isOwner} />
     </>
   );

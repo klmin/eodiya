@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setMuted"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/blocks/{blockedId}": {
         parameters: {
             query?: never;
@@ -113,7 +129,7 @@ export interface paths {
         delete: operations["delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["rename"];
         trace?: never;
     };
     "/api/me/blocks": {
@@ -204,6 +220,9 @@ export interface components {
             /** Format: int64 */
             seq: number;
         };
+        MuteRoomRequest: {
+            muted: boolean;
+        };
         OpenRoomRequest: {
             name: string;
         };
@@ -222,6 +241,8 @@ export interface components {
             ownerId: string;
             inviteCode: string;
             participants: components["schemas"]["ParticipantResponse"][];
+            /** @description 내가 이 방의 알림을 껐는지 */
+            muted: boolean;
         };
         SendMessageRequest: {
             text: string;
@@ -243,6 +264,9 @@ export interface components {
             /** Format: date-time */
             sentAt: string;
         };
+        RenameRoomRequest: {
+            name: string;
+        };
         RoomListResponse: {
             rooms: components["schemas"]["RoomSummaryResponse"][];
             /** Format: uuid */
@@ -256,6 +280,8 @@ export interface components {
             participantCount: number;
             /** Format: int64 */
             unreadCount: number;
+            /** @description 내가 이 방의 알림을 껐는지 */
+            muted: boolean;
         };
         MessageListResponse: {
             /** @description 오래된 것부터 */
@@ -308,6 +334,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MarkReadRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setMuted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteRoomRequest"];
             };
         };
         responses: {
@@ -542,6 +592,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResponse"];
+                };
             };
         };
     };
