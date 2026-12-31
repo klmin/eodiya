@@ -34,10 +34,10 @@ jobs:
           IMAGE_REPOSITORY: example/eodiya
           VERSION: test
           SITE_HOST: example.com
-          MAIL_ADDRESS: no-reply@example.com
           PHOTO_BUCKET: photos
           POSTGRES_PASSWORD: test
           INTERNAL_API_KEY: test
+          SSO_CLIENT_KEY: test
           VAPID_PUBLIC_KEY: test
           VAPID_PRIVATE_KEY: test
           CADDY_CONFIG_HASH: test

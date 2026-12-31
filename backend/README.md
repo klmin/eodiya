@@ -163,9 +163,9 @@ docker run -p 8090:8090 \
 
 ## 샘플 API
 
-- `POST /api/members` - 가입 (이미 쓰는 이메일이면 409)
-- `POST /api/session`, `DELETE /api/session` - 로그인, 로그아웃. `GET /api/me` - 로그인한 회원
-- `PUT /api/me/password` - 비밀번호 바꾸기, `DELETE /api/me/other-sessions` - 다른 기기 모두 로그아웃 (둘 다 지금 기기만 남는다)
+- `POST /api/session`, `DELETE /api/session` - 로그인, 로그아웃. 둘 다 로그인 서버의 어디로 갈지(`url`) 준다. 돌아오는 곳은 `GET /api/login/sso/callback`
+- `GET /api/me`, `PUT /api/me/nickname`, `POST /api/me/withdrawal` - 로그인한 회원, 닉네임 바꾸기, 탈퇴
+- `DELETE /api/me/other-sessions` - 다른 기기 모두 로그아웃
 - `PUT /api/rooms/{id}/owner` - 방장 넘기기 (방장만)
 - `POST /api/rooms`, `GET /api/rooms?cursor=&size=20`, `GET /api/rooms/{id}` - 방 만들기, 내 방 목록(최근에 대화한 순서), 조회 (참여자가 아니면 404)
 - `PATCH`·`DELETE /api/rooms/{id}`, `POST /api/rooms/{id}/invite-code` - 이름 바꾸기, 방 없애기, 초대 링크 새로 만들기 (방장만)

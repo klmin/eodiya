@@ -54,7 +54,7 @@ spring:
             - id: member
               uri: ${eodiya.member-url}
               predicates:
-                - Path=/api/members/**,/api/session/**,/api/email-codes/**,/api/password-resets/**,/api/me/**
+                - Path=/api/session/**,/api/login/**,/api/me/**
 
 eodiya:
   # 신원을 물어볼 곳이기도 하다

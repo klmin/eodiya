@@ -9,24 +9,20 @@ import java.time.Instant
 import java.util.UUID
 
 internal interface MemberJpaRepository : JpaRepository<MemberJpaEntity, UUID> {
-    fun findByEmail(email: String): MemberJpaEntity?
+    fun findByIssuerAndSubject(issuer: String, subject: String): MemberJpaEntity?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from MemberJpaEntity m where m.id = :id and m.withdrawnAt is null")
     fun findActiveForUpdate(id: UUID): MemberJpaEntity?
 
-    /** 넣은 행 수. 이미 쓰는 이메일이면 0 */
+    /** 넣은 행 수. 그 계정의 회원이 이미 있으면 0 */
     @Modifying
     @Query(
         """
-        insert into MemberJpaEntity (id, email, passwordHash, nickname, createdAt)
-        values (:id, :email, :passwordHash, :nickname, :createdAt)
-        on conflict (email) do nothing
+        insert into MemberJpaEntity (id, issuer, subject, nickname, createdAt)
+        values (:id, :issuer, :subject, :nickname, :createdAt)
+        on conflict (issuer, subject) do nothing
         """,
     )
-    fun insertIfEmailUnused(id: UUID, email: String, passwordHash: String, nickname: String, createdAt: Instant): Int
-
-    @Modifying
-    @Query("update MemberJpaEntity m set m.passwordHash = :passwordHash where m.id = :id")
-    fun updatePasswordHash(id: UUID, passwordHash: String)
+    fun insertIfAccountUnused(id: UUID, issuer: String, subject: String, nickname: String, createdAt: Instant): Int
 }

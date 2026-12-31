@@ -39,7 +39,7 @@ class GatewayTests {
     @Test
     fun keepsWhatTheBrowserSent() {
         val received = raw(
-            "GET /api/members/echo?q=%EA%B0%80 HTTP/1.1",
+            "GET /api/session/echo?q=%EA%B0%80 HTTP/1.1",
             "Host: eodiya.example:3000",
             "X-Forwarded-For: 203.0.113.7",
             "X-Forwarded-Proto: https",
@@ -48,7 +48,7 @@ class GatewayTests {
         )
 
         assertThat(received).contains(
-            "uri=/api/members/echo?q=%EA%B0%80",
+            "uri=/api/session/echo?q=%EA%B0%80",
             "host=eodiya.example:3000",
             "x-forwarded-for=203.0.113.7\n",
             "x-forwarded-proto=https",
@@ -88,9 +88,9 @@ class GatewayTests {
 
     @Test
     fun dropsIdentitiesSentFromOutside() {
-        val received = raw("GET /api/members/echo HTTP/1.1", "Host: eodiya.example", "Authorization: Bearer forged")
+        val received = raw("GET /api/session/echo HTTP/1.1", "Host: eodiya.example", "Authorization: Bearer forged")
 
-        assertThat(received).contains("uri=/api/members/echo").doesNotContain("forged")
+        assertThat(received).contains("uri=/api/session/echo").doesNotContain("forged")
     }
 
     // HTTPS 는 앞에서 풀리므로 여기에는 http 로 온다. Origin 확인은 location 이 하니, 막지 않고 그대로 넘겨야 한다
@@ -132,7 +132,7 @@ class GatewayTests {
     // 로그인하는 곳만 세션 쿠키를 받는다
     @Test
     fun sendsAccountPathsToMemberWithTheSession() {
-        listOf("/api/members", "/api/session", "/api/email-codes", "/api/password-resets", "/api/me", "/api/me/nickname", "/api/me/withdrawal").forEach { uri ->
+        listOf("/api/session", "/api/login/sso/callback", "/api/login/sso/jwks", "/api/login/sso/logout", "/api/me", "/api/me/nickname", "/api/me/withdrawal").forEach { uri ->
             assertThat(raw("GET $uri HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc"))
                 .contains("service=member", "uri=$uri", "cookie=EODIYA_SESSION=abc")
         }
@@ -141,7 +141,7 @@ class GatewayTests {
     @Test
     fun leavesActuatorOutOfTheRequestMetrics() {
         assertThat(get("/actuator/health", managementPort).statusCode()).isEqualTo(200)
-        get("/api/members/echo")
+        get("/api/session/echo")
 
         val uris = meterRegistry.find("http.server.requests").timers().map { it.id.getTag("uri") }
         assertThat(uris).isNotEmpty().noneMatch { it!!.startsWith("/actuator") }
@@ -158,7 +158,7 @@ class GatewayTests {
 
     @Test
     fun answersWithProblemDetailsWhenTheServiceIsDown() {
-        val response = get("/api/members/hangup")
+        val response = get("/api/session/hangup")
 
         assertThat(response.statusCode()).isEqualTo(503)
         assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json")
@@ -196,7 +196,7 @@ class GatewayTests {
                 exchange.sendResponseHeaders(400, -1)
                 exchange.close()
             }
-            createContext("/api/members/hangup") { it.close() }
+            createContext("/api/session/hangup") { it.close() }
             start()
         }
 

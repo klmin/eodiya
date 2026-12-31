@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: eodiya - one EC2 server with S3, ECR, SES and a deploy role for GitHub Actions (ADR 0021)
+Description: eodiya - one EC2 server with S3, ECR and a deploy role for GitHub Actions (ADR 0021)
 
 Parameters:
   AmiId:
@@ -15,10 +15,6 @@ Parameters:
     Type: Number
     Default: 40
     MinValue: 30
-  MailAddress:
-    Type: String
-    Description: Sender address. SES sends a confirmation link to it.
-    AllowedPattern: "^[^@\\s'<>]+@[^@\\s'<>]+$"
   CreateGitHubOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
@@ -173,11 +169,6 @@ Resources:
         LifecyclePolicyText: >-
           {"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":60},"action":{"type":"expire"}}]}
 
-  Sender:
-    Type: AWS::SES::EmailIdentity
-    Properties:
-      EmailIdentity: !Ref MailAddress
-
   ServerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -209,10 +200,6 @@ Resources:
                 Action: s3:GetObject
                 Resource: [!Sub "${OpsBucket.Arn}/deploy/*", !Sub "${OpsBucket.Arn}/backup/*"]
               - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${OpsBucket.Arn}/backup/*"}
-              # 샌드박스에서는 받는 주소의 권한도 본다
-              - Effect: Allow
-                Action: ses:SendEmail
-                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
 
   ServerProfile:
     Type: AWS::IAM::InstanceProfile

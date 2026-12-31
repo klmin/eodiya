@@ -20,8 +20,8 @@ COPY --from=extract /app/extracted/snapshot-dependencies/ ./
 COPY --from=extract /app/extracted/application/ ./
 # OpenTelemetry 에이전트(bootJar가 build/otel 에 둔다)와 기본 설정. 트레이스는 OTEL_TRACES_EXPORTER=otlp 로 켠다
 COPY ${SERVICE}/build/otel/opentelemetry-javaagent.jar otel-agent.properties ./otel/
-# 비워 두어, 메일 서비스를 고르지 않으면 시작하지 않게 한다 (기본값 mailpit 은 로컬 전용)
-ENV MAIL_PROVIDER=""
+# 비워 두어, 로그인 서버를 정하지 않으면 member 가 시작하지 않게 한다 (기본값은 로컬의 가짜 서버)
+ENV SSO_ISSUER="" SSO_CLIENT_KEY="" SITE_URL=""
 # 마찬가지로, 서비스끼리 쓰는 열쇠를 정하지 않으면 member, room, location 이 시작하지 않는다
 ENV INTERNAL_API_KEY=""
 # room 이 사진을 둘 버킷. 정하지 않으면 사진 보내기만 꺼진다 (기본값은 로컬 전용)

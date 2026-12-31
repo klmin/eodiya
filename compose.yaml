@@ -69,11 +69,16 @@ services:
       timeout: 3s
       retries: 40
 
-  # 메일을 밖으로 보내지 않고 모아 둔다. E2E 가 여기서 인증 코드를 읽는다
-  mailpit:
-    image: axllent/mailpit:v1.35
-    ports:
-      - "${MAILPIT_PORT:-8025}:8025"
+  # 가짜 로그인 서버. 이름만 적으면 누구로든 로그인된다. 브라우저와 member 가 같은 주소(localhost:8099)로 보도록 member 의 네트워크를 같이 쓴다
+  sso:
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
+    network_mode: service:member
+    environment:
+      SERVER_PORT: 8099
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    depends_on:
+      member:
+        condition: service_healthy
 
   # 밖에서 들어온 /api 요청을 서비스로 나눠 보낸다
   gateway:
@@ -111,20 +116,22 @@ services:
     environment:
       SPRING_DATA_REDIS_HOST: redis
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
-      MAIL_PROVIDER: mailpit
       INTERNAL_API_KEY: local-only
-      MAILPIT_URL: http://mailpit:8025
-      # E2E 가 한 주소에서 계속 가입하므로 끈다
+      SSO_ISSUER: http://localhost:8099/eodiya
+      SSO_CLIENT_KEY: random
+      SITE_URL: http://localhost:${FRONTEND_PORT:-3000}
+      # E2E 가 한 주소에서 계속 로그인하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    ports:
+      # sso 의 포트
+      - "8099:8099"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      mailpit:
         condition: service_healthy
       kafka:
         condition: service_healthy

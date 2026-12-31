@@ -1,11 +1,10 @@
 package com.klmin.eodiya
 
-import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
-import com.klmin.eodiya.member.application.port.out.EmailCodePort
+import com.klmin.eodiya.member.application.port.`in`.SignInUseCase
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Primary
+import org.springframework.test.context.DynamicPropertyRegistrar
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.kafka.KafkaContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -28,9 +27,11 @@ class TestcontainersConfiguration {
     fun redisContainer(): GenericContainer<*> = GenericContainer(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379)
 
     @Bean
-    @Primary
-    fun testMailbox() = TestMailbox()
+    fun fakeSso() = FakeSso()
 
     @Bean
-    fun testMembers(signUpUseCase: SignUpUseCase, emailCodePort: EmailCodePort) = TestMembers(signUpUseCase, emailCodePort)
+    fun ssoAddress(fakeSso: FakeSso) = DynamicPropertyRegistrar { it.add("eodiya.sso.issuer", fakeSso::issuer) }
+
+    @Bean
+    fun testMembers(signInUseCase: SignInUseCase, fakeSso: FakeSso) = TestMembers(signInUseCase, fakeSso)
 }

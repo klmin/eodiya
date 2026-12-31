@@ -2,7 +2,6 @@ package com.klmin.eodiya
 
 import com.klmin.eodiya.common.security.InternalApiKey
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
-import com.klmin.eodiya.member.application.port.`in`.WithdrawCommand
 import com.klmin.eodiya.testing.EventExamples
 import com.klmin.eodiya.testing.WalEvents
 import org.assertj.core.api.Assertions.assertThat
@@ -45,7 +44,7 @@ class MemberFollowersTests {
     fun announcesSignUpRenameAndWithdrawal() = WalEvents(jdbcClient, "member_followers_tests").use { events ->
         val id = testMembers.signUp("민")
         manageAccountUseCase.rename(id, "새 이름")
-        manageAccountUseCase.withdraw(WithdrawCommand(id, TestMembers.PASSWORD))
+        manageAccountUseCase.withdraw(id)
 
         val expected = listOf(EventExamples.memberSaved(id, "민"), EventExamples.memberSaved(id, "새 이름"), EventExamples.memberWithdrawn(id))
         assertThat(events.take("member-")).containsExactlyElementsOf(expected.map(jsonMapper::readTree))
@@ -59,7 +58,7 @@ class MemberFollowersTests {
             content { json("""{"nickname":"민"}""") }
         }
 
-        manageAccountUseCase.withdraw(WithdrawCommand(id, TestMembers.PASSWORD))
+        manageAccountUseCase.withdraw(id)
 
         ask(id).andExpect { status { isNotFound() } }
         ask(UUID.randomUUID()).andExpect { status { isNotFound() } }

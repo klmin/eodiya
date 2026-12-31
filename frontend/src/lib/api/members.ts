@@ -2,11 +2,8 @@ import { ApiError, request } from "./client";
 import type { components } from "./schema/member";
 
 export type Me = components["schemas"]["MemberResponse"];
-export type SignUpInput = components["schemas"]["SignUpRequest"];
-export type ResetPasswordInput = components["schemas"]["ResetPasswordRequest"];
-export type ChangePasswordInput = components["schemas"]["ChangePasswordRequest"];
-export type EmailCodePurpose = components["schemas"]["EmailCodeRequest"]["purpose"];
-export type LoginInput = components["schemas"]["LoginRequest"];
+/** 로그인이나 로그아웃을 마치러 갈 로그인 서버의 주소. */
+export type NextPage = components["schemas"]["NextPageResponse"];
 
 export const meKey = ["me"] as const;
 
@@ -20,24 +17,8 @@ export async function getMe(signal?: AbortSignal): Promise<Me | null> {
   }
 }
 
-export function signUp(input: SignUpInput): Promise<Me> {
-  return request<Me>("/api/members", { method: "POST", body: JSON.stringify(input) });
-}
-
-/** 가입했는지와 상관없이 성공한다. 안내는 메일로 간다. */
-export function requestEmailCode(email: string, purpose: EmailCodePurpose): Promise<void> {
-  return request<void>("/api/email-codes", {
-    method: "POST",
-    body: JSON.stringify({ email, purpose }),
-  });
-}
-
-export function resetPassword(input: ResetPasswordInput): Promise<void> {
-  return request<void>("/api/password-resets", { method: "POST", body: JSON.stringify(input) });
-}
-
-export function login(input: LoginInput): Promise<Me> {
-  return request<Me>("/api/session", { method: "POST", body: JSON.stringify(input) });
+export function startLogin(): Promise<NextPage> {
+  return request<NextPage>("/api/session", { method: "POST" });
 }
 
 export function rename(nickname: string): Promise<Me> {
@@ -45,21 +26,14 @@ export function rename(nickname: string): Promise<Me> {
 }
 
 /** 지금 기기만 남기고 모두 로그아웃된다. */
-export function changePassword(input: ChangePasswordInput): Promise<void> {
-  return request<void>("/api/me/password", { method: "PUT", body: JSON.stringify(input) });
-}
-
 export function logoutOthers(): Promise<void> {
   return request<void>("/api/me/other-sessions", { method: "DELETE" });
 }
 
-export function withdraw(password: string): Promise<void> {
-  return request<void>("/api/me/withdrawal", {
-    method: "POST",
-    body: JSON.stringify({ password }),
-  });
+export function withdraw(): Promise<void> {
+  return request<void>("/api/me/withdrawal", { method: "POST" });
 }
 
-export function logout(): Promise<void> {
-  return request<void>("/api/session", { method: "DELETE" });
+export function logout(): Promise<NextPage> {
+  return request<NextPage>("/api/session", { method: "DELETE" });
 }

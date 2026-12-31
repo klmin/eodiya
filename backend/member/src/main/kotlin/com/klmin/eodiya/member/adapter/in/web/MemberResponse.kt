@@ -6,10 +6,9 @@ import java.util.UUID
 
 data class MemberResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val email: String,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val nickname: String,
 ) {
     companion object {
-        fun from(member: Member) = MemberResponse(member.id, member.email, member.nickname)
+        fun from(member: Member) = MemberResponse(member.id, member.nickname)
     }
 }

@@ -1,7 +1,9 @@
 package com.klmin.eodiya
 
-import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
-import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
+import com.klmin.eodiya.common.security.SsoClient
+import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
+import com.klmin.eodiya.member.application.port.`in`.SignInUseCase
+import com.klmin.eodiya.member.domain.Account
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -9,20 +11,28 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.data.redis.serializer.RedisSerializer
 import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
-import org.springframework.test.web.servlet.MockHttpServletRequestDsl
+import org.springframework.session.FindByIndexNameSessionRepository
+import org.springframework.session.Session
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.web.util.UriComponentsBuilder
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.time.Duration
+import java.time.Instant
+import java.util.Base64
+import java.util.Date
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
-/** 보안 필터, 컨트롤러, 서비스, DB, Redis 세션을 모두 이어서 권한과 흐름을 확인한다. */
+/** 보안 필터, 컨트롤러, 서비스, DB, Redis 세션을 모두 이어서 권한과 흐름을 확인한다. 로그인 서버만 가짜다. */
 // 세션 쿠키 설정(이름, HttpOnly, Secure)은 내장 톰캣에 적용되므로 실제 서버 환경으로 띄운다
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -34,175 +44,189 @@ class ApiFlowTests {
     private lateinit var mockMvc: MockMvc
 
     @Autowired
-    private lateinit var signUpUseCase: SignUpUseCase
+    private lateinit var signInUseCase: SignInUseCase
 
     @Autowired
-    private lateinit var testMembers: TestMembers
+    private lateinit var getMembersUseCase: GetMembersUseCase
 
     @Autowired
-    private lateinit var testMailbox: TestMailbox
+    private lateinit var fakeSso: FakeSso
+
+    @Autowired
+    private lateinit var sso: SsoClient
+
+    @Autowired
+    private lateinit var redis: StringRedisTemplate
+
+    @Autowired
+    private lateinit var sessions: FindByIndexNameSessionRepository<out Session>
+
+    private val browser by lazy { SsoBrowser(mockMvc, fakeSso, sso) }
+
+    private val subject = "${UUID.randomUUID()}"
 
     @Test
-    fun signUpLoginMeLogout() {
-        val email = "${UUID.randomUUID()}@example.com"
-        val credentials = """{"email":"$email","password":"$PASSWORD"}"""
-        fun signUp(code: String) = mockMvc.post("/api/members") { json("""{"email":"$email","password":"$PASSWORD","nickname":"민","code":"$code"}""") }
-        requestCode(email, "SIGN_UP")
-        val code = testMailbox.codeTo(email)
-        signUp(if (code == "00000000") "00000001" else "00000000").andExpect { status { isBadRequest() } }
-        signUp(code).andExpect { status { isCreated() } }
-        signUp(code).andExpect { status { isBadRequest() } }
-        mockMvc.post("/api/session") { json("""{"email":"$email","password":"wrong-password"}""") }.andExpect {
-            status { isUnauthorized() }
-            header { string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE) }
-        }
-
-        val login = mockMvc.post("/api/session") { json(credentials) }.andExpect { status { isOk() } }.andReturn().response
-        val cookie = checkNotNull(login.getCookie("EODIYA_SESSION"))
-        assertThat(cookie.isHttpOnly).isTrue()
-        assertThat(cookie.secure).isTrue()
-
-        mockMvc.get("/api/me") { cookie(cookie) }.andExpect {
+    fun firstLoginCreatesTheMemberAndLaterLoginsFindIt() {
+        val first = browser.login(subject, nickname = " 민 ")
+        assertThat(first.isHttpOnly to first.secure).isEqualTo(true to true)
+        assertThat(first.maxAge).isEqualTo(Duration.ofDays(7).toSeconds().toInt())
+        mockMvc.get("/api/me") { cookie(first) }.andExpect {
             status { isOk() }
-            jsonPath("$.email") { value(email) }
+            jsonPath("$.nickname") { value("민") }
         }
-        mockMvc.delete("/api/session") {
-            cookie(cookie)
+        rename(first, "새 이름")
+
+        // 로그인 서버의 닉네임은 처음에만 쓴다
+        val second = browser.login(subject, nickname = "민")
+
+        assertThat(me(second)).isEqualTo(me(first)).contains("새 이름")
+    }
+
+    @Test
+    fun loggingOutEndsTheSessionAndPointsToTheLoginServer() {
+        val session = browser.login(subject)
+
+        val url = mockMvc.delete("/api/session") {
+            cookie(session)
             with(csrf())
-        }.andExpect { status { isNoContent() } }
-        mockMvc.get("/api/me") { cookie(cookie) }.andExpect { status { isUnauthorized() } }
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsString.substringAfter("\"url\":\"").substringBefore('"')
+
+        assertThat(browser.statusOfMe(session)).isEqualTo(401)
+        assertThat(url).startsWith("${fakeSso.issuer}/logout?id_token_hint=ey").endsWith("&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Flogin")
     }
 
     @Test
-    fun resettingPasswordLogsOutEveryDevice() {
-        val email = "${UUID.randomUUID()}@example.com"
-        testMembers.signUp(email = email)
-        fun login(password: String) = mockMvc.post("/api/session") { json("""{"email":"$email","password":"$password"}""") }.andReturn().response
-        val devices = List(2) { checkNotNull(login(PASSWORD).getCookie("EODIYA_SESSION")) }
-        val other = checkNotNull(
-            "${UUID.randomUUID()}@example.com".let { mail ->
-                testMembers.signUp(email = mail)
-                mockMvc.post("/api/session") { json("""{"email":"$mail","password":"$PASSWORD"}""") }.andReturn().response.getCookie("EODIYA_SESSION")
-            },
+    fun finishesOnlyTheLoginThisBrowserStarted() {
+        val (url, session) = browser.start()
+        fun failed(code: String, at: Cookie?, from: String = url) = browser.comeBack(from, code, at).run {
+            assertThat(redirectedUrl).isEqualTo("http://localhost:3000/login?error")
+            assertThat(browser.statusOfMe(at ?: session)).isEqualTo(401)
+        }
+        // 남이 시작한 로그인의 주소를 눌러도 그 사람으로 로그인되지 않는다
+        failed(fakeSso.approve(url, subject, "민", null), at = null)
+        failed(fakeSso.approve(url, subject, "민", null), at = browser.start().second)
+        failed("unknown-code", at = session)
+
+        val (again, other) = browser.start()
+        failed(fakeSso.approve(again, subject, "민", null, nonce = "someone-elses"), other, again)
+        assertThat(getMembersUseCase.findByAccount(Account(fakeSso.issuer, subject))).isNull()
+    }
+
+    @Test
+    fun asksTheLoginServerWithPkceAndNoSecret() {
+        val query = UriComponentsBuilder.fromUriString(browser.start().first).build().queryParams.toSingleValueMap()
+
+        assertThat(query).containsEntry("client_id", "eodiya").containsEntry("scope", "openid").containsEntry("code_challenge_method", "S256")
+            .containsEntry("redirect_uri", "http://localhost:3000/api/login/sso/callback").containsKeys("state", "nonce")
+        val keys = mockMvc.get("/api/login/sso/jwks").andExpect { status { isOk() } }.andReturn().response.contentAsString
+        assertThat(keys).contains("\"kty\":\"RSA\"").doesNotContain("\"d\":", "\"p\":")
+    }
+
+    @Test
+    fun endsOnlyTheLoginTheLoginServerAnnounced() {
+        val (phone, laptop) = listOf("phone", "laptop").map { browser.login(subject, sid = it) }
+        val stranger = browser.login("${UUID.randomUUID()}", sid = "phone")
+
+        assertThat(browser.announceLogout(fakeSso.logoutToken(subject, sid = "phone"))).isEqualTo(200)
+        assertThat(listOf(phone, laptop, stranger).map(browser::statusOfMe)).containsExactly(401, 200, 200)
+
+        // sid 가 없으면 그 계정의 모든 로그인
+        assertThat(browser.announceLogout(fakeSso.logoutToken(subject))).isEqualTo(200)
+        assertThat(listOf(laptop, stranger).map(browser::statusOfMe)).containsExactly(401, 200)
+        assertThat(browser.announceLogout(fakeSso.logoutToken("nobody"))).isEqualTo(200)
+    }
+
+    @Test
+    fun ignoresLogoutTokensNotMeantForThisService() {
+        val session = browser.login(subject, sid = "phone")
+        val token = fakeSso.logoutToken(subject)
+        val forged = token.substringBeforeLast('.') + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(256))
+
+        val wrong = listOf(
+            "garbage",
+            forged,
+            fakeSso.logoutToken(subject, type = "JWT"),
+            fakeSso.logoutToken(subject) { audience("gateway-web") },
+            fakeSso.logoutToken(subject) { issuer("https://evil.example") },
+            fakeSso.logoutToken(subject) { claim("events", null) },
+            fakeSso.logoutToken(subject) { claim("nonce", "n") },
+            fakeSso.logoutToken(subject) { expirationTime(null) },
+            fakeSso.logoutToken(subject) { expirationTime(Date.from(Instant.now().minusSeconds(600))) },
+            fakeSso.logoutToken(subject) { subject(null) },
         )
-        requestCode(email, "RESET_PASSWORD")
-        val reset = """{"email":"$email","code":"${testMailbox.codeTo(email)}","newPassword":"new-correct-horse"}"""
 
-        mockMvc.post("/api/password-resets") { json(reset) }.andExpect { status { isNoContent() } }
-
-        devices.forEach { device -> mockMvc.get("/api/me") { cookie(device) }.andExpect { status { isUnauthorized() } } }
-        mockMvc.get("/api/me") { cookie(other) }.andExpect { status { isOk() } }
-        assertThat(login(PASSWORD).status).isEqualTo(401)
-        assertThat(login("new-correct-horse").status).isEqualTo(200)
-        mockMvc.post("/api/password-resets") { json(reset) }.andExpect { status { isBadRequest() } }
+        assertThat(wrong.map(browser::announceLogout)).containsOnly(400)
+        assertThat(browser.statusOfMe(session)).isEqualTo(200)
     }
 
-    // 응답은 같고, 메일 주인만 알 수 있다
+    // 쓰는 동안에도 끝나야 정지된 계정이 계속 남지 않는다
     @Test
-    fun codeRequestNeverRevealsWhetherTheEmailIsUsed() {
-        val joined = "${UUID.randomUUID()}@example.com"
-        val unknown = "${UUID.randomUUID()}@example.com"
-        testMembers.signUp(email = joined)
+    fun asksToLogInAgainAfterSevenDaysEvenWhileInUse() {
+        val session = browser.login(subject)
+        val id = Base64.getDecoder().decode(session.value).decodeToString()
+        fun startedAgo(age: Duration) = redis.connectionFactory!!.connection.use {
+            it.hashCommands().hSet("spring:session:sessions:$id".toByteArray(), "creationTime".toByteArray(), RedisSerializer.java().serialize(Instant.now().minus(age).toEpochMilli()))
+        }
 
-        requestCode(joined, "SIGN_UP")
-        assertThat(testMailbox.lastTo(joined).subject).contains("이미 가입한")
-        requestCode(unknown, "RESET_PASSWORD")
-        assertThat(testMailbox.lastTo(unknown).subject).contains("가입하지 않은")
-        listOf(joined, unknown).forEach { assertThat(testMailbox.lastTo(it).text).doesNotContainPattern("[0-9]{8}") }
+        startedAgo(Duration.ofDays(7).minusMinutes(5))
+        assertThat(browser.statusOfMe(session)).isEqualTo(200)
+        startedAgo(Duration.ofDays(7))
+        assertThat(browser.statusOfMe(session)).isEqualTo(401)
+        assertThat(sessions.findById(id)).isNull()
     }
 
     @Test
     fun changesNeedCsrfTokenAndReadsNeedLogin() {
-        mockMvc.post("/api/session") {
-            contentType = MediaType.APPLICATION_JSON
-            content = "{}"
-        }.andExpect { status { isForbidden() } }
+        mockMvc.post("/api/session").andExpect { status { isForbidden() } }
         mockMvc.get("/api/me").andExpect {
             status { isUnauthorized() }
             header { exists("Set-Cookie") }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
         }
     }
 
     @Test
-    fun changingPasswordKeepsOnlyThisDevice() {
-        val email = "${UUID.randomUUID()}@example.com"
-        testMembers.signUp(email = email)
-        fun login(password: String) = mockMvc.post("/api/session") { json("""{"email":"$email","password":"$password"}""") }.andReturn().response
-        val (mine, other) = List(2) { checkNotNull(login(PASSWORD).getCookie("EODIYA_SESSION")) }
-        fun change(current: String, new: String) = mockMvc.put("/api/me/password") {
-            cookie(mine)
-            json("""{"currentPassword":"$current","newPassword":"$new"}""")
-        }.andReturn().response.status
-
-        assertThat(change("wrong-password", "new-password")).isEqualTo(400)
-        assertThat(change(PASSWORD, "short")).isEqualTo(400)
-        assertThat(statusOfMe(other)).isEqualTo(200)
-
-        assertThat(change(PASSWORD, "new-password")).isEqualTo(204)
-
-        assertThat(statusOfMe(mine) to statusOfMe(other)).isEqualTo(200 to 401)
-        assertThat(login(PASSWORD).status to login("new-password").status).isEqualTo(401 to 200)
-    }
-
-    @Test
     fun logsOutOnlyMyOtherDevices() {
-        val stranger = "${UUID.randomUUID()}@example.com".also { testMembers.signUp(email = it) }
-        val email = "${UUID.randomUUID()}@example.com".also { testMembers.signUp(email = it) }
-        fun login(who: String) = checkNotNull(mockMvc.post("/api/session") { json("""{"email":"$who","password":"$PASSWORD"}""") }.andReturn().response.getCookie("EODIYA_SESSION"))
-        val (mine, second, third) = List(3) { login(email) }
-        val strangers = login(stranger)
+        val (mine, second, third) = List(3) { browser.login(subject) }
+        val strangers = browser.login("${UUID.randomUUID()}")
 
         mockMvc.delete("/api/me/other-sessions") {
             cookie(mine)
             with(csrf())
         }.andExpect { status { isNoContent() } }
 
-        assertThat(listOf(mine, second, third, strangers).map(::statusOfMe)).containsExactly(200, 401, 401, 200)
+        assertThat(listOf(mine, second, third, strangers).map(browser::statusOfMe)).containsExactly(200, 401, 401, 200)
     }
 
-    private fun statusOfMe(device: Cookie) = mockMvc.get("/api/me") { cookie(device) }.andReturn().response.status
-
     @Test
-    fun withdrawingLogsOutEverywhereAndFreesTheEmail() {
-        val email = "${UUID.randomUUID()}@example.com"
-        val member = testMembers.signUp(email = email)
-        fun login() = mockMvc.post("/api/session") { json("""{"email":"$email","password":"$PASSWORD"}""") }.andReturn().response
-        val devices = List(2) { checkNotNull(login().getCookie("EODIYA_SESSION")) }
-        fun withdraw(password: String) = mockMvc.post("/api/me/withdrawal") {
+    fun withdrawingLogsOutEverywhereAndComingBackMakesANewMember() {
+        val devices = List(2) { browser.login(subject) }
+        val before = me(devices.first())
+
+        mockMvc.post("/api/me/withdrawal") {
             cookie(devices.first())
-            json("""{"password":"$password"}""")
-        }
+            with(csrf())
+        }.andExpect { status { isNoContent() } }
 
-        withdraw("wrong-password").andExpect { status { isBadRequest() } }
-        withdraw(PASSWORD).andExpect { status { isNoContent() } }
-
-        devices.forEach { device -> mockMvc.get("/api/me") { cookie(device) }.andExpect { status { isUnauthorized() } } }
-        assertThat(login().status).isEqualTo(401)
-        assertThat(testMembers.signUp(email = email)).isNotEqualTo(member)
+        assertThat(devices.map(browser::statusOfMe)).containsOnly(401)
+        assertThat(me(browser.login(subject))).isNotEqualTo(before)
     }
 
     @Test
-    fun concurrentSignUpWithSameEmailCreatesOneMember() {
-        val email = "${UUID.randomUUID()}@example.com"
-        requestCode(email, "SIGN_UP")
-        val code = testMailbox.codeTo(email)
+    fun concurrentFirstLoginsMakeOneMember() {
+        val account = Account(fakeSso.issuer, subject)
 
-        val created = Executors.newFixedThreadPool(4).use { pool ->
-            pool.invokeAll((1..4).map { Callable { runCatching { signUpUseCase.signUp(SignUpCommand(email, PASSWORD, "민", code)) }.isSuccess } }).count { it.get() }
-        }
+        val ids = Executors.newFixedThreadPool(4).use { pool -> pool.invokeAll(List(4) { Callable { signInUseCase.signIn(account, "민").id } }).map { it.get() } }
 
-        assertThat(created).isEqualTo(1)
+        assertThat(ids.distinct()).hasSize(1)
     }
 
-    private fun requestCode(email: String, purpose: String) = mockMvc.post("/api/email-codes") { json("""{"email":"$email","purpose":"$purpose"}""") }.andExpect { status { isNoContent() } }
+    private fun me(session: Cookie): String = mockMvc.get("/api/me") { cookie(session) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
-    private fun MockHttpServletRequestDsl.json(body: String) {
+    private fun rename(session: Cookie, nickname: String) = mockMvc.put("/api/me/nickname") {
+        cookie(session)
         with(csrf())
         contentType = MediaType.APPLICATION_JSON
-        content = body
-    }
-
-    private companion object {
-        const val PASSWORD = "correct-horse"
-    }
+        content = """{"nickname":"$nickname"}"""
+    }.andExpect { status { isOk() } }
 }

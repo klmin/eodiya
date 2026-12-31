@@ -79,8 +79,9 @@ services:
       <<: [*app-env, *db]
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
-      MAIL_PROVIDER: ses
-      MAIL_FROM: 어디야 <${MAIL_ADDRESS:?}>
+      SITE_URL: https://${SITE_HOST}
+      SSO_ISSUER: ${SSO_ISSUER:-https://auth.klmin.dev}
+      SSO_CLIENT_KEY: ${SSO_CLIENT_KEY:?}
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -114,7 +115,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/push
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?}
-      VAPID_SUBJECT: mailto:${MAIL_ADDRESS}
+      VAPID_SUBJECT: https://${SITE_HOST}
     depends_on:
       room: {condition: service_healthy}
     healthcheck:

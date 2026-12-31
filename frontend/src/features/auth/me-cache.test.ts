@@ -3,8 +3,8 @@ import { expect, it } from "vitest";
 
 import { setMe } from "./me-cache";
 
-const A = { id: "a", email: "a@b.c", nickname: "A" };
-const B = { id: "b", email: "b@b.c", nickname: "B" };
+const A = { id: "a", nickname: "A" };
+const B = { id: "b", nickname: "B" };
 
 it.each([
   ["로그아웃하면", null],

@@ -8,27 +8,6 @@
     "url" : "/"
   } ],
   "paths" : {
-    "/api/me/password" : {
-      "put" : {
-        "tags" : [ "account-controller" ],
-        "operationId" : "changePassword",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ChangePasswordRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
     "/api/me/nickname" : {
       "put" : {
         "tags" : [ "account-controller" ],
@@ -59,25 +38,15 @@
     },
     "/api/session" : {
       "post" : {
-        "tags" : [ "member-controller" ],
+        "tags" : [ "session-controller" ],
         "operationId" : "login",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required" : true
-        },
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/MemberResponse"
+                  "$ref" : "#/components/schemas/NextPageResponse"
                 }
               }
             }
@@ -85,57 +54,15 @@
         }
       },
       "delete" : {
-        "tags" : [ "member-controller" ],
+        "tags" : [ "session-controller" ],
         "operationId" : "logout",
         "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
-    "/api/password-resets" : {
-      "post" : {
-        "tags" : [ "member-controller" ],
-        "operationId" : "resetPassword",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ResetPasswordRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
-    "/api/members" : {
-      "post" : {
-        "tags" : [ "member-controller" ],
-        "operationId" : "signUp",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SignUpRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "description" : "Created",
+          "200" : {
+            "description" : "OK",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/MemberResponse"
+                  "$ref" : "#/components/schemas/NextPageResponse"
                 }
               }
             }
@@ -147,37 +74,6 @@
       "post" : {
         "tags" : [ "account-controller" ],
         "operationId" : "withdraw",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/WithdrawRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
-    "/api/email-codes" : {
-      "post" : {
-        "tags" : [ "member-controller" ],
-        "operationId" : "requestEmailCode",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/EmailCodeRequest"
-              }
-            }
-          },
-          "required" : true
-        },
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -187,7 +83,7 @@
     },
     "/api/me" : {
       "get" : {
-        "tags" : [ "member-controller" ],
+        "tags" : [ "account-controller" ],
         "operationId" : "me",
         "responses" : {
           "200" : {
@@ -217,22 +113,6 @@
   },
   "components" : {
     "schemas" : {
-      "ChangePasswordRequest" : {
-        "type" : "object",
-        "properties" : {
-          "currentPassword" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
-          },
-          "newPassword" : {
-            "type" : "string",
-            "maxLength" : 72,
-            "minLength" : 8
-          }
-        },
-        "required" : [ "currentPassword", "newPassword" ]
-      },
       "RenameRequest" : {
         "type" : "object",
         "properties" : {
@@ -251,106 +131,20 @@
             "type" : "string",
             "format" : "uuid"
           },
-          "email" : {
-            "type" : "string"
-          },
           "nickname" : {
             "type" : "string"
           }
         },
-        "required" : [ "email", "id", "nickname" ]
+        "required" : [ "id", "nickname" ]
       },
-      "LoginRequest" : {
+      "NextPageResponse" : {
         "type" : "object",
         "properties" : {
-          "email" : {
-            "type" : "string",
-            "maxLength" : 254,
-            "minLength" : 0
-          },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
+          "url" : {
+            "type" : "string"
           }
         },
-        "required" : [ "email", "password" ]
-      },
-      "ResetPasswordRequest" : {
-        "type" : "object",
-        "properties" : {
-          "email" : {
-            "type" : "string",
-            "format" : "email",
-            "maxLength" : 254,
-            "minLength" : 0
-          },
-          "code" : {
-            "type" : "string",
-            "maxLength" : 8,
-            "minLength" : 0
-          },
-          "newPassword" : {
-            "type" : "string",
-            "maxLength" : 72,
-            "minLength" : 8
-          }
-        },
-        "required" : [ "code", "email", "newPassword" ]
-      },
-      "SignUpRequest" : {
-        "type" : "object",
-        "properties" : {
-          "email" : {
-            "type" : "string",
-            "format" : "email",
-            "maxLength" : 254,
-            "minLength" : 0
-          },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 72,
-            "minLength" : 8
-          },
-          "nickname" : {
-            "type" : "string",
-            "maxLength" : 20,
-            "minLength" : 0
-          },
-          "code" : {
-            "type" : "string",
-            "maxLength" : 8,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "code", "email", "nickname", "password" ]
-      },
-      "WithdrawRequest" : {
-        "type" : "object",
-        "properties" : {
-          "password" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "password" ]
-      },
-      "EmailCodeRequest" : {
-        "type" : "object",
-        "properties" : {
-          "email" : {
-            "type" : "string",
-            "format" : "email",
-            "maxLength" : 254,
-            "minLength" : 0
-          },
-          "purpose" : {
-            "type" : "string",
-            "enum" : [ "SIGN_UP", "RESET_PASSWORD" ]
-          }
-        },
-        "required" : [ "email", "purpose" ]
+        "required" : [ "url" ]
       }
     }
   }

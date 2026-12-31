@@ -7,7 +7,6 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.kafka.config.TopicBuilder
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionOperations
-import java.time.Duration
 import java.util.UUID
 
 /** 로그인이 끝난 것을, 로그인에 딸린 것(푸시 구독)을 가진 서비스에 알린다. 형식은 events/login-ended.v1.json */
@@ -39,6 +38,6 @@ class LoginTopicConfig {
     @Bean
     fun loginTopic() = TopicBuilder.name("eodiya.login")
         .partitions(3)
-        .config(TopicConfig.RETENTION_MS_CONFIG, Duration.ofDays(14).toMillis().toString())
+        .config(TopicConfig.RETENTION_MS_CONFIG, LoginSession.LIFETIME.toMillis().toString())
         .build()
 }
