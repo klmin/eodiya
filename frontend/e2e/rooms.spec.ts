@@ -177,6 +177,16 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   const notice = page.getByRole("region", { name: "공지" });
   await expect(notice).toContainText("다 왔어");
 
+  // 반응은 메시지를 남기지 않고 상대의 화면에 바로 보인다
+  const theirs = friend
+    .getByRole("log")
+    .getByRole("listitem")
+    .filter({ hasText: "다 왔어" })
+    .first();
+  await theirs.getByRole("button", { name: "반응" }).click();
+  await theirs.getByRole("button", { name: "확인" }).click();
+  await expect(page.getByRole("button", { name: "확인: 친구" })).toHaveText("👌 1");
+
   // 지우면 친구의 열린 화면에서도, 답장과 찾은 것, 공지에서도 사라진다
   page.once("dialog", (dialog) => dialog.accept());
   await page

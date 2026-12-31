@@ -46,7 +46,7 @@ class NoticeService(
         if (noticePort.delete(roomId, seq)) say(roomId, seq, memberId, "📌 공지를 내렸어요.")
     }
 
-    private fun findShown(roomId: UUID, seq: Long, memberId: UUID) = readMessagesUseCase.find(roomId, seq, memberId)?.takeUnless { it.blocked || it.message.deleted }
+    private fun findShown(roomId: UUID, seq: Long, memberId: UUID) = readMessagesUseCase.find(roomId, seq, memberId)?.takeUnless { it.hidden }
 
     // 약속처럼 보통의 메시지로 남긴다. 누가 했는지 보이고, 열려 있는 화면은 새 메시지 신호로 공지를 다시 읽는다
     private fun say(roomId: UUID, seq: Long, memberId: UUID, text: String) {

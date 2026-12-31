@@ -25,6 +25,7 @@ const page = (texts: string[], nextCursor: number | null = null) => ({
   ),
   nextCursor,
   deletedMessageCount: 0,
+  reactionChangeCount: 0,
 });
 const found = () =>
   screen.getAllByRole("listitem").map((item) => item.querySelector("p")?.textContent);

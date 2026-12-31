@@ -60,6 +60,7 @@ class InternalApiTests {
         assertThat(presence["ownerId"].asString()).isEqualTo("$owner")
         assertThat(presence["latestMessageSeq"].asLong()).isEqualTo(1)
         assertThat(presence["deletedMessageCount"].asLong()).isZero()
+        assertThat(presence["reactionChangeCount"].asLong()).isZero()
         assertThat(presence(UUID.randomUUID())["participants"]).isEmpty()
     }
 

@@ -178,10 +178,10 @@ class RoomService(
     // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun getPresence(roomId: UUID): PresenceResult {
-        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), null, "", 0, 0, emptyList())
+        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), null, "", 0, 0, 0, emptyList())
         val readSeqs = loadRoomPort.findReadSeqs(roomId)
         val reads = room.participants.map { ReadResult(it.memberId, it.joinedSeq, maxOf(it.joinedSeq, readSeqs[it.memberId] ?: 0)) }
-        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.ownerId, room.name, room.lastMessageSeq, room.deletedMessageCount, reads)
+        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.ownerId, room.name, room.lastMessageSeq, room.deletedMessageCount, room.reactionChangeCount, reads)
     }
 
     override fun getAudience(roomId: UUID): RoomAudienceResult {
@@ -202,6 +202,11 @@ class RoomService(
     @Transactional(propagation = Propagation.MANDATORY)
     override fun countDeleted(roomId: UUID) {
         saveRoomPort.update((loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()).messageDeleted())
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun countReactionChange(roomId: UUID) {
+        saveRoomPort.update((loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()).reactionChanged())
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -227,7 +232,7 @@ class RoomService(
         }
     }
 
-    private fun Room.rangeFor(memberId: UUID) = MessageRangeResult(participants.first { it.memberId == memberId }.joinedSeq, deletedMessageCount)
+    private fun Room.rangeFor(memberId: UUID) = MessageRangeResult(participants.first { it.memberId == memberId }.joinedSeq, deletedMessageCount, reactionChangeCount)
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

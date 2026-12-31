@@ -20,6 +20,7 @@ class Room private constructor(
     val participants: List<Participant>,
     val lastMessageSeq: Long,
     val deletedMessageCount: Long,
+    val reactionChangeCount: Long,
     val lastActiveAt: Instant,
     val createdAt: Instant,
 ) {
@@ -39,6 +40,9 @@ class Room private constructor(
 
     /** 메시지 하나를 지웠다. 번호는 그대로라, 열려 있는 화면은 이 수로 알아챈다. */
     fun messageDeleted(): Room = with(deletedMessageCount = deletedMessageCount + 1)
+
+    /** 메시지 하나의 반응이 바뀌었다. 열려 있는 화면은 이 수로 알아챈다. */
+    fun reactionChanged(): Room = with(reactionChangeCount = reactionChangeCount + 1)
 
     /** 볼 수 있는 메시지 가운데 readSeq 뒤의 것. 방을 읽은 뒤에 readSeq 를 읽어 더 클 수도 있다. */
     fun unreadCount(memberId: UUID, readSeq: Long): Long {
@@ -92,14 +96,15 @@ class Room private constructor(
         participants: List<Participant> = this.participants,
         lastMessageSeq: Long = this.lastMessageSeq,
         deletedMessageCount: Long = this.deletedMessageCount,
+        reactionChangeCount: Long = this.reactionChangeCount,
         lastActiveAt: Instant = this.lastActiveAt,
-    ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, lastActiveAt, createdAt)
+    ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, reactionChangeCount, lastActiveAt, createdAt)
 
     companion object {
         const val NAME_MAX_LENGTH = 50
         const val MAX_PARTICIPANTS = 20
 
-        fun open(id: UUID, name: String, ownerId: UUID, now: Instant): Room = Room(id, validName(name), ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, 0, now, now)
+        fun open(id: UUID, name: String, ownerId: UUID, now: Instant): Room = Room(id, validName(name), ownerId, InviteCode.generate(), listOf(Participant(ownerId, now, 0)), 0, 0, 0, now, now)
 
         private fun validName(name: String): String {
             val trimmed = name.trim()
@@ -117,8 +122,9 @@ class Room private constructor(
             participants: List<Participant>,
             lastMessageSeq: Long,
             deletedMessageCount: Long,
+            reactionChangeCount: Long,
             lastActiveAt: Instant,
             createdAt: Instant,
-        ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, lastActiveAt, createdAt)
+        ) = Room(id, name, ownerId, inviteCode, participants, lastMessageSeq, deletedMessageCount, reactionChangeCount, lastActiveAt, createdAt)
     }
 }

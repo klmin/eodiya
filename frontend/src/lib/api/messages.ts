@@ -4,6 +4,8 @@ import type { components } from "./schema/room";
 
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessageListResponse"];
+export type Reaction = components["schemas"]["ReactionResponse"];
+export type ReactionType = Reaction["reaction"];
 
 function messagesPath(roomId: string): string {
   if (!isRoomId(roomId)) throw new Error("invalid room id");
@@ -34,6 +36,18 @@ export function searchMessages(
 
 export function deleteMessage(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/${seq}`, { method: "DELETE" });
+}
+
+/** 메시지마다 하나다. null 이면 거둔다. 바뀐 메시지를 돌려받는다. */
+export function setReaction(
+  roomId: string,
+  seq: number,
+  reaction: ReactionType | null,
+): Promise<Message> {
+  return request<Message>(
+    `${messagesPath(roomId)}/${seq}/reaction`,
+    reaction ? { method: "PUT", body: JSON.stringify({ reaction }) } : { method: "DELETE" },
+  );
 }
 
 /** 없거나 나에게 보이지 않는 메시지면 null. */
