@@ -38,6 +38,36 @@
         }
       }
     },
+    "/api/rooms/{id}/notifications" : {
+      "put" : {
+        "tags" : [ "room-controller" ],
+        "operationId" : "setMuted",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MuteRoomRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/blocks/{blockedId}" : {
       "put" : {
         "tags" : [ "block-controller" ],
@@ -325,6 +355,41 @@
             "description" : "No Content"
           }
         }
+      },
+      "patch" : {
+        "tags" : [ "room-controller" ],
+        "operationId" : "rename",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameRoomRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/me/blocks" : {
@@ -488,6 +553,15 @@
         },
         "required" : [ "seq" ]
       },
+      "MuteRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "muted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "muted" ]
+      },
       "OpenRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -538,9 +612,13 @@
             "items" : {
               "$ref" : "#/components/schemas/ParticipantResponse"
             }
+          },
+          "muted" : {
+            "type" : "boolean",
+            "description" : "내가 이 방의 알림을 껐는지"
           }
         },
-        "required" : [ "id", "inviteCode", "name", "ownerId", "participants" ]
+        "required" : [ "id", "inviteCode", "muted", "name", "ownerId", "participants" ]
       },
       "SendMessageRequest" : {
         "type" : "object",
@@ -586,6 +664,17 @@
         },
         "required" : [ "blocked", "deleted", "senderId", "senderNickname", "sentAt", "seq", "text" ]
       },
+      "RenameRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
       "RoomListResponse" : {
         "type" : "object",
         "properties" : {
@@ -619,9 +708,13 @@
           "unreadCount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "muted" : {
+            "type" : "boolean",
+            "description" : "내가 이 방의 알림을 껐는지"
           }
         },
-        "required" : [ "id", "name", "participantCount", "unreadCount" ]
+        "required" : [ "id", "muted", "name", "participantCount", "unreadCount" ]
       },
       "MessageListResponse" : {
         "type" : "object",

@@ -44,6 +44,17 @@ export function openRoom(name: string): Promise<Room> {
   return request<Room>("/api/rooms", { method: "POST", body: JSON.stringify({ name }) });
 }
 
+export function renameRoom(id: string, name: string): Promise<Room> {
+  return request<Room>(roomPath(id), { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
+export function setRoomMuted(id: string, muted: boolean): Promise<void> {
+  return request<void>(`${roomPath(id)}/notifications`, {
+    method: "PUT",
+    body: JSON.stringify({ muted }),
+  });
+}
+
 export function deleteRoom(id: string): Promise<void> {
   return request<void>(roomPath(id), { method: "DELETE" });
 }

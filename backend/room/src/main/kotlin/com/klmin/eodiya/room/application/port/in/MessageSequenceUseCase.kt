@@ -25,5 +25,5 @@ interface MessageSequenceUseCase {
 /** joinedSeq 뒤의 메시지만 이 참여자에게 보인다. deletedMessageCount 는 방에서 지금까지 지운 수다. */
 data class MessageRangeResult(val joinedSeq: Long, val deletedMessageCount: Long)
 
-/** recipientIds 는 이 메시지를 볼 수 있는 사람에서 보낸 사람을 뺀 것이다. */
+/** recipientIds 는 이 메시지를 볼 수 있는 사람에서 보낸 사람과 이 방의 알림을 끈 사람을 뺀 것이다. */
 data class NextMessageResult(val seq: Long, val roomName: String, val recipientIds: List<UUID>)

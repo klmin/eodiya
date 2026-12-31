@@ -18,7 +18,9 @@ import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -177,6 +179,52 @@ class ApiFlowTests {
         )
         assertThat(second["rooms"].toList().map { it["id"].asString() }).containsExactly(ids[0])
         assertThat(second["nextCursor"].isNull).isTrue()
+    }
+
+    @Test
+    fun renamesTheRoomForEveryone() {
+        val owner = member()
+        val friend = member()
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "귀가")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        fun rename(requester: UUID, json: String) = mockMvc.patch("/api/rooms/${room.id}") {
+            with(login(requester))
+            json(json)
+        }
+
+        rename(friend, """{"name":"가족"}""").andExpect { status { isForbidden() } }
+        rename(member(), """{"name":"가족"}""").andExpect { status { isNotFound() } }
+        listOf("{}", """{"name":" "}""", """{"name":"${"가".repeat(51)}"}""").forEach { rename(owner, it).andExpect { status { isBadRequest() } } }
+        rename(owner, """{"name":" 가족 "}""").andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("가족") }
+        }
+        mockMvc.get("/api/rooms/${room.id}") { with(login(friend)) }.andExpect { jsonPath("$.name") { value("가족") } }
+    }
+
+    // 끈 것은 나에게만 보이고, 읽은 곳과 섞이지 않는다
+    @Test
+    fun mutingIsPersonal() {
+        val owner = member()
+        val friend = member()
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "귀가")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        fun mute(requester: UUID, json: String) = mockMvc.put("/api/rooms/${room.id}/notifications") {
+            with(login(requester))
+            json(json)
+        }
+
+        mute(friend, """{"muted":true}""").andExpect { status { isNoContent() } }
+        mute(friend, "{}").andExpect { status { isBadRequest() } }
+        mute(member(), """{"muted":true}""").andExpect { status { isNotFound() } }
+
+        listOf(friend to true, owner to false).forEach { (viewer, muted) ->
+            mockMvc.get("/api/rooms/${room.id}") { with(login(viewer)) }.andExpect { jsonPath("$.muted") { value(muted) } }
+            mockMvc.get("/api/rooms") { with(login(viewer)) }.andExpect { jsonPath("$.rooms[0].muted") { value(muted) } }
+        }
+        // 방의 다른 것이 바뀌어도 그대로다
+        joinRoomUseCase.join(room.inviteCode.value, member())
+        assertThat(getRoomUseCase.getRoom(room.id, friend).muted).isTrue()
     }
 
     // 정원 검사는 방 행을 잠근 뒤에 한다. 잠그지 않으면 동시에 들어온 사람이 모두 "자리 있음"을 보고 들어온다

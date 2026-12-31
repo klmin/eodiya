@@ -28,7 +28,7 @@ internal interface RoomJpaRepository : JpaRepository<RoomJpaEntity, UUID> {
     )
     fun findByMember(memberId: UUID, before: UUID?, limit: Limit): List<RoomJpaEntity>
 
-    // 읽을 때마다 방을 잠그지 않도록 엔티티를 거치지 않고 한 문장으로 올린다. read_seq 는 엔티티에 없다
+    // 읽을 때마다 방을 잠그지 않도록 엔티티를 거치지 않고 한 문장으로 올린다. read_seq 와 muted 는 엔티티에 없다
     @Modifying
     @Query(
         """
@@ -38,4 +38,8 @@ internal interface RoomJpaRepository : JpaRepository<RoomJpaEntity, UUID> {
         nativeQuery = true,
     )
     fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Int
+
+    @Modifying
+    @Query("update room_participants set muted = :muted where room_id = :roomId and member_id = :memberId", nativeQuery = true)
+    fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean): Int
 }

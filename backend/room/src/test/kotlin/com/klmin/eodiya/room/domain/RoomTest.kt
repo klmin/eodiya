@@ -78,6 +78,17 @@ class RoomTest {
         assertThat(joined.renewInviteCode(owner).inviteCode).isNotEqualTo(joined.inviteCode)
     }
 
+    @Test
+    fun onlyOwnerCanRename() {
+        val joined = room.join(friend, NOW)
+
+        assertThat(joined.rename(" 가족 ", owner).name).isEqualTo("가족")
+        assertThatThrownBy { joined.rename("가족", friend) }.isInstanceOf(ForbiddenException::class.java)
+        listOf(" ", "a".repeat(51)).forEach {
+            assertThatThrownBy { joined.rename(it, owner) }.isInstanceOf(DomainValidationException::class.java)
+        }
+    }
+
     private fun open(name: String = "강남역") = Room.open(UUID.randomUUID(), name, owner, NOW)
 
     private companion object {

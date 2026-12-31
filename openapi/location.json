@@ -411,6 +411,9 @@
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "roomName" : {
+            "type" : "string"
+          },
           "latestMessageSeq" : {
             "type" : "integer",
             "format" : "int64",
@@ -428,7 +431,7 @@
             }
           }
         },
-        "required" : [ "deletedMessageCount", "latestMessageSeq", "participants", "sharing" ]
+        "required" : [ "deletedMessageCount", "latestMessageSeq", "participants", "roomName", "sharing" ]
       },
       "LocationResponse" : {
         "type" : "object",

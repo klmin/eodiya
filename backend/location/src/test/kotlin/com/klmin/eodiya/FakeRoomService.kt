@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicLong
 /** location 이 room 에 기대는 것: 방에 있는 사람, 도착 메시지. */
 class FakeRoomService {
     class Room {
+        @Volatile
+        var name = "방"
         val participants = ConcurrentHashMap<UUID, Instant>()
         val blocks = CopyOnWriteArrayList<Pair<UUID, UUID>>()
         val messages = CopyOnWriteArrayList<String>()
@@ -48,7 +50,7 @@ class FakeRoomService {
             what == "presence" -> {
                 val participants = room.participants.entries.sortedBy { it.value }.joinToString { (id, joinedAt) -> """{"memberId":"$id","joinedAt":"$joinedAt"}""" }
                 val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
-                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}}""")
+                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}}""")
             }
 
             else -> {

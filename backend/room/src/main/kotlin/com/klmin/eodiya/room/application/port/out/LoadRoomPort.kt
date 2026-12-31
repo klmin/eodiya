@@ -18,6 +18,12 @@ interface LoadRoomPort {
 
     fun findByMember(memberId: UUID, before: UUID?, limit: Int): List<Room>
 
-    /** 방마다 이 회원이 어디까지 읽었는지. */
-    fun findReadSeqs(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, Long>
+    /** 방마다 이 회원에게만 해당하는 것. 참여자가 아닌 방은 빠진다. */
+    fun findStates(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, ParticipantStateResult>
+
+    /** 이 방의 알림을 끈 회원. */
+    fun findMutedIds(roomId: UUID): Set<UUID>
 }
+
+/** readSeq 는 어디까지 읽었는지, muted 는 알림을 껐는지. */
+data class ParticipantStateResult(val readSeq: Long, val muted: Boolean)
