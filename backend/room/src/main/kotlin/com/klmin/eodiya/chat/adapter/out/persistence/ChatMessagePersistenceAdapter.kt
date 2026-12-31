@@ -2,9 +2,11 @@ package com.klmin.eodiya.chat.adapter.out.persistence
 
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
+import com.klmin.eodiya.common.jooq.tables.records.ChatMessagesRecord
 import com.klmin.eodiya.common.jooq.tables.references.CHAT_MESSAGES
 import jakarta.persistence.EntityManager
 import org.jooq.DSLContext
+import org.jooq.impl.DSL.row
 import org.springframework.data.domain.Limit
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Component
@@ -28,6 +30,11 @@ internal class ChatMessagePersistenceAdapter(
 
     override fun findAll(roomId: UUID, seqs: Collection<Long>): List<ChatMessage> = if (seqs.isEmpty()) emptyList() else repository.findByRoomIdAndSeqIn(roomId, seqs).map { it.toDomain() }
 
+    override fun findEach(seqs: Map<UUID, Long>): List<ChatMessage> = with(CHAT_MESSAGES) {
+        if (seqs.isEmpty()) return emptyList()
+        dsl.selectFrom(this).where(row(ROOM_ID, SEQ).`in`(seqs.map { (roomId, seq) -> row(roomId, seq) })).fetch { it.toDomain() }
+    }
+
     override fun update(message: ChatMessage) = checkNotNull(repository.findByIdOrNull(message.id)) { "message not found: ${message.id}" }.update(message.text, message.deleted, message.photoId, message.replyToSeq)
 
     override fun findBefore(roomId: UUID, before: Long?, after: Long, limit: Int): List<ChatMessage> = repository.findBefore(roomId, before ?: Long.MAX_VALUE, after, Limit.of(limit)).map { it.toDomain() }
@@ -39,8 +46,10 @@ internal class ChatMessagePersistenceAdapter(
             .where(ROOM_ID.eq(roomId), SEQ.gt(after), SEQ.lt(before ?: Long.MAX_VALUE), DELETED.isFalse, SENDER_ID.notIn(excludedSenderIds), TEXT.containsIgnoreCase(text))
             .orderBy(SEQ.desc())
             .limit(limit)
-            .fetch { ChatMessage.restore(it.id, it.roomId, it.seq, it.senderId, it.text, it.sentAt.toInstant(), it.deleted!!, it.photoId, it.replyToSeq, it.requestId) }
+            .fetch { it.toDomain() }
     }
+
+    private fun ChatMessagesRecord.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt.toInstant(), deleted!!, photoId, replyToSeq, requestId)
 
     private fun ChatMessageJpaEntity.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId)
 }

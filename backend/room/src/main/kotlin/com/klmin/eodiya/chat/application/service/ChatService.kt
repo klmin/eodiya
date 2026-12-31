@@ -2,7 +2,10 @@ package com.klmin.eodiya.chat.application.service
 
 import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
 import com.klmin.eodiya.chat.application.MessageNotFoundException
+import com.klmin.eodiya.chat.application.port.`in`.ChatListResult
+import com.klmin.eodiya.chat.application.port.`in`.ChatSummaryResult
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
+import com.klmin.eodiya.chat.application.port.`in`.ListChatsUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
@@ -18,10 +21,13 @@ import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.application.port.out.ReactionPort
 import com.klmin.eodiya.chat.domain.ChatMessage
+import com.klmin.eodiya.chat.domain.Reaction
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.UnavailableException
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
+import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -33,6 +39,7 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class ChatService(
     private val messageSequenceUseCase: MessageSequenceUseCase,
+    private val getRoomUseCase: GetRoomUseCase,
     private val getMembersUseCase: GetMembersUseCase,
     private val getBlocksUseCase: GetBlocksUseCase,
     private val chatMessagePort: ChatMessagePort,
@@ -43,7 +50,8 @@ class ChatService(
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
-    ReadMessagesUseCase {
+    ReadMessagesUseCase,
+    ListChatsUseCase {
 
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
@@ -112,7 +120,16 @@ class ChatService(
         val (joinedSeq, deletedMessageCount, reactionChangeCount) = messageSequenceUseCase.getRange(roomId, memberId)
         val found = chatMessagePort.search(roomId, term, getBlocksUseCase.getBlockedBy(memberId), before, joinedSeq, size + 1)
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
+        MessageListResult(page.sortedBy { it.seq }.shownWithReactions(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
+    }
+
+    // 방과 메시지를 한 시점에서 읽어, 안 읽은 수와 마지막 메시지가 어긋나지 않게 한다
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun listChats(query: ListMyRoomsQuery): ChatListResult {
+        val (rooms, nextCursor) = getRoomUseCase.listMyRooms(query)
+        val lastSeqs = rooms.mapNotNull { (room) -> room.lastVisibleSeq(query.memberId)?.let { room.id to it } }.toMap()
+        val lastMessages = chatMessagePort.findEach(lastSeqs).shownTo(query.memberId).associateBy { it.message.roomId }
+        return ChatListResult(rooms.map { ChatSummaryResult(it, lastMessages[it.room.id]) }, nextCursor)
     }
 
     @Transactional
@@ -125,14 +142,15 @@ class ChatService(
     // 답장이 가리키는 메시지도 직접 읽을 때와 똑같이 거른다. 들어오기 전의 것은 붙이지 않는다
     private fun List<ChatMessage>.withReplies(roomId: UUID, viewerId: UUID, joinedSeq: Long): List<MessageResult> {
         val replyToSeqs = mapNotNull { it.replyToSeq }.filter { it > joinedSeq }.toSet()
-        val shown = (this + chatMessagePort.findAll(roomId, replyToSeqs)).distinctBy { it.seq }.shownTo(viewerId).associateBy { it.message.seq }
+        val shown = (this + chatMessagePort.findAll(roomId, replyToSeqs)).distinctBy { it.seq }.shownWithReactions(viewerId).associateBy { it.message.seq }
         return map { message -> shown.getValue(message.seq).copy(replyTo = message.replyToSeq?.let(shown::get)) }
     }
 
+    /** 한 방의 메시지들. */
+    private fun List<ChatMessage>.shownWithReactions(viewerId: UUID): List<MessageResult> = if (isEmpty()) emptyList() else shownTo(viewerId, reactionPort.findAll(first().roomId, map { it.seq }))
+
     // 방을 나간 사람의 메시지와 반응도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
-    private fun List<ChatMessage>.shownTo(viewerId: UUID): List<MessageResult> {
-        if (isEmpty()) return emptyList()
-        val reactions = reactionPort.findAll(first().roomId, map { it.seq })
+    private fun List<ChatMessage>.shownTo(viewerId: UUID, reactions: Map<Long, Map<UUID, Reaction>> = emptyMap()): List<MessageResult> {
         val memberIds = map { it.senderId }.toSet() + reactions.values.flatMap { it.keys }
         val nicknames = getMembersUseCase.getNicknames(memberIds)
         val blockedIds = getBlocksUseCase.getBlockedBy(viewerId, memberIds)

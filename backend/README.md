@@ -167,7 +167,7 @@ docker run -p 8090:8090 \
 - `GET /api/me`, `PUT /api/me/nickname`, `POST /api/me/withdrawal` - 로그인한 회원, 닉네임 바꾸기, 탈퇴
 - `DELETE /api/me/other-sessions` - 다른 기기 모두 로그아웃
 - `PUT /api/rooms/{id}/owner` - 방장 넘기기 (방장만)
-- `POST /api/rooms`, `GET /api/rooms?cursor=&size=20`, `GET /api/rooms/{id}` - 방 만들기, 내 방 목록(최근에 대화한 순서), 조회 (참여자가 아니면 404)
+- `POST /api/rooms`, `GET /api/rooms?cursor=&size=20`, `GET /api/rooms/{id}` - 방 만들기, 내 방 목록(최근에 대화한 순서, 마지막 메시지와 함께), 조회 (참여자가 아니면 404)
 - `PATCH`·`DELETE /api/rooms/{id}`, `POST /api/rooms/{id}/invite-code` - 이름 바꾸기, 방 없애기, 초대 링크 새로 만들기 (방장만)
 - `PUT /api/rooms/{id}/notifications` - 나에게 오는 이 방의 알림 끄기·켜기
 - `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)

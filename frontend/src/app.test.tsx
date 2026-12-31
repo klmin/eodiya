@@ -401,6 +401,43 @@ describe("방 설정", () => {
   });
 });
 
+describe("방 목록", () => {
+  it("마지막 메시지를 대화와 같은 말로 가려서 보여 준다", async () => {
+    const lastMessage = {
+      seq: 1,
+      senderNickname: "친구",
+      text: "다 왔어",
+      blocked: false,
+      deleted: false,
+    };
+    const hidden = { ...lastMessage, text: "" };
+    const messages = {
+      "말한 방": lastMessage,
+      "지운 방": { ...hidden, deleted: true },
+      "차단한 방": { ...hidden, blocked: true },
+      "빈 방": undefined,
+    };
+    const rooms = Object.entries(messages).map(([name, lastMessage]) => ({
+      id: name,
+      name,
+      participantCount: 2,
+      unreadCount: 0,
+      lastActiveAt: "2026-12-30T00:00:00Z",
+      muted: false,
+      lastMessage,
+    }));
+    stubApi({ ...loggedIn, "GET /api/rooms": () => Response.json({ rooms }) });
+    renderWithQuery(<App />, { route: "/" });
+
+    expect(await screen.findByRole("link", { name: /말한 방/ })).toHaveTextContent("친구: 다 왔어");
+    expect(screen.getByRole("link", { name: /지운 방/ })).toHaveTextContent("지운 메시지예요.");
+    expect(screen.getByRole("link", { name: /차단한 방/ })).toHaveTextContent(
+      "차단한 사람의 메시지예요.",
+    );
+    expect(screen.getByRole("link", { name: /빈 방/ })).not.toHaveTextContent("친구");
+  });
+});
+
 describe("약속", () => {
   const APPOINTMENT = `/api/rooms/${ROOM_ID}/appointment`;
   const LIVE = {

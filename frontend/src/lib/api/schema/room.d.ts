@@ -364,6 +364,16 @@ export interface components {
             /** @enum {string} */
             reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
         };
+        MessagePreviewResponse: {
+            /** Format: int64 */
+            seq: number;
+            senderNickname: string;
+            text: string;
+            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
+            blocked: boolean;
+            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
+            deleted: boolean;
+        };
         MessageResponse: {
             /**
              * Format: int64
@@ -383,7 +393,7 @@ export interface components {
             /** Format: date-time */
             sentAt: string;
             /** @description 답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다 */
-            replyTo?: components["schemas"]["RepliedMessageResponse"];
+            replyTo?: components["schemas"]["MessagePreviewResponse"];
             /** @description 내가 차단한 사람의 것은 빠진다 */
             reactions: components["schemas"]["ReactionResponse"][];
             /**
@@ -399,16 +409,6 @@ export interface components {
             nicknames: string[];
             /** @description 나도 했는지 */
             mine: boolean;
-        };
-        RepliedMessageResponse: {
-            /** Format: int64 */
-            seq: number;
-            senderNickname: string;
-            text: string;
-            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
-            blocked: boolean;
-            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
-            deleted: boolean;
         };
         MarkReadRequest: {
             /** Format: int64 */
@@ -516,6 +516,8 @@ export interface components {
             lastActiveAt: string;
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
+            /** @description 마지막 메시지. 들어온 뒤에 온 것이 없으면 없다 */
+            lastMessage?: components["schemas"]["MessagePreviewResponse"];
         };
         RoomNoticeResponse: {
             /** @description 걸어 둔 메시지. 없거나 나에게 보이지 않는 메시지면 없다 */

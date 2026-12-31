@@ -13,6 +13,9 @@ interface ChatMessagePort {
 
     fun findAll(roomId: UUID, seqs: Collection<Long>): List<ChatMessage>
 
+    /** 방마다 하나씩. seqs 는 방 id 마다 메시지의 번호다. */
+    fun findEach(seqs: Map<UUID, Long>): List<ChatMessage>
+
     /** find 로 읽은 메시지의 바뀐 값을 반영한다. */
     fun update(message: ChatMessage)
 

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { hiddenNotice } from "@/features/chat/hidden-notice";
 import { listRooms, roomKeys } from "@/lib/api/rooms";
 
 import { activityTime } from "./activity-time";
@@ -41,6 +42,12 @@ export function RoomList() {
             >
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{room.name}</span>
+                {room.lastMessage && (
+                  <span className="truncate text-sm text-muted-foreground">
+                    {room.lastMessage.senderNickname}:{" "}
+                    {hiddenNotice(room.lastMessage) ?? room.lastMessage.text}
+                  </span>
+                )}
                 <time dateTime={room.lastActiveAt} className="text-xs text-muted-foreground">
                   {activityTime(room.lastActiveAt)}
                 </time>
