@@ -25,7 +25,7 @@ class ChatMessageTest {
 
     @Test
     fun onlyTheSenderDeletesAndNothingOfTheTextRemains() {
-        val message = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 2, sender, "비밀이야기", Instant.EPOCH, replyToSeq = 1)
+        val message = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 2, sender, "비밀이야기", Instant.EPOCH, replyToSeq = 1, requestId = UUID.randomUUID())
         assertThatThrownBy { message.delete(UUID.randomUUID()) }.isInstanceOf(ForbiddenException::class.java)
 
         val deleted = message.delete(sender)
@@ -33,6 +33,7 @@ class ChatMessageTest {
         assertThat(deleted.deleted).isTrue()
         assertThat(deleted.text).isEmpty()
         assertThat(deleted.replyToSeq).isNull()
+        assertThat(deleted.requestId).isEqualTo(message.requestId)
         assertThat(deleted.seq).isEqualTo(message.seq)
         assertThat(deleted.delete(sender)).isSameAs(deleted)
     }

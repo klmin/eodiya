@@ -7,29 +7,36 @@ import { type Message, sendPhoto } from "@/lib/api/messages";
 
 import { shrinkPhoto } from "./shrink-photo";
 
-type Picked = { photo: Blob; url: string };
+/** requestId 는 고를 때 정한다. 실패해서 다시 보내도 같은 사진은 하나만 남는다 */
+type Picked = { photo: Blob; url: string; requestId: string };
 
 /** 사진을 고르면 먼저 보여 주고, 확인한 뒤에 보낸다. */
 export function PhotoForm({
   roomId,
+  messages,
   onSent,
 }: {
   roomId: string;
+  /** 최근 대화. 실패한 줄 알았는데 보내진 것을 알아본다 */
+  messages: Message[];
   onSent: (message: Message) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [chosen, setPicked] = useState<Picked | null>(null);
+  const picked = messages.some((m) => m.requestId === chosen?.requestId) ? null : chosen;
   const url = picked?.url;
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
   const pick = useMutation({
     mutationFn: shrinkPhoto,
-    onSuccess: (photo) => setPicked({ photo, url: URL.createObjectURL(photo) }),
+    onSuccess: (photo) =>
+      setPicked({ photo, url: URL.createObjectURL(photo), requestId: crypto.randomUUID() }),
   });
   const send = useMutation({
-    mutationFn: (photo: Blob) => sendPhoto(roomId, photo),
-    onSuccess: (message) => {
-      setPicked(null);
+    mutationFn: ({ photo, requestId }: Picked) => sendPhoto(roomId, photo, requestId),
+    onSuccess: (message, sent) => {
+      // 응답보다 대화가 먼저 오면 그사이 다른 사진을 골랐을 수 있다
+      setPicked((current) => (current === sent ? null : current));
       onSent(message);
     },
   });
@@ -53,7 +60,7 @@ export function PhotoForm({
       {picked ? (
         <div className="flex items-end gap-3">
           <img src={picked.url} alt="보낼 사진" className="max-h-32 rounded-lg" />
-          <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(picked.photo)}>
+          <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(picked)}>
             {send.isPending ? "보내는 중..." : "사진 보내기"}
           </Button>
           <Button

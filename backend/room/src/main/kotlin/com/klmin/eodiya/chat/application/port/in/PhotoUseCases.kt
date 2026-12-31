@@ -3,11 +3,11 @@ package com.klmin.eodiya.chat.application.port.`in`
 import java.util.UUID
 
 interface SendPhotoUseCase {
-    /** 사진을 메시지로 보낸다. 찍은 곳 같은 딸린 정보는 지운다. */
+    /** 사진을 메시지로 보낸다. 찍은 곳 같은 딸린 정보는 지운다. requestId 는 메시지를 보낼 때와 같다. */
     fun sendPhoto(command: SendPhotoCommand): MessageResult
 }
 
-class SendPhotoCommand(val roomId: UUID, val senderId: UUID, val file: ByteArray) {
+class SendPhotoCommand(val roomId: UUID, val senderId: UUID, val file: ByteArray, val requestId: UUID? = null) {
     override fun toString() = "SendPhotoCommand(roomId=$roomId, senderId=$senderId)"
 }
 

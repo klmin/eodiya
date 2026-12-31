@@ -43,18 +43,22 @@ export function markRead(roomId: string, seq: number): Promise<void> {
   });
 }
 
-export function sendMessage(roomId: string, text: string, replyToSeq?: number): Promise<Message> {
+/** 응답을 받지 못해 다시 보낼 때는 같은 requestId 를 준다. 앞의 것이 저장됐으면 그것을 돌려받는다. */
+export function sendMessage(
+  roomId: string,
+  message: { text: string; replyToSeq?: number; requestId: string },
+): Promise<Message> {
   return request<Message>(messagesPath(roomId), {
     method: "POST",
-    body: JSON.stringify({ text, replyToSeq }),
+    body: JSON.stringify(message),
   });
 }
 
-/** photo 는 shrinkPhoto 로 줄인 JPEG. 느린 회선에서도 올라가게 오래 기다린다. */
-export function sendPhoto(roomId: string, photo: Blob): Promise<Message> {
+/** photo 는 shrinkPhoto 로 줄인 JPEG. 느린 회선에서도 올라가게 오래 기다린다. requestId 는 sendMessage 와 같다. */
+export function sendPhoto(roomId: string, photo: Blob, requestId: string): Promise<Message> {
   if (!isRoomId(roomId)) throw new Error("invalid room id");
   return request<Message>(
-    `/api/rooms/${roomId}/photos`,
+    `/api/rooms/${roomId}/photos?${new URLSearchParams({ requestId })}`,
     { method: "POST", body: photo, headers: { "Content-Type": "image/jpeg" } },
     60_000,
   );
