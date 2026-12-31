@@ -1,0 +1,8 @@
+# HTTPS 를 풀어 frontend(nginx)로 넘긴다. 클라이언트가 보낸 X-Forwarded-For 는 버리고 실제 접속 주소를 적는다 (ADR 0005)
+{$SITE_HOST} {
+	header Strict-Transport-Security "max-age=31536000"
+	# /api 는 압축하지 않는다. 비밀과 사용자가 쓴 글이 섞인 답을 압축하면 크기로 내용을 짐작할 수 있다
+	@static not path /api/*
+	encode @static zstd gzip
+	reverse_proxy frontend:3000
+}

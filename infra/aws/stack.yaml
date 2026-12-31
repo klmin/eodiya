@@ -1,0 +1,308 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: eodiya - one EC2 server with S3, ECR, SES and a deploy role for GitHub Actions (ADR 0021)
+
+Parameters:
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    # 최신 AMI 를 자동으로 따라가면 스택을 고칠 때 서버가 새것으로 바뀌어 데이터를 잃는다
+    Description: Amazon Linux 2023 arm64. Changing this REPLACES the server.
+  InstanceType:
+    Type: String
+    Default: t4g.large
+    AllowedPattern: "^[a-z]+[0-9]+g[a-z]*\\..+$"
+    ConstraintDescription: must be an arm64 (Graviton) type
+  VolumeSize:
+    Type: Number
+    Default: 40
+    MinValue: 30
+  MailAddress:
+    Type: String
+    Description: Sender address. SES sends a confirmation link to it.
+    AllowedPattern: "^[^@\\s'<>]+@[^@\\s'<>]+$"
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Description: false when the account already has a provider for GitHub Actions
+
+Conditions:
+  CreateOidc: !Equals [!Ref CreateGitHubOidcProvider, "true"]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: eodiya}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.0.0/24
+      # 첫 부팅 때 고정 IP 가 붙기 전에도 패키지를 받는다
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: eodiya}]
+
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref RouteTable
+
+  # SSH 는 열지 않는다. 서버에는 SSM Session Manager 로 들어간다
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP and HTTPS only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: udp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [DefaultRoute, SubnetRoute]
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref WebSecurityGroup]
+      IamInstanceProfile: !Ref ServerProfile
+      # 데이터베이스가 이 서버의 디스크에 있다. 실수로 지우지 못하게 하고, 서버가 없어져도 디스크는 남긴다
+      DisableApiTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: !Ref VolumeSize
+            Encrypted: true
+            DeleteOnTermination: false
+      MetadataOptions:
+        HttpTokens: required
+        # 컨테이너에서 한 번 더 건너가 역할을 받는다
+        HttpPutResponseHopLimit: 2
+      Tags: [{Key: Name, Value: eodiya}]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+          # 스왑은 만들지 않는다. 메모리에만 두는 위치가 디스크에 적힐 수 있다 (ADR 0001)
+          mkdir -p /opt/eodiya /usr/local/lib/docker/cli-plugins
+          dnf install -y docker
+          # AL2023 에는 compose 패키지가 없다
+          compose=/usr/local/lib/docker/cli-plugins/docker-compose
+          curl -fsSL --retry 5 -o "$compose" https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-aarch64
+          echo "e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce  $compose" | sha256sum -c
+          chmod 755 "$compose"
+          systemctl enable --now docker
+
+  PublicIp:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+
+  PublicIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt PublicIp.AllocationId
+      InstanceId: !Ref Server
+
+  # 버전 관리를 켜지 않는다. 지운 사진이 남으면 안 된다 (ADR 0017)
+  PhotoBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # deploy/ 는 배포할 때 서버가 받아 가는 파일, backup/ 은 데이터베이스 백업
+  OpsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          # 탈퇴한 사람의 정보도 백업에는 이만큼 남는다
+          - {Id: backup, Status: Enabled, Prefix: backup/, ExpirationInDays: 14}
+          - {Id: deploy, Status: Enabled, Prefix: deploy/, ExpirationInDays: 90}
+
+  # 태그는 <서비스>-<커밋 해시>
+  ImageRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: eodiya
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        # 배포 한 번에 여섯 개. 열 번 전까지 남는다
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":60},"action":{"type":"expire"}}]}
+
+  Sender:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref MailAddress
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: eodiya
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/eodiya/prod
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/eodiya/prod/*
+              - {Effect: Allow, Action: "ecr:GetAuthorizationToken", Resource: "*"}
+              - Effect: Allow
+                Action: ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
+                Resource: !GetAtt ImageRepository.Arn
+              - Effect: Allow
+                Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+                Resource: !Sub ${PhotoBucket.Arn}/*
+              - {Effect: Allow, Action: "s3:ListBucket", Resource: [!GetAtt PhotoBucket.Arn, !GetAtt OpsBucket.Arn]}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: [!Sub "${OpsBucket.Arn}/deploy/*", !Sub "${OpsBucket.Arn}/backup/*"]
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${OpsBucket.Arn}/backup/*"}
+              # 샌드박스에서는 받는 주소의 권한도 본다
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  # GitHub Actions 는 이 문서만 부른다. 아무 명령이나 보내지는 못한다
+  DeployDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: eodiya-deploy
+      DocumentType: Command
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Deploy one version of eodiya
+        parameters:
+          Version:
+            type: String
+            allowedPattern: "^[0-9a-f]{40}$"
+        mainSteps:
+          - action: aws:runShellScript
+            name: deploy
+            inputs:
+              timeoutSeconds: "1200"
+              runCommand:
+                - set -eu
+                - cloud-init status --wait > /dev/null || { echo "server setup failed, see /var/log/cloud-init-output.log" >&2; exit 1; }
+                - !Sub export AWS_DEFAULT_REGION=${AWS::Region}
+                - cd /opt/eodiya
+                # 파일을 바꾸기 전부터 끝날 때까지 잠근다. 콘솔에서 부른 배포나 백업과 겹치지 않는다
+                - exec 9> deploy.lock && flock 9
+                - !Sub aws s3 cp --only-show-errors "s3://${OpsBucket}/deploy/{{ Version }}.tar.gz" app.tar.gz
+                - rm -rf app && mkdir app && tar -xzf app.tar.gz -C app
+                - bash app/infra/prod/deploy.sh {{ Version }}
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  # klmin/eodiya 의 main 에서 도는 Actions 만 맡을 수 있다. 숫자는 GitHub 의 소유자 id 와 저장소 id 로, 이름을 바꿔도 그대로다
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateOidc
+                - !Ref GitHubOidcProvider
+                - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:klmin@30703188/eodiya@1517787030:ref:refs/heads/main
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "ecr:GetAuthorizationToken", Resource: "*"}
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !GetAtt ImageRepository.Arn
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${OpsBucket.Arn}/deploy/*"}
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${DeployDocument}
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}
+              - {Effect: Allow, Action: "ssm:GetCommandInvocation", Resource: "*"}
+              - {Effect: Allow, Action: "cloudformation:DescribeStacks", Resource: !Ref "AWS::StackId"}
+
+Outputs:
+  ServerId: {Value: !Ref Server}
+  PublicIp: {Value: !Ref PublicIp}
+  PhotoBucket: {Value: !Ref PhotoBucket}
+  OpsBucket: {Value: !Ref OpsBucket}
+  ImageRepository: {Value: !GetAtt ImageRepository.RepositoryUri}
+  DeployRoleArn: {Value: !GetAtt DeployRole.Arn}

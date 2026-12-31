@@ -15,6 +15,7 @@
 - `compose.yaml` - 전체 스택을 이미지로 실행 (E2E, 로컬 확인)
 - `openapi/` - API 스펙 (백엔드에서 생성, 프론트 타입 생성에 사용)
 - `infra/observability/` - 모니터링 스택 (Prometheus, Loki, Tempo, Grafana, Alloy)
+- `infra/aws/`, `infra/prod/` - 운영 배포 ([따라 하기](infra/aws/README.md))
 - `docs/` - 진행 상황, ADR, [설정값](docs/configuration.md)
 
 ## 필요한 것
