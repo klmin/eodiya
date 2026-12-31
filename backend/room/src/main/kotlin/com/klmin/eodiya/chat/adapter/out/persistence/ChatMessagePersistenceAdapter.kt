@@ -19,10 +19,12 @@ internal class ChatMessagePersistenceAdapter(
 
     // id 를 앱이 만들어서 repository.save() 는 먼저 SELECT 를 한다. 새 메시지가 확실하므로 바로 persist 한다
     override fun save(message: ChatMessage) = entityManager.persist(
-        with(message) { ChatMessageJpaEntity(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq) },
+        with(message) { ChatMessageJpaEntity(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId) },
     )
 
     override fun find(roomId: UUID, seq: Long): ChatMessage? = repository.findByRoomIdAndSeq(roomId, seq)?.toDomain()
+
+    override fun findRequested(roomId: UUID, senderId: UUID, requestId: UUID): ChatMessage? = repository.findByRoomIdAndSenderIdAndRequestId(roomId, senderId, requestId)?.toDomain()
 
     override fun findAll(roomId: UUID, seqs: Collection<Long>): List<ChatMessage> = if (seqs.isEmpty()) emptyList() else repository.findByRoomIdAndSeqIn(roomId, seqs).map { it.toDomain() }
 
@@ -37,8 +39,8 @@ internal class ChatMessagePersistenceAdapter(
             .where(ROOM_ID.eq(roomId), SEQ.gt(after), SEQ.lt(before ?: Long.MAX_VALUE), DELETED.isFalse, SENDER_ID.notIn(excludedSenderIds), TEXT.containsIgnoreCase(text))
             .orderBy(SEQ.desc())
             .limit(limit)
-            .fetch { ChatMessage.restore(it.id, it.roomId, it.seq, it.senderId, it.text, it.sentAt.toInstant(), it.deleted!!, it.photoId, it.replyToSeq) }
+            .fetch { ChatMessage.restore(it.id, it.roomId, it.seq, it.senderId, it.text, it.sentAt.toInstant(), it.deleted!!, it.photoId, it.replyToSeq, it.requestId) }
     }
 
-    private fun ChatMessageJpaEntity.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq)
+    private fun ChatMessageJpaEntity.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId)
 }

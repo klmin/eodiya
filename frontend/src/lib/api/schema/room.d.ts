@@ -376,6 +376,11 @@ export interface components {
             sentAt: string;
             /** @description 답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다 */
             replyTo?: components["schemas"]["RepliedMessageResponse"];
+            /**
+             * Format: uuid
+             * @description 보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다
+             */
+            requestId?: string;
         };
         RepliedMessageResponse: {
             /** Format: int64 */
@@ -394,6 +399,11 @@ export interface components {
              * @description 답장할 메시지의 번호. 내가 볼 수 없는 메시지면 404
              */
             replyToSeq?: number | null;
+            /**
+             * Format: uuid
+             * @description 보낼 때마다 새로 만든 id. 응답을 받지 못해 같은 id 로 다시 보내면 새로 남기지 않고 앞의 메시지를 돌려준다
+             */
+            requestId?: string | null;
         };
         SearchMessagesRequest: {
             text: string;
@@ -735,7 +745,9 @@ export interface operations {
     };
     sendPhoto: {
         parameters: {
-            query?: never;
+            query?: {
+                requestId?: string;
+            };
             header?: never;
             path: {
                 roomId: string;

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,13 +10,18 @@ const TEXT_MAX_LENGTH = 1000;
 // 이동하면서 한 손으로 묻고 답하는 말
 const QUICK_TEXTS = ["어디야?", "가는 중이에요", "조금 늦어요", "도착했어요"];
 
+type Outgoing = { text: string; replyToSeq?: number; requestId: string; quick?: boolean };
+
 export function MessageForm({
   roomId,
+  messages,
   replyTo,
   onCancelReply,
   onSent,
 }: {
   roomId: string;
+  /** 최근 대화. 실패한 줄 알았는데 보내진 것을 알아본다 */
+  messages: Message[];
   replyTo: Message | undefined;
   onCancelReply: () => void;
   onSent: (message: Message, repliedSeq: number | null) => void;
@@ -29,17 +34,37 @@ export function MessageForm({
 
   const [text, setText] = useState("");
   const send = useMutation({
-    mutationFn: ({ sent, to }: { sent: string; to?: number; quick?: boolean }) =>
-      sendMessage(roomId, sent, to),
-    onSuccess: (message, { sent, to, quick }) => {
-      // 보내는 사이에 새로 쓴 글은 지우지 않는다. 바로 보내기는 쓰던 글과 상관없다
-      if (!quick) setText((current) => (current === sent ? "" : current));
-      onSent(message, to ?? null);
-    },
+    mutationFn: ({ text, replyToSeq, requestId }: Outgoing) =>
+      sendMessage(roomId, { text, replyToSeq, requestId }),
+    onSuccess: finish,
   });
 
+  function finish(message: Message, sent: Outgoing) {
+    // 보내는 사이에 새로 쓴 글은 지우지 않는다. 바로 보내기는 쓰던 글과 상관없다
+    if (!sent.quick) setText((current) => (current === sent.text ? "" : current));
+    onSent(message, sent.replyToSeq ?? null);
+  }
+
+  // 응답만 받지 못하고 보내졌을 수 있다. 대화에 와 있으면 보낸 것이고, 같은 것을 다시 보내면 같은 id 를 쓴다
+  const failed = send.isError ? send.variables : undefined;
+  const arrived = failed && messages.find((m) => m.requestId === failed.requestId);
+  const settle = useEffectEvent((message: Message) => {
+    if (!failed) return;
+    send.reset();
+    finish(message, failed);
+  });
+  useEffect(() => {
+    if (arrived) settle(arrived);
+  }, [arrived]);
+
+  function mutate(text: string, quick = false) {
+    const same = failed?.text === text && failed.replyToSeq === replySeq;
+    const requestId = same ? failed.requestId : crypto.randomUUID();
+    send.mutate({ text, replyToSeq: replySeq, requestId, quick });
+  }
+
   function submit() {
-    if (text.trim() && !send.isPending) send.mutate({ sent: text, to: replySeq });
+    if (text.trim() && !send.isPending) mutate(text);
   }
 
   return (
@@ -68,7 +93,7 @@ export function MessageForm({
             size="sm"
             variant="outline"
             disabled={send.isPending}
-            onClick={() => send.mutate({ sent: quick, to: replySeq, quick: true })}
+            onClick={() => mutate(quick, true)}
           >
             {quick}
           </Button>

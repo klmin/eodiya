@@ -1,5 +1,6 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.chat.application.MessageNotFoundException
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
@@ -261,6 +262,37 @@ class ChatFlowTests {
         assertThat(list(room, friend).messages.map { it.replyTo?.message?.seq }).containsExactly(null, null, 2L)
     }
 
+    // 앞의 요청이 저장되는 사이에 다시 보내도 하나만 남는다
+    @Test
+    fun sendingAgainWithTheSameRequestIdKeepsOne() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, friend, "어디야?")
+        val requestId = UUID.randomUUID()
+        fun sendOnce(sender: UUID) = sendMessageUseCase.send(SendMessageCommand(room.id, sender, "강남역", replyToSeq = 1, requestId = requestId))
+
+        val sent = Executors.newFixedThreadPool(SENDERS).use { pool -> (1..SENDERS).map { pool.submit(Callable { sendOnce(owner) }) }.map { it.get(30, TimeUnit.SECONDS) } }
+        assertThat(sent.map { it.message.seq }).containsOnly(2)
+        assertThat(sent.map { it.replyTo?.message?.text }).containsOnly("어디야?")
+        assertThat(texts(room, friend)).containsExactly("어디야?", "강남역")
+
+        // 다른 사람의 id 와는 겹쳐도 상관없다
+        assertThat(sendOnce(friend).message.seq).isEqualTo(3)
+
+        // 지운 뒤에 늦게 다시 와도 되살아나지 않는다
+        delete(room.id, owner, 2)
+        assertThat(sendOnce(owner).message.deleted).isTrue()
+        assertThat(texts(room, friend)).containsExactly("어디야?", "", "강남역")
+
+        // 나갔다 들어온 뒤에는 앞의 것이 보이지 않는다
+        leaveRoomUseCase.leave(room.id, friend)
+        assertThatThrownBy { sendOnce(friend) }.isInstanceOf(RoomNotFoundException::class.java)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        assertThatThrownBy { sendOnce(friend) }.isInstanceOf(MessageNotFoundException::class.java)
+    }
+
     @Test
     fun repliesNeverReachMessagesFromBeforeJoining() {
         val owner = member()
@@ -377,6 +409,7 @@ class ChatFlowTests {
         assertThat(post(room.id, owner, """{"text":" "}""", "/search")).isEqualTo(400)
         assertThat(post(room.id, owner, """{"text":"\u0000"}""", "/search")).isEqualTo(400)
         assertThat(post(room.id, owner, """{"text":"비밀이야기${"가".repeat(50)}"}""", "/search")).isEqualTo(400)
+        assertThat(post(room.id, owner, """{"text":"안녕","requestId":"아님"}""")).isEqualTo(400)
         assertThat(get(room.id, owner, "?before=3&after=1")).isEqualTo(400)
         assertThat(get(room.id, owner, "?size=101")).isEqualTo(400)
 

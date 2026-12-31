@@ -8,6 +8,8 @@ import java.util.UUID
 internal interface ChatMessageJpaRepository : JpaRepository<ChatMessageJpaEntity, UUID> {
     fun findByRoomIdAndSeq(roomId: UUID, seq: Long): ChatMessageJpaEntity?
 
+    fun findByRoomIdAndSenderIdAndRequestId(roomId: UUID, senderId: UUID, requestId: UUID): ChatMessageJpaEntity?
+
     fun findByRoomIdAndSeqIn(roomId: UUID, seqs: Collection<Long>): List<ChatMessageJpaEntity>
 
     @Query("select m from ChatMessageJpaEntity m where m.roomId = :roomId and m.seq < :before and m.seq > :after order by m.seq desc")

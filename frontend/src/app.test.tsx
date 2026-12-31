@@ -679,7 +679,9 @@ describe("대화", () => {
     await userEvent.click(screen.getByRole("button", { name: "어디야?" }));
 
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
-    expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ text: "어디야?" }]);
+    expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { text: "어디야?", requestId: expect.any(String) },
+    ]);
     // 쓰던 글이 마침 같은 말이어도 지우지 않는다
     expect(await screen.findByRole("button", { name: "어디야?" })).toBeEnabled();
     expect(input).toHaveValue("어디야?");
@@ -710,7 +712,9 @@ describe("대화", () => {
 
     expect(await screen.findByText("친구: 어디야")).toBeInTheDocument();
     expect(screen.queryByText("친구에게 답장: 어디야")).toBeNull();
-    expect(bodies(fetchMock, "POST")).toEqual([{ text: "강남역", replyToSeq: 1 }]);
+    expect(bodies(fetchMock, "POST")).toEqual([
+      { text: "강남역", replyToSeq: 1, requestId: expect.any(String) },
+    ]);
   });
 
   it("답장의 원래 메시지를 누르면 그 자리로 가고, 최근 대화로 돌아온다", async () => {
@@ -764,7 +768,9 @@ describe("대화", () => {
     await open();
     await userEvent.type(screen.getByRole("textbox", { name: "메시지" }), "응{Enter}");
     expect(await screen.findByText("그거 말이야")).toBeInTheDocument();
-    expect(bodies(fetchMock, "POST")).toEqual([{ text: "응", replyToSeq: 10 }]);
+    expect(bodies(fetchMock, "POST")).toEqual([
+      { text: "응", replyToSeq: 10, requestId: expect.any(String) },
+    ]);
   });
 
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
@@ -814,5 +820,50 @@ describe("대화", () => {
     expect(await screen.findByRole("log")).toHaveTextContent("가는 중");
     expect(input).toHaveValue("");
     expect(posts()).toHaveLength(2);
+  });
+
+  it("다시 보내면 같은 id 를, 고쳐서 보내면 새 id 를 쓴다", async () => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [] }),
+      [`POST ${MESSAGES}`]: () => Response.json({}, { status: 503 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const input = await screen.findByLabelText("메시지");
+    const sent = () => bodies(fetchMock, "POST") as { text: string; requestId: string }[];
+    for (const [count, typed] of ["가는 중{Enter}", "{Enter}", "!{Enter}"].entries()) {
+      await userEvent.type(input, typed);
+      await vi.waitFor(() => expect(sent()).toHaveLength(count + 1));
+      await screen.findByText("요청에 실패했습니다 (503)");
+    }
+
+    const [first, again, edited] = sent();
+    expect(again).toEqual(first);
+    expect(edited).toMatchObject({ text: "가는 중!" });
+    expect(edited!.requestId).not.toBe(first!.requestId);
+  });
+
+  it("응답을 받지 못했어도 대화에 와 있으면 보낸 것으로 본다", async () => {
+    let saved = {};
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [] }),
+      [`GET ${MESSAGES}?after=0`]: () => Response.json({ messages: [saved] }),
+      [`POST ${MESSAGES}`]: () => Response.json({}, { status: 504 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const input = await screen.findByLabelText("메시지");
+    await userEvent.type(input, "가는 중{Enter}");
+    expect(await screen.findByText("요청에 실패했습니다 (504)")).toBeInTheDocument();
+
+    const [{ requestId }] = bodies(fetchMock, "POST") as [{ requestId: string }];
+    saved = { ...message(1, ME.id, "가는 중"), requestId };
+    FakeSocket.last.push({ sharing: false, latestMessageSeq: 1, participants: [] });
+
+    await vi.waitFor(() => expect(input).toHaveValue(""));
+    expect(screen.queryByText("요청에 실패했습니다 (504)")).toBeNull();
+    expect(screen.getByRole("log")).toHaveTextContent("가는 중");
   });
 });

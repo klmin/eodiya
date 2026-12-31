@@ -44,7 +44,8 @@ class PhotoService(
         val photoId = UUID.randomUUID()
         photoTrashPort.put(photoId, clock.instant() + UPLOAD_TIME)
         photoStorePort.save(photoId, photo)
-        sendMessageUseCase.send(SendMessageCommand(roomId, senderId, ChatMessage.PHOTO_TEXT, photoId))
+        // 이미 보낸 것이면 방금 올린 사진은 쓰이지 않고 지울 목록에 남아 지워진다
+        sendMessageUseCase.send(SendMessageCommand(roomId, senderId, ChatMessage.PHOTO_TEXT, photoId, requestId = requestId))
     }
 
     // 대화에서 읽는 것과 같은 규칙과 스냅샷을 쓴다. 따로 확인하면 그 사이에 나간 사람이 볼 수 있다

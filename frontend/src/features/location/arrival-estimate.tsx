@@ -31,9 +31,14 @@ export function ArrivalEstimate({
   destination: Destination;
 }) {
   const tell = useMutation({
-    mutationFn: ({ minutes, label }: { minutes: number; label: string }) =>
-      sendMessage(roomId, arrivalMessage(minutes, label)),
+    mutationFn: (message: { text: string; requestId: string }) => sendMessage(roomId, message),
   });
+
+  function announce(text: string) {
+    // 응답을 받지 못해 같은 말을 다시 보내면 방에 두 번 남지 않게 한다
+    const same = tell.isError && tell.variables.text === text;
+    tell.mutate({ text, requestId: same ? tell.variables.requestId : crypto.randomUUID() });
+  }
 
   if (accuracy > MAX_ACCURACY_METERS) {
     return (
@@ -58,7 +63,7 @@ export function ArrivalEstimate({
             size="sm"
             variant="outline"
             disabled={tell.isPending}
-            onClick={() => tell.mutate({ minutes, label })}
+            onClick={() => announce(arrivalMessage(minutes, label))}
           >
             {label} {minutesText(minutes)}쯤
           </Button>

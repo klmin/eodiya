@@ -22,8 +22,10 @@ data class SendMessageRequest(
     @field:Positive
     @field:Schema(types = ["integer", "null"], format = "int64", description = "답장할 메시지의 번호. 내가 볼 수 없는 메시지면 404")
     val replyToSeq: Long? = null,
+    @field:Schema(types = ["string", "null"], format = "uuid", description = "보낼 때마다 새로 만든 id. 응답을 받지 못해 같은 id 로 다시 보내면 새로 남기지 않고 앞의 메시지를 돌려준다")
+    val requestId: UUID? = null,
 ) {
-    fun toCommand(roomId: UUID, senderId: UUID) = SendMessageCommand(roomId, senderId, text!!, replyToSeq = replyToSeq)
+    fun toCommand(roomId: UUID, senderId: UUID) = SendMessageCommand(roomId, senderId, text!!, replyToSeq = replyToSeq, requestId = requestId)
 
     override fun toString() = "SendMessageRequest(****)"
 }
@@ -40,6 +42,9 @@ data class MessageResponse(
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다")
     val replyTo: RepliedMessageResponse?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다")
+    val requestId: UUID?,
 ) {
     override fun toString() = "MessageResponse(seq=$seq)"
 
@@ -55,6 +60,7 @@ data class MessageResponse(
                 photoId != null && !result.blocked,
                 sentAt,
                 result.replyTo?.takeUnless { result.blocked }?.let(RepliedMessageResponse::from),
+                requestId,
             )
         }
     }

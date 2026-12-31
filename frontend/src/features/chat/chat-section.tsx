@@ -186,6 +186,7 @@ export function ChatSection({
       )}
       <MessageForm
         roomId={roomId}
+        messages={latestMessages}
         replyTo={replyTo && hiddenNotice(replyTo) === null ? replyTo : undefined}
         onCancelReply={() => setReply(null)}
         onSent={(message, replied) => {
@@ -194,7 +195,7 @@ export function ChatSection({
           showSent(message);
         }}
       />
-      <PhotoForm roomId={roomId} onSent={showSent} />
+      <PhotoForm roomId={roomId} messages={latestMessages} onSent={showSent} />
     </section>
   );
 }

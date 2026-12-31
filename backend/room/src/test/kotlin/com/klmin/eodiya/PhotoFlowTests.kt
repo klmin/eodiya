@@ -146,6 +146,17 @@ class PhotoFlowTests {
     }
 
     @Test
+    fun sendingAgainWithTheSameRequestIdKeepsOnePhoto() {
+        val requestId = UUID.randomUUID()
+        val seqs = List(2) { jsonMapper.readTree(send(owner, requestId = requestId).contentAsByteArray)["seq"].asLong() }
+
+        assertThat(seqs).containsExactly(1, 1)
+        assertThat(view(friend, 1).status).isEqualTo(200)
+        // 다시 올린 것은 지울 목록에 남는다
+        assertThat(trashed(photoIds().single())).isFalse()
+    }
+
+    @Test
     fun closingTheRoomDeletesItsFiles() {
         repeat(2) { send(owner) }
         val photoIds = photoIds()
@@ -186,7 +197,8 @@ class PhotoFlowTests {
 
     private fun trashed(photoId: UUID) = jdbcClient.sql("select count(*) from photo_trash where photo_id = ?").param(photoId).query(Int::class.java).single() > 0
 
-    private fun send(member: UUID, file: ByteArray = testPhoto(10, 10), type: MediaType = MediaType.IMAGE_JPEG): MockHttpServletResponse = mockMvc.post("/api/rooms/${room.id}/photos") {
+    private fun send(member: UUID, file: ByteArray = testPhoto(10, 10), type: MediaType = MediaType.IMAGE_JPEG, requestId: UUID? = null): MockHttpServletResponse = mockMvc.post("/api/rooms/${room.id}/photos") {
+        requestId?.let { param("requestId", "$it") }
         with(login(member))
         contentType = type
         content = file

@@ -42,9 +42,10 @@ class ChatService(
 
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
+        command.requestId?.let { findSent(command.roomId, command.senderId, it) }?.let { return it }
         val next = messageSequenceUseCase.next(command.roomId, command.senderId)
         val replyTo = command.replyToSeq?.let { findVisible(command.roomId, it, next.joinedSeq) }
-        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId, replyTo?.seq)
+        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId, replyTo?.seq, command.requestId)
         // 너무 늦어 이미 지웠으면 없는 사진을 가리키지 않게 보내지 않는다
         message.photoId?.let { if (!photoTrashPort.remove(it)) throw UnavailableException("사진을 보내지 못했습니다. 다시 시도해 주세요.", "photo expired") }
         chatMessagePort.save(message)
@@ -53,6 +54,15 @@ class ChatService(
         val recipientIds = next.recipientIds - getBlocksUseCase.getBlockersOf(command.senderId, next.recipientIds)
         publishMessagePort.publish(message, next.roomName, nickname, recipientIds)
         return MessageResult(message, nickname, replyTo = replyTo?.let { listOf(it).shownTo(command.senderId).single() })
+    }
+
+    // 방을 잠근 뒤에 찾는다. 앞의 요청이 아직 저장하는 중이면 끝날 때까지 기다린다
+    private fun findSent(roomId: UUID, senderId: UUID, requestId: UUID): MessageResult? {
+        val joinedSeq = messageSequenceUseCase.hold(roomId, senderId).joinedSeq
+        val sent = chatMessagePort.findRequested(roomId, senderId, requestId) ?: return null
+        // 나갔다 다시 들어왔으면 내가 보낸 것도 보이지 않는다
+        if (sent.seq <= joinedSeq) throw MessageNotFoundException()
+        return listOf(sent).withReplies(roomId, senderId, joinedSeq).single()
     }
 
     // 방을 먼저 잠근다. 보내기와 방 없애기도 방, 메시지 순서로 잠근다

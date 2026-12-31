@@ -157,8 +157,8 @@ it("남은 시간은 내 화면에만 보이고, 누를 때만 도착할 시각�
   expect(await estimate.findByText("방에 알렸어요.")).toBeInTheDocument();
   expect(send).toHaveBeenCalledTimes(1);
   // 거리는 목적지를 드러내므로 싣지 않는다
-  expect(send.mock.lastCall?.[1]).toMatch(/^🕐 .+쯤 도착할 것 같아요. \(차로\)$/);
-  expect(send.mock.lastCall?.[1]).not.toMatch(/km|분/);
+  expect(send.mock.lastCall?.[1].text).toMatch(/^🕐 .+쯤 도착할 것 같아요. \(차로\)$/);
+  expect(send.mock.lastCall?.[1].text).not.toMatch(/km|분/);
 });
 
 it("걷기에 멀면 차로만 알리고, 내 위치가 부정확하면 계산하지 않는다", async () => {
