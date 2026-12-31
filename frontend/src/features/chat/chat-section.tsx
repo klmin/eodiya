@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
 import { deleteMessage, type Message, photoUrl } from "@/lib/api/messages";
 
+import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
 import { PhotoForm } from "./photo-form";
@@ -145,7 +146,7 @@ function MessageItem({
             isMine ? "bg-primary text-primary-foreground" : "bg-muted"
           } ${notice ? "italic opacity-70" : ""}`}
         >
-          {notice ?? message.text}
+          {notice ?? <LinkedText text={message.text} />}
         </p>
       )}
       {isMine && !notice && (
