@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { searchMessages } from "@/lib/api/messages";
 
-import { LinkedText } from "./linked-text";
+import type { Nicknames } from "./mention";
+import { MessageText } from "./message-text";
 import { sentAtLabel } from "./sent-at-label";
 
 const TEXT_MAX_LENGTH = 50;
@@ -14,6 +15,7 @@ const TEXT_MAX_LENGTH = 50;
 export function MessageSearch(props: {
   roomId: string;
   myId: string;
+  nicknames: Nicknames;
   /** 늘어나면 다시 찾는다. 지운 메시지가 찾은 목록에 남으면 안 된다 */
   deletedMessageCount: number;
   /** 찾은 메시지를 대화의 그 자리에서 본다 */
@@ -53,12 +55,14 @@ export function MessageSearch(props: {
 function Found({
   roomId,
   myId,
+  nicknames,
   deletedMessageCount,
   onOpen,
   search,
 }: {
   roomId: string;
   myId: string;
+  nicknames: Nicknames;
   deletedMessageCount: number;
   onOpen: (seq: number) => void;
   search: { text: string; id: number };
@@ -92,7 +96,7 @@ function Found({
               {message.senderId === myId ? "나" : message.senderNickname} · {sentAtLabel(message)}
             </span>
             <p className="wrap-anywhere whitespace-pre-wrap">
-              <LinkedText text={message.text} />
+              <MessageText text={message.text} nicknames={nicknames} />
             </p>
             <button
               type="button"

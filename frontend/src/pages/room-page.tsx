@@ -62,6 +62,10 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const mentionable = room.participants
     .filter((p) => p.memberId !== myId && !p.blocked)
     .map((p) => p.nickname);
+  const nicknames = {
+    all: room.participants.map((p) => p.nickname),
+    mine: room.participants.find((p) => p.memberId === myId)?.nickname ?? "",
+  };
   return (
     <>
       <AppointmentCard room={room} myId={myId} live={live} />
@@ -90,6 +94,7 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
         roomId={room.id}
         myId={myId}
         mentionable={mentionable}
+        nicknames={nicknames}
         live={live}
       />
     </>

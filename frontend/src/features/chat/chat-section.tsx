@@ -16,12 +16,13 @@ import {
 
 import { submitEdit } from "./actions";
 import { hiddenNotice } from "./hidden-notice";
-import { LinkedText } from "./linked-text";
+import type { Nicknames } from "./mention";
 import { EDITABLE_MS, MessageEditForm } from "./message-edit-form";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
 import { MessageReactions } from "./message-reactions";
 import { MessageSearch } from "./message-search";
+import { MessageText } from "./message-text";
 import { NoticeBar } from "./notice-bar";
 import { PhotoForm } from "./photo-form";
 import { readLabel } from "./read-label";
@@ -40,11 +41,13 @@ export function ChatSection({
   roomId,
   myId,
   mentionable,
+  nicknames,
   live,
 }: {
   roomId: string;
   myId: string;
   mentionable: string[];
+  nicknames: Nicknames;
   live: LiveRoom | null;
 }) {
   const [latest] = useState(() => new MessageFeed(roomId));
@@ -149,6 +152,7 @@ export function ChatSection({
         <MessageSearch
           roomId={roomId}
           myId={myId}
+          nicknames={nicknames}
           deletedMessageCount={deletedMessageCount}
           onOpen={openMessage}
         />
@@ -183,6 +187,7 @@ export function ChatSection({
                 key={message.seq}
                 roomId={roomId}
                 message={message}
+                nicknames={nicknames}
                 isMine={message.senderId === myId}
                 readLabel={
                   message.senderId === myId ? readLabel(message.seq, live?.reads ?? []) : null
@@ -266,6 +271,7 @@ export function ChatSection({
 function MessageItem({
   roomId,
   message,
+  nicknames,
   isMine,
   readLabel,
   deleting,
@@ -280,6 +286,7 @@ function MessageItem({
 }: {
   roomId: string;
   message: Message;
+  nicknames: Nicknames;
   isMine: boolean;
   readLabel: string | null;
   deleting: boolean;
@@ -344,7 +351,7 @@ function MessageItem({
             isMine ? "bg-primary text-primary-foreground" : "bg-muted"
           } ${notice ? "italic opacity-70" : ""}`}
         >
-          {notice ?? <LinkedText text={message.text} />}
+          {notice ?? <MessageText text={message.text} nicknames={nicknames} />}
         </p>
       )}
       {!notice && (
