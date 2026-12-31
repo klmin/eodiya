@@ -432,13 +432,52 @@ describe("약속", () => {
     const fetchMock = stubApi({
       ...loggedIn,
       [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
-      [`GET ${APPOINTMENT}`]: () => Response.json({ appointment: get() ?? undefined }),
+      [`GET ${APPOINTMENT}`]: () => {
+        const appointment = get();
+        return Response.json(appointment ? { appointment: { answers: [], ...appointment } } : {});
+      },
       ...extra,
     });
     renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
     await screen.findByRole("region", { name: "약속" });
     return fetchMock;
   };
+
+  it("누가 오는지 보여 주고, 보고 있는 약속에 답한다", async () => {
+    const seen = { place: "강남역", startsAt: inMinutes(20) };
+    let answers = [{ memberId: FRIEND, going: true }];
+    const fetchMock = await openWith(() => ({ ...seen, answers }), {
+      [`PUT ${APPOINTMENT}/answer`]: () => {
+        answers = [...answers, { memberId: ME.id, going: false }];
+        return new Response(null, { status: 204 });
+      },
+    });
+    const list = screen.getByRole("list", { name: "약속에 오는 사람" });
+    expect(list).toHaveTextContent("가요: 친구아직: 민");
+
+    await userEvent.click(screen.getByRole("button", { name: "못 가요" }));
+
+    expect(await screen.findByRole("button", { name: "못 가요", pressed: true })).toBeEnabled();
+    expect(list).toHaveTextContent("가요: 친구못 가요: 민");
+    const [, init] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    expect(JSON.parse(String(init?.body))).toEqual({ ...seen, going: false });
+  });
+
+  it("그사이 약속이 바뀌었으면 알려 주고 바뀐 것을 보여 준다", async () => {
+    let place = "강남역";
+    await openWith(() => ({ place, startsAt: inMinutes(600) }), {
+      [`PUT ${APPOINTMENT}/answer`]: () => {
+        place = "홍대입구역";
+        return Response.json({ detail: "그사이 약속이 바뀌었어요." }, { status: 409 });
+      },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "갈게요" }));
+
+    expect(await screen.findByText("그사이 약속이 바뀌었어요.")).toBeInTheDocument();
+    expect(await screen.findByText(/홍대입구역/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "갈게요", pressed: false })).toBeInTheDocument();
+  });
 
   it("이 기기의 시간대로 정하고, 실패하면 쓴 것을 남긴다", async () => {
     let saved: object | null = null;

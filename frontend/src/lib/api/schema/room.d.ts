@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/appointment/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["answer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/notifications": {
         parameters: {
             query?: never;
@@ -274,6 +290,12 @@ export interface components {
             startsAt: string;
             timeZone: string;
         };
+        AnswerAppointmentRequest: {
+            place: string;
+            /** Format: date-time */
+            startsAt: string;
+            going: boolean;
+        };
         MuteRoomRequest: {
             muted: boolean;
         };
@@ -353,11 +375,18 @@ export interface components {
              */
             deletedMessageCount: number;
         };
+        AppointmentAnswerResponse: {
+            /** Format: uuid */
+            memberId: string;
+            going: boolean;
+        };
         AppointmentResponse: {
             /** @description 사람이 쓴 장소 이름 */
             place: string;
             /** Format: date-time */
             startsAt: string;
+            /** @description 답한 사람만 있다 */
+            answers: components["schemas"]["AppointmentAnswerResponse"][];
         };
         RoomAppointmentResponse: {
             /** @description 정한 약속이 없으면 없다 */
@@ -468,6 +497,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerAppointmentRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

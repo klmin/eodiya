@@ -1,6 +1,8 @@
 package com.klmin.eodiya.appointment.adapter.`in`.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.klmin.eodiya.appointment.application.port.`in`.AnswerAppointmentCommand
+import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
 import com.klmin.eodiya.appointment.domain.Appointment
@@ -45,6 +47,13 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
     fun cancel(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID) {
         manageAppointmentUseCase.cancel(roomId, memberId)
     }
+
+    @RateLimited("answer-appointment", limit = 20, periodSeconds = 600)
+    @PutMapping("/answer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun answer(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: AnswerAppointmentRequest) {
+        manageAppointmentUseCase.answer(AnswerAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.going!!))
+    }
 }
 
 data class SetAppointmentRequest(
@@ -58,6 +67,18 @@ data class SetAppointmentRequest(
     override fun toString() = "SetAppointmentRequest(****)"
 }
 
+/** place 와 startsAt 은 보고 답한 약속이다. 그사이 바뀌었으면 409 다. */
+data class AnswerAppointmentRequest(
+    @field:NotBlank @field:Size(max = Appointment.PLACE_MAX_LENGTH)
+    val place: String?,
+    @field:NotNull
+    val startsAt: Instant?,
+    @field:NotNull
+    val going: Boolean?,
+) {
+    override fun toString() = "AnswerAppointmentRequest(****)"
+}
+
 data class RoomAppointmentResponse(
     // $ref 로 나가는 객체는 스키마에 null 을 적을 수 없어, 없으면 필드를 뺀다
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
@@ -68,10 +89,16 @@ data class RoomAppointmentResponse(
 data class AppointmentResponse(
     @field:Schema(requiredMode = REQUIRED, description = "사람이 쓴 장소 이름") val place: String,
     @field:Schema(requiredMode = REQUIRED) val startsAt: Instant,
+    @field:Schema(requiredMode = REQUIRED, description = "답한 사람만 있다") val answers: List<AppointmentAnswerResponse>,
 ) {
     override fun toString() = "AppointmentResponse(****)"
 
     companion object {
-        fun from(appointment: Appointment) = AppointmentResponse(appointment.place, appointment.startsAt)
+        fun from(result: AppointmentResult) = with(result) { AppointmentResponse(appointment.place, appointment.startsAt, answers.map { (memberId, going) -> AppointmentAnswerResponse(memberId, going) }) }
     }
 }
+
+data class AppointmentAnswerResponse(
+    @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
+    @field:Schema(requiredMode = REQUIRED) val going: Boolean,
+)
