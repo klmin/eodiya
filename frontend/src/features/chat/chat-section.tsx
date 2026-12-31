@@ -11,10 +11,12 @@ import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
 import { MessageSearch } from "./message-search";
+import { NoticeBar } from "./notice-bar";
 import { PhotoForm } from "./photo-form";
 import { readLabel } from "./read-label";
 import { sentAtLabel } from "./sent-at-label";
 import { useMarkRead } from "./use-mark-read";
+import { useNotice } from "./use-notice";
 
 const ACTION_STYLE =
   "text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50";
@@ -83,9 +85,17 @@ export function ChatSection({
       void each?.sync(live?.latestMessageSeq, live?.deletedMessageCount);
   }, [latest, past, live]);
 
+  const { notice: pinned, change: changeNotice } = useNotice(roomId, live);
+  // 내가 지운 것은 공지에서도 신호를 기다리지 않고 바로 감춘다
+  const [erasedSeq, setErasedSeq] = useState<number | null>(null);
+  const notice = pinned?.seq === erasedSeq ? null : pinned;
+
   const remove = useMutation({
     mutationFn: (seq: number) => deleteMessage(roomId, seq),
-    onSuccess: (_, seq) => [latest, past].forEach((each) => each?.erase(seq)),
+    onSuccess: (_, seq) => {
+      [latest, past].forEach((each) => each?.erase(seq));
+      setErasedSeq(seq);
+    },
   });
 
   function confirmRemove(seq: number) {
@@ -123,6 +133,14 @@ export function ChatSection({
           onOpen={openMessage}
         />
       )}
+      {notice && (
+        <NoticeBar
+          notice={notice}
+          busy={changeNotice.isPending}
+          onOpen={openMessage}
+          onUnpin={(seq) => changeNotice.mutate({ seq, pinned: false })}
+        />
+      )}
       {/* 뒤집힌 flex 는 스크롤이 맨 아래에서 시작하고, 위에 지난 대화를 붙여도 보던 자리에 머문다 */}
       <div
         key={past ? "past" : "latest"}
@@ -153,6 +171,11 @@ export function ChatSection({
                 spot={spot?.feed === feed && spot.seq === message.seq ? spot : null}
                 onOpen={openMessage}
                 onReply={() => setReply({ message, deletedMessageCount })}
+                onPin={
+                  message.seq === notice?.seq
+                    ? null
+                    : () => changeNotice.mutate({ seq: message.seq, pinned: true })
+                }
                 onDelete={() => confirmRemove(message.seq)}
               />
             ))}
@@ -178,6 +201,11 @@ export function ChatSection({
             다시 불러오기
           </Button>
         </div>
+      )}
+      {changeNotice.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(changeNotice.error, "공지를 바꾸지 못했습니다. 다시 시도해 주세요.")}
+        </p>
       )}
       {remove.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -209,6 +237,7 @@ function MessageItem({
   spot,
   onOpen,
   onReply,
+  onPin,
   onDelete,
 }: {
   roomId: string;
@@ -220,6 +249,8 @@ function MessageItem({
   spot: Spot | null;
   onOpen: (seq: number) => void;
   onReply: () => void;
+  /** 이미 걸려 있으면 null */
+  onPin: (() => void) | null;
   onDelete: () => void;
 }) {
   const notice = hiddenNotice(message);
@@ -275,6 +306,11 @@ function MessageItem({
           <button type="button" className={ACTION_STYLE} onClick={onReply}>
             답장
           </button>
+          {onPin && (
+            <button type="button" className={ACTION_STYLE} onClick={onPin}>
+              공지
+            </button>
+          )}
           {isMine && (
             <button type="button" className={ACTION_STYLE} disabled={deleting} onClick={onDelete}>
               지우기

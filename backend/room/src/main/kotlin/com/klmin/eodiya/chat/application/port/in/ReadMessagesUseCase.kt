@@ -6,6 +6,9 @@ interface ReadMessagesUseCase {
     /** 들어온 뒤에 오간 메시지만 보인다. 나갔다 다시 들어오면 그때부터다. */
     fun list(query: ListMessagesQuery): MessageListResult
 
+    /** 메시지 하나를 대화에서 읽는 것과 같은 규칙으로. 보이지 않으면 null. 지운 것과 차단한 사람의 것은 내용이 가려진 채로 온다. */
+    fun find(roomId: UUID, seq: Long, memberId: UUID): MessageResult?
+
     /** 볼 수 있는 메시지 중 text 가 들어 있는 것. 지웠거나 내가 차단한 사람의 것은 있다는 것도 알리지 않는다. */
     fun search(query: SearchMessagesQuery): MessageListResult
 

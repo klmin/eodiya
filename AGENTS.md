@@ -80,6 +80,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 사진은 `Photo.clean` 으로 다시 그린 것만 저장한다. 받은 파일을 그대로 두면 찍은 곳(EXIF)이 남는다. 볼 때마다 메시지와 같은 권한을 확인하고, S3 의 주소를 밖에 내주지 않는다 (ADR 0017)
 - 사진이 딸린 행을 지울 때는 같은 트랜잭션에서 `photo_trash` 에 적는다. S3 는 스케줄러만 지운다
 - 찾을 때도 읽을 때와 같은 것만 본다. 지웠거나 차단한 사람의 메시지는 찾은 수에도 넣지 않는다. 찾는 말은 접속 기록에 남지 않게 주소가 아니라 본문으로 받는다
+- 공지는 번호만 저장하고 내용은 `ReadMessagesUseCase.find` 로 읽는다. 대화에서 볼 수 없는 것은 공지로도 보이지 않는다 (ADR 0025)
 - 메시지 내용을 로그·예외 메시지·WebSocket 신호에 싣지 않는다. 푸시 알림에는 받는 브라우저만 풀 수 있게 암호화해서 싣는다
 - 안 읽은 수는 메시지를 세지 않고 `last_message_seq - greatest(joined_seq, read_seq)` 로 구한다
 - 보내는 화면은 보낼 때마다 `requestId` 를 만들고, 다시 보낼 때만 같은 것을 쓴다. 이미 남은 것인지는 방 행을 잠근 뒤에 본다 (ADR 0024)
