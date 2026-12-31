@@ -44,24 +44,28 @@ class PushService(
     }
 
     override fun notify(command: NotifyMessageCommand) = with(command) {
-        send(PushMessage(roomId, roomName, "$senderNickname: $preview"), recipientIds)
+        val usual = PushMessage(roomId, roomName, "$senderNickname: $preview")
+        val mention = PushMessage(roomId, roomName, "📣 $senderNickname 님이 불렀어요: $preview", topic = topicOf("mention", roomId))
+        // 부른 사람에게는 부른 알림만 보낸다
+        send(recipientIds.associateWith { usual } + mentionedIds.associateWith { mention })
     }
 
     // 공유를 켜지는 않는다. 알림을 누르면 열리는 방에서 켤지 묻는다
     override fun remind(command: RemindAppointmentCommand) = with(command) {
         val left = Duration.between(clock.instant(), startsAt)
-        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place", validFor = left, topic = reminderTopic(roomId)), recipientIds)
+        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place", validFor = left, topic = topicOf("appointment", roomId)).let { push -> recipientIds.associateWith { push } })
     }
 
-    // 만나기 직전에는 대화가 많다. 같은 방의 새 메시지 알림이 약속 알림을 덮지 않게 따로 둔다
-    private fun reminderTopic(roomId: UUID) = UUID.nameUUIDFromBytes("appointment:$roomId".toByteArray())
+    // 같은 방의 새 메시지 알림이 약속과 부른 알림을 덮지 않게 따로 둔다
+    private fun topicOf(kind: String, roomId: UUID) = UUID.nameUUIDFromBytes("$kind:$roomId".toByteArray())
 
-    private fun send(push: PushMessage, recipientIds: List<UUID>) {
+    /** 받는 사람마다 보낼 알림. */
+    private fun send(pushes: Map<UUID, PushMessage>) {
         if (sendPushPort.publicKey == null) return
-        val sends = recipientIds
-            .flatMap { subscriptionPort.findByMember(it, clock.instant()).entries }
-            .distinctBy { it.value.endpoint }
-            .map { (loginId, subscription) ->
+        val sends = pushes
+            .flatMap { (memberId, push) -> subscriptionPort.findByMember(memberId, clock.instant()).map { (loginId, subscription) -> Triple(loginId, subscription, push) } }
+            .distinctBy { (_, subscription) -> subscription.endpoint }
+            .map { (loginId, subscription, push) ->
                 Callable { if (sendPushPort.send(subscription, push)) null else loginId to subscription }
             }
         // 한꺼번에 보내, 느린 기기가 있어도 다음 메시지의 알림이 그만큼만 기다린다

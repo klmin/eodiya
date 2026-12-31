@@ -968,6 +968,25 @@ describe("대화", () => {
     expect(posts()).toHaveLength(2);
   });
 
+  it("@ 를 쓰면 부를 사람을 골라 채운다", async () => {
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [] }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const input = await screen.findByLabelText("메시지");
+    expect(screen.queryByRole("group", { name: "부를 사람" })).toBeNull();
+    await userEvent.type(input, "@");
+
+    const people = screen.getByRole("group", { name: "부를 사람" });
+    expect(within(people).getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(within(people).getByRole("button", { name: "@친구" }));
+    expect(input).toHaveValue("@친구 ");
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole("group", { name: "부를 사람" })).toBeNull();
+  });
+
   it("다시 보내면 같은 id 를, 고쳐서 보내면 새 id 를 쓴다", async () => {
     const fetchMock = stubApi({
       ...loggedIn,

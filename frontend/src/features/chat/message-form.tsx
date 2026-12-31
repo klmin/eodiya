@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/api/client";
 import { type Message, sendMessage } from "@/lib/api/messages";
 
+import { completeMention, mentionCandidates } from "./mention";
+
 const TEXT_MAX_LENGTH = 1000;
 // 이동하면서 한 손으로 묻고 답하는 말
 const QUICK_TEXTS = ["어디야?", "가는 중이에요", "조금 늦어요", "도착했어요"];
@@ -15,6 +17,7 @@ type Outgoing = { text: string; replyToSeq?: number; requestId: string; quick?: 
 export function MessageForm({
   roomId,
   messages,
+  mentionable,
   replyTo,
   onCancelReply,
   onSent,
@@ -22,6 +25,8 @@ export function MessageForm({
   roomId: string;
   /** 최근 대화. 실패한 줄 알았는데 보내진 것을 알아본다 */
   messages: Message[];
+  /** 부를 수 있는 사람들의 닉네임 */
+  mentionable: string[];
   replyTo: Message | undefined;
   onCancelReply: () => void;
   onSent: (message: Message, repliedSeq: number | null) => void;
@@ -67,6 +72,10 @@ export function MessageForm({
     if (text.trim() && !send.isPending) mutate(text);
   }
 
+  const candidates = mentionCandidates(text, mentionable).filter(
+    (nickname) => completeMention(text, nickname).length <= TEXT_MAX_LENGTH,
+  );
+
   return (
     <form
       className="flex flex-col gap-2"
@@ -99,6 +108,24 @@ export function MessageForm({
           </Button>
         ))}
       </div>
+      {candidates.length > 0 && (
+        <div role="group" aria-label="부를 사람" className="flex flex-wrap gap-2">
+          {candidates.map((nickname) => (
+            <Button
+              key={nickname}
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setText(completeMention(text, nickname));
+                input.current?.focus();
+              }}
+            >
+              @{nickname}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <Textarea
           ref={input}

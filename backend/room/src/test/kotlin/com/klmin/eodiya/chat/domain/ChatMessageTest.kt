@@ -38,6 +38,18 @@ class ChatMessageTest {
         assertThat(deleted.delete(sender)).isSameAs(deleted)
     }
 
+    @Test
+    fun findsWhoIsCalledByNickname() {
+        val names = listOf("민", "민수", "강남 사는 지우", "지우", "지우", "a.com").associateBy { UUID.randomUUID() }
+        fun called(text: String) = send(text).mentioned(names).map(names::getValue).sorted()
+
+        assertThat(called("@민 어디야?")).containsExactly("민")
+        // 긴 쪽이 먼저고, 말이 이어져도 된다
+        assertThat(called("@민수야 @강남 사는 지우\n@민")).containsExactly("강남 사는 지우", "민", "민수")
+        assertThat(called("@지우")).containsExactly("지우", "지우")
+        listOf("민수 어디야", "me@a.com", "@ 민", "@모르는사람", "@").forEach { assertThat(called(it)).isEmpty() }
+    }
+
     private val sender = UUID.randomUUID()
 
     private fun send(text: String) = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 1, sender, text, Instant.EPOCH)

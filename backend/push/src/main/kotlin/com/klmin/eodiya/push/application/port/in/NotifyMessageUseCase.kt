@@ -13,6 +13,8 @@ data class NotifyMessageCommand(
     val senderNickname: String,
     val preview: String,
     val recipientIds: List<UUID>,
+    /** 메시지에서 부른 사람. 방의 알림을 꺼서 recipientIds 에 없는 사람도 있다. */
+    val mentionedIds: List<UUID>,
 ) {
     override fun toString() = "NotifyMessageCommand(roomId=$roomId)"
 }

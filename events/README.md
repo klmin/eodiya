@@ -5,7 +5,7 @@
 
 | 이벤트 | 토픽 | 키 | 보내는 쪽 | 받는 쪽 | 언제 |
 |---|---|---|---|---|---|
-| [`message-sent.v1`](message-sent.v1.json) | `eodiya.chat` (1시간 보관) | 방 id | chat | push, location | 메시지가 저장됐다. `recipientIds` 는 그 순간의 참여자에서 보낸 사람, 보낸 사람을 차단한 사람, 이 방의 알림을 끈 사람을 뺀 것, `preview` 는 앞 100자 |
+| [`message-sent.v1`](message-sent.v1.json) | `eodiya.chat` (1시간 보관) | 방 id | chat | push, location | 메시지가 저장됐다. `recipientIds` 는 그 순간의 참여자에서 보낸 사람, 보낸 사람을 차단한 사람, 이 방의 알림을 끈 사람을 뺀 것, `mentionedIds` 는 메시지에서 `@닉네임` 으로 부른 사람(알림을 껐어도 들어 있고, 보낸 사람을 차단했으면 없다. 없으면 빈 것으로 본다), `preview` 는 앞 100자 |
 | [`message-deleted.v1`](message-deleted.v1.json) | `eodiya.chat` | 방 id | chat | location | 보낸 사람이 메시지를 지웠다. 열려 있는 화면이 다시 읽게 한다. 이미 지운 것을 다시 지우면 알리지 않는다 |
 | [`messages-read.v1`](messages-read.v1.json) | `eodiya.chat` | 방 id | chat | location | 참여자가 새로 읽었다. 열려 있는 화면의 읽은 수를 바꾼다. 누가 어디까지 읽었는지는 싣지 않는다. 이미 읽은 곳을 다시 읽은 것은 알리지 않는다 |
 | [`reactions-changed.v1`](reactions-changed.v1.json) | `eodiya.chat` | 방 id | chat | location | 메시지의 반응이 바뀌었다. 열려 있는 화면이 다시 읽게 한다. 누가 무엇에 했는지는 싣지 않는다 |

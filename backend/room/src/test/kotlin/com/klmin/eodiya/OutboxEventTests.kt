@@ -1,5 +1,7 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.block.application.port.`in`.ManageBlocksUseCase
+import com.klmin.eodiya.block.domain.Block
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ReactUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
@@ -76,6 +78,9 @@ class OutboxEventTests {
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
     @Autowired
+    private lateinit var manageBlocksUseCase: ManageBlocksUseCase
+
+    @Autowired
     private lateinit var reactUseCase: ReactUseCase
 
     @Autowired
@@ -103,6 +108,26 @@ class OutboxEventTests {
         val expected = EventExamples.messageSent(room.id, sender = owner, recipients = listOf(friend), seq = 1)
         assertThat(wal.take("message-sent.v1")).containsExactly(jsonMapper.readTree(expected))
         assertThat(jdbcClient.sql("select count(*) from outbox").query(Long::class.java).single()).isZero()
+    }
+
+    @Test
+    fun callsThoseWhoMutedTheRoomButNotThoseWhoBlockedTheSender() {
+        val owner = testMembers.signUp("방장")
+        val muted = testMembers.signUp("알림 끔")
+        val blocker = testMembers.signUp("차단함")
+        val prefix = testMembers.signUp("방")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        listOf(muted, blocker, prefix).forEach { joinRoomUseCase.join(room.inviteCode.value, it) }
+        muteRoomUseCase.setMuted(room.id, muted, true)
+        manageBlocksUseCase.block(Block(blocker, owner))
+
+        // 나와 방에 없는 사람은 부르지 못한다. 내 이름의 앞부분이 이름인 사람을 부른 것으로 보지도 않는다
+        testMembers.signUp("남남")
+        val text = "@알림 끔 @차단함 @방장 @남남 어디야?"
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, text))
+
+        val expected = EventExamples.messageSent(room.id, sender = owner, recipients = listOf(prefix), seq = 1, preview = text, mentioned = listOf(muted))
+        assertThat(wal.take("message-sent.v1")).containsExactly(jsonMapper.readTree(expected))
     }
 
     @Test
