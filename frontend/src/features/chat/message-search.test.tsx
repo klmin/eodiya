@@ -36,7 +36,8 @@ beforeEach(() => {
 
 it("최근 것부터 보여 주고 이어서 더 찾는다", async () => {
   search.mockResolvedValueOnce(page(["3", "4"], 3)).mockResolvedValueOnce(page(["1", "2"]));
-  renderWithQuery(<MessageSearch roomId="r" myId="me" deletedMessageCount={0} />);
+  const onOpen = vi.fn();
+  renderWithQuery(<MessageSearch roomId="r" myId="me" deletedMessageCount={0} onOpen={onOpen} />);
   expect(search).not.toHaveBeenCalled();
 
   await find(" 커피 ");
@@ -48,11 +49,14 @@ it("최근 것부터 보여 주고 이어서 더 찾는다", async () => {
     ["커피", 3],
   ]);
   expect(screen.queryByRole("button", { name: "더 보기" })).toBeNull();
+
+  await userEvent.click(screen.getAllByRole("button", { name: "대화에서 보기" })[1]!);
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(3);
 });
 
 it("누가 메시지를 지우면 다시 찾아 목록에서도 없앤다", async () => {
   search.mockResolvedValueOnce(page(["1"])).mockResolvedValueOnce(page([]));
-  const props = { roomId: "r", myId: "me" };
+  const props = { roomId: "r", myId: "me", onOpen: vi.fn() };
   const queryClient = newQueryClient();
   const { rerender } = renderWithQuery(<MessageSearch {...props} deletedMessageCount={0} />, {
     queryClient,
