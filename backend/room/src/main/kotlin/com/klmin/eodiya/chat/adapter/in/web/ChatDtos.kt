@@ -3,6 +3,7 @@ package com.klmin.eodiya.chat.adapter.`in`.web
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
+import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.domain.ChatMessage
 import io.swagger.v3.oas.annotations.media.Schema
@@ -83,6 +84,18 @@ data class MessageListResponse(
     companion object {
         fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor, result.deletedMessageCount)
     }
+}
+
+data class SearchMessagesRequest(
+    @field:NotBlank @field:Size(max = SearchMessagesQuery.TEXT_MAX_LENGTH)
+    val text: String?,
+    @field:Positive
+    @field:Schema(types = ["integer", "null"], format = "int64", description = "이어서 찾을 때 앞 답의 nextCursor")
+    val before: Long? = null,
+) {
+    fun toQuery(roomId: UUID, memberId: UUID) = SearchMessagesQuery(roomId, memberId, text!!, before)
+
+    override fun toString() = "SearchMessagesRequest(****)"
 }
 
 data class MarkReadRequest(

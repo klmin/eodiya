@@ -55,6 +55,15 @@ class ChatController(
         return MessageListResponse.from(readMessagesUseCase.list(ListMessagesQuery(roomId, memberId, cursor, size)))
     }
 
+    /** 최근 것부터 찾는다. 찾는 말이 주소에 실려 접속 기록에 남지 않게 본문으로 받는다. */
+    @RateLimited("search-messages", limit = 60, periodSeconds = 60)
+    @PostMapping("/search")
+    fun searchMessages(
+        @CurrentMemberId memberId: UUID,
+        @PathVariable roomId: UUID,
+        @Valid @RequestBody request: SearchMessagesRequest,
+    ): MessageListResponse = MessageListResponse.from(readMessagesUseCase.search(request.toQuery(roomId, memberId)))
+
     /** 내가 보낸 것만. 내용은 모두에게서 지워지고 자리는 남는다. */
     @RateLimited("delete-message", limit = 60, periodSeconds = 60)
     @DeleteMapping("/{seq}")

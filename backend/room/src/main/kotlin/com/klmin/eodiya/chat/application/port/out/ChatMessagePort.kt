@@ -16,6 +16,9 @@ interface ChatMessagePort {
     /** after 뒤이고 before 앞인 것을 최근 것부터 */
     fun findBefore(roomId: UUID, before: Long?, after: Long, limit: Int): List<ChatMessage>
 
+    /** findBefore 와 같은 범위에서 text 가 들어 있는 것을 최근 것부터. 대소문자는 가리지 않는다. 지운 것과 excludedSenderIds 가 보낸 것은 뺀다. */
+    fun search(roomId: UUID, text: String, excludedSenderIds: Collection<UUID>, before: Long?, after: Long, limit: Int): List<ChatMessage>
+
     /** 오래된 것부터 */
     fun findAfter(roomId: UUID, after: Long, limit: Int): List<ChatMessage>
 }

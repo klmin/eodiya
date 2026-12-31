@@ -6,6 +6,9 @@ interface ReadMessagesUseCase {
     /** 들어온 뒤에 오간 메시지만 보인다. 나갔다 다시 들어오면 그때부터다. */
     fun list(query: ListMessagesQuery): MessageListResult
 
+    /** 볼 수 있는 메시지 중 text 가 들어 있는 것. 지웠거나 내가 차단한 사람의 것은 있다는 것도 알리지 않는다. */
+    fun search(query: SearchMessagesQuery): MessageListResult
+
     /** seq 까지 읽었다고 남긴다. */
     fun markRead(roomId: UUID, memberId: UUID, seq: Long)
 }
@@ -17,6 +20,16 @@ data class ListMessagesQuery(val roomId: UUID, val memberId: UUID, val cursor: M
 
     companion object {
         const val MAX_SIZE = 100
+    }
+}
+
+/** before 보다 앞의 것 중 최근 것부터. null 이면 가장 최근부터. */
+data class SearchMessagesQuery(val roomId: UUID, val memberId: UUID, val text: String, val before: Long?, val size: Int = 20) {
+    // 찾는 말도 대화의 내용이다
+    override fun toString() = "SearchMessagesQuery(roomId=$roomId, memberId=$memberId)"
+
+    companion object {
+        const val TEXT_MAX_LENGTH = 50
     }
 }
 

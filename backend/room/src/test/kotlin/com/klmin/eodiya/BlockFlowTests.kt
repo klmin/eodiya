@@ -3,6 +3,8 @@ package com.klmin.eodiya
 import com.klmin.eodiya.block.application.port.`in`.ListBlockedQuery
 import com.klmin.eodiya.block.application.port.`in`.ManageBlocksUseCase
 import com.klmin.eodiya.block.domain.Block
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
@@ -62,6 +64,9 @@ class BlockFlowTests {
     private lateinit var getPresenceUseCase: GetPresenceUseCase
 
     @Autowired
+    private lateinit var readMessagesUseCase: ReadMessagesUseCase
+
+    @Autowired
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
     @Autowired
@@ -94,6 +99,20 @@ class BlockFlowTests {
 
         assertThat(call(HttpMethod.DELETE, "/api/me/blocks/$friend", me).first).isEqualTo(204)
         assertThat(messages(roomId, me).single()["text"].asString()).isEqualTo("비밀이야기")
+    }
+
+    // 찾은 자리만 보여도 그 말을 했다는 것을 알 수 있다
+    @Test
+    fun searchDoesNotFindBlockedMessages() {
+        val (me, friend, roomId) = roomOfTwo()
+        sendMessageUseCase.send(SendMessageCommand(roomId, friend, "비밀이야기"))
+        fun search(member: UUID) = readMessagesUseCase.search(SearchMessagesQuery(roomId, member, "비밀", null)).messages
+        assertThat(search(me)).hasSize(1)
+
+        manageBlocksUseCase.block(Block(me, friend))
+
+        assertThat(search(me)).isEmpty()
+        assertThat(search(friend)).hasSize(1)
     }
 
     @Test
