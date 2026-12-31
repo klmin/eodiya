@@ -418,6 +418,116 @@ describe("방 설정", () => {
   });
 });
 
+describe("약속", () => {
+  const APPOINTMENT = `/api/rooms/${ROOM_ID}/appointment`;
+  const LIVE = {
+    sharing: false,
+    roomName: ROOM.name,
+    latestMessageSeq: 0,
+    deletedMessageCount: 0,
+    participants: ROOM.participants.map(({ memberId }) => ({ memberId, sharing: false })),
+  };
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const openWith = async (get: () => object | null, extra: Record<string, () => Response> = {}) => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${APPOINTMENT}`]: () => Response.json({ appointment: get() ?? undefined }),
+      ...extra,
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await screen.findByRole("region", { name: "약속" });
+    return fetchMock;
+  };
+
+  it("이 기기의 시간대로 정하고, 실패하면 쓴 것을 남긴다", async () => {
+    let saved: object | null = null;
+    let fail = true;
+    const fetchMock = await openWith(() => saved, {
+      [`PUT ${APPOINTMENT}`]: () => {
+        if (fail) return Response.json({ detail: "지난 시각이에요" }, { status: 400 });
+        saved = { place: "강남역", startsAt: new Date("2030-01-02T19:30").toISOString() };
+        return new Response(null, { status: 204 });
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "약속 정하기" }));
+    await userEvent.type(screen.getByLabelText("만날 곳"), " 강남역 ");
+    fireEvent.change(screen.getByLabelText("만날 시각"), { target: { value: "2030-01-02T19:30" } });
+    await userEvent.click(screen.getByRole("button", { name: "정하기" }));
+    expect(await screen.findByText("지난 시각이에요")).toBeInTheDocument();
+    expect(screen.getByLabelText("만날 시각")).toHaveValue("2030-01-02T19:30");
+
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "정하기" }));
+
+    expect(await screen.findByText("📅 강남역")).toBeInTheDocument();
+    const put = fetchMock.mock.calls.findLast(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      ...(saved as object | null),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    // 바꿀 때 같은 시각에서 시작한다
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    expect(screen.getByLabelText("만날 시각")).toHaveValue("2030-01-02T19:30");
+  });
+
+  it("다른 사람이 정하면 새 메시지 신호로 바로 보인다", async () => {
+    let appointment: object | null = null;
+    await openWith(() => appointment);
+    FakeSocket.last.push(LIVE);
+
+    appointment = { place: "홍대입구역", startsAt: inMinutes(600) };
+    FakeSocket.last.push({ ...LIVE, latestMessageSeq: 1 });
+
+    expect(await screen.findByText("📅 홍대입구역")).toBeInTheDocument();
+    expect(screen.queryByText(/위치를 공유할까요/)).toBeNull();
+  });
+
+  it("고치는 사이에 다른 사람이 바꾸면 알려 준다", async () => {
+    let appointment = { place: "강남역", startsAt: inMinutes(600) };
+    await openWith(() => appointment);
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    expect(screen.queryByText(/그사이/)).toBeNull();
+
+    appointment = { ...appointment, place: "홍대입구역" };
+    FakeSocket.last.push({ ...LIVE, latestMessageSeq: 1 });
+
+    expect(
+      await screen.findByText(/그사이 다른 사람이 약속을 바꿨어요.*홍대입구역/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("만날 곳")).toHaveValue("강남역");
+  });
+
+  it("곧 시작하면 공유를 켤지 묻기만 하고, 켜져 있으면 묻지 않는다", async () => {
+    const fetchMock = await openWith(() => ({ place: "강남역", startsAt: inMinutes(20) }));
+    expect(screen.queryByText(/위치를 공유할까요/)).toBeNull();
+    FakeSocket.last.push(LIVE);
+    expect(await screen.findByText(/곧 약속이에요. 위치를 공유할까요/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT")).toEqual([]);
+
+    FakeSocket.last.push({ ...LIVE, sharing: true });
+    await vi.waitFor(() => expect(screen.queryByText(/위치를 공유할까요/)).toBeNull());
+  });
+
+  it("취소하기 전에 묻는다", async () => {
+    let appointment: object | null = { place: "강남역", startsAt: inMinutes(600) };
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    await openWith(() => appointment, {
+      [`DELETE ${APPOINTMENT}`]: () => {
+        appointment = null;
+        return new Response(null, { status: 204 });
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "약속 취소" }));
+    expect(screen.getByText("📅 강남역")).toBeInTheDocument();
+
+    confirm.mockReturnValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "약속 취소" }));
+    expect(await screen.findByRole("button", { name: "약속 정하기" })).toBeInTheDocument();
+  });
+});
+
 describe("대화", () => {
   const MESSAGES = `/api/rooms/${ROOM_ID}/messages`;
   const message = (seq: number, senderId: string, text: string) => ({

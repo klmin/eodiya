@@ -3,12 +3,14 @@ import type { components } from "./schema/room";
 
 export type Room = components["schemas"]["RoomResponse"];
 export type RoomPage = components["schemas"]["RoomListResponse"];
+export type Appointment = components["schemas"]["AppointmentResponse"];
 export type Invitation = components["schemas"]["InvitationResponse"];
 
 export const roomKeys = {
   all: ["rooms"] as const,
   list: ["rooms", "list"] as const,
   detail: (id: string) => ["rooms", "detail", id] as const,
+  appointment: (id: string) => ["rooms", "appointment", id] as const,
   invitation: (code: string) => ["rooms", "invitation", code] as const,
 };
 
@@ -53,6 +55,25 @@ export function setRoomMuted(id: string, muted: boolean): Promise<void> {
     method: "PUT",
     body: JSON.stringify({ muted }),
   });
+}
+
+export async function getAppointment(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Appointment | null> {
+  type Body = components["schemas"]["RoomAppointmentResponse"];
+  return (await request<Body>(`${roomPath(id)}/appointment`, { signal })).appointment ?? null;
+}
+
+/** null 이면 취소한다. */
+export function saveAppointment(id: string, appointment: Appointment | null): Promise<void> {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return request<void>(
+    `${roomPath(id)}/appointment`,
+    appointment
+      ? { method: "PUT", body: JSON.stringify({ ...appointment, timeZone }) }
+      : { method: "DELETE" },
+  );
 }
 
 export function deleteRoom(id: string): Promise<void> {

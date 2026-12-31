@@ -14,7 +14,7 @@ Spring Boot 4.2 / Kotlin 2.4 (JDK 25) / Gradle(Kotlin DSL) / PostgreSQL / Flyway
 | `common/` | API 서비스들이 같이 쓰는 기술 코드와 테스트 규칙. 혼자 실행되지 않는다 |
 | `member/` | 가입, 로그인 세션, 계정. 다른 서비스가 믿는 신원을 내준다 |
 | `room/` | 방, 초대, 대화, 안 읽은 수. 회원의 이름은 이벤트로 받은 사본을 쓴다 |
-| `push/` | 기기의 알림 구독과 보내기. 새 메시지와 로그인 끝남을 이벤트로 받는다 |
+| `push/` | 기기의 알림 구독과 보내기. 새 메시지, 다가온 약속, 로그인 끝남을 이벤트로 받는다 |
 | `location/` | 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis 만 쓴다 |
 | `buildSrc/` | 공통 빌드 규칙과 플러그인 버전. 서비스의 `build.gradle.kts` 에는 그 서비스의 의존성만 적는다 |
 
@@ -170,6 +170,7 @@ docker run -p 8090:8090 \
 - `PUT /api/rooms/{id}/notifications` - 나에게 오는 이 방의 알림 끄기·켜기
 - `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)
 - `GET /api/rooms/{id}/messages?before=&after=&size=50`, `POST /api/rooms/{id}/messages`, `DELETE /api/rooms/{id}/messages/{seq}` - 대화 읽기, 보내기, 내 메시지 지우기
+- `GET`·`PUT`·`DELETE /api/rooms/{id}/appointment` - 방의 약속 보기, 정하기·바꾸기, 취소 (참여자 누구나)
 - `GET /api/me/blocks?cursor=&size=20`, `PUT`·`DELETE /api/me/blocks/{memberId}` - 차단한 사람 목록, 차단하기·풀기
 - `GET /api/rooms/{id}/live`, `PUT`·`DELETE /api/rooms/{id}/sharing` - 방의 현재 상태, 이 방에서 위치 공유 켜기·끄기
 - `GET /api/me/sharings`, `PUT /api/me/location` - 켜 둔 공유 목록, 위치 보내기 (켠 방이 없으면 409)

@@ -3,6 +3,8 @@ package com.klmin.eodiya.push.application.service
 import com.klmin.eodiya.push.application.port.`in`.ManagePushUseCase
 import com.klmin.eodiya.push.application.port.`in`.NotifyMessageCommand
 import com.klmin.eodiya.push.application.port.`in`.NotifyMessageUseCase
+import com.klmin.eodiya.push.application.port.`in`.RemindAppointmentCommand
+import com.klmin.eodiya.push.application.port.`in`.RemindAppointmentUseCase
 import com.klmin.eodiya.push.application.port.out.PushSubscriptionPort
 import com.klmin.eodiya.push.application.port.out.SendPushPort
 import com.klmin.eodiya.push.domain.PushMessage
@@ -23,7 +25,8 @@ class PushService(
     private val transaction: TransactionOperations,
     private val clock: Clock,
 ) : ManagePushUseCase,
-    NotifyMessageUseCase {
+    NotifyMessageUseCase,
+    RemindAppointmentUseCase {
 
     override fun getPublicKey(): String? = sendPushPort.publicKey
 
@@ -40,10 +43,22 @@ class PushService(
         subscriptionPort.removeExpired(now)
     }
 
-    override fun notify(command: NotifyMessageCommand) {
+    override fun notify(command: NotifyMessageCommand) = with(command) {
+        send(PushMessage(roomId, roomName, "$senderNickname: $preview"), recipientIds)
+    }
+
+    // 공유를 켜지는 않는다. 알림을 누르면 열리는 방에서 켤지 묻는다
+    override fun remind(command: RemindAppointmentCommand) = with(command) {
+        val left = Duration.between(clock.instant(), startsAt)
+        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place", validFor = left, topic = reminderTopic(roomId)), recipientIds)
+    }
+
+    // 만나기 직전에는 대화가 많다. 같은 방의 새 메시지 알림이 약속 알림을 덮지 않게 따로 둔다
+    private fun reminderTopic(roomId: UUID) = UUID.nameUUIDFromBytes("appointment:$roomId".toByteArray())
+
+    private fun send(push: PushMessage, recipientIds: List<UUID>) {
         if (sendPushPort.publicKey == null) return
-        val push = PushMessage(command.roomId, command.roomName, "${command.senderNickname}: ${command.preview}")
-        val sends = command.recipientIds
+        val sends = recipientIds
             .flatMap { subscriptionPort.findByMember(it, clock.instant()).entries }
             .distinctBy { it.value.endpoint }
             .map { (loginId, subscription) ->

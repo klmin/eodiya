@@ -38,6 +38,79 @@
         }
       }
     },
+    "/api/rooms/{roomId}/appointment" : {
+      "get" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomAppointmentResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "set",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetAppointmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/notifications" : {
       "put" : {
         "tags" : [ "room-controller" ],
@@ -315,7 +388,7 @@
     "/api/rooms/{id}" : {
       "get" : {
         "tags" : [ "room-controller" ],
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -433,7 +506,7 @@
     "/api/invitations/{code}" : {
       "get" : {
         "tags" : [ "invitation-controller" ],
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "code",
           "in" : "path",
@@ -552,6 +625,26 @@
           }
         },
         "required" : [ "seq" ]
+      },
+      "SetAppointmentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "place" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "timeZone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "place", "startsAt", "timeZone" ]
       },
       "MuteRoomRequest" : {
         "type" : "object",
@@ -738,6 +831,29 @@
           }
         },
         "required" : [ "deletedMessageCount", "messages" ]
+      },
+      "AppointmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "place" : {
+            "type" : "string",
+            "description" : "사람이 쓴 장소 이름"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "place", "startsAt" ]
+      },
+      "RoomAppointmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "appointment" : {
+            "$ref" : "#/components/schemas/AppointmentResponse",
+            "description" : "정한 약속이 없으면 없다"
+          }
+        }
       },
       "BlockedListResponse" : {
         "type" : "object",

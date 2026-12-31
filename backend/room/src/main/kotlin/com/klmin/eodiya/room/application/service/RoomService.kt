@@ -5,6 +5,7 @@ import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
 import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
+import com.klmin.eodiya.room.application.port.`in`.GetRoomAudienceUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.InvitationResult
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
@@ -19,6 +20,7 @@ import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.PresenceResult
 import com.klmin.eodiya.room.application.port.`in`.RefreshRoomsUseCase
+import com.klmin.eodiya.room.application.port.`in`.RoomAudienceResult
 import com.klmin.eodiya.room.application.port.`in`.RoomDetailResult
 import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
@@ -27,7 +29,9 @@ import com.klmin.eodiya.room.application.port.out.PublishRoomEventPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.room.domain.RoomClosed
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
@@ -43,6 +47,7 @@ class RoomService(
     private val getMembersUseCase: GetMembersUseCase,
     private val getBlocksUseCase: GetBlocksUseCase,
     private val events: PublishRoomEventPort,
+    private val localEvents: ApplicationEventPublisher,
     private val clock: Clock,
 ) : OpenRoomUseCase,
     GetRoomUseCase,
@@ -51,6 +56,7 @@ class RoomService(
     ManageRoomUseCase,
     MuteRoomUseCase,
     GetPresenceUseCase,
+    GetRoomAudienceUseCase,
     RefreshRoomsUseCase,
     MessageSequenceUseCase {
 
@@ -102,7 +108,7 @@ class RoomService(
     }
 
     private fun Room.removeLeaving(memberId: UUID) {
-        leave(memberId)?.let(saveRoomPort::update) ?: saveRoomPort.delete(this)
+        leave(memberId)?.let(saveRoomPort::update) ?: close(this)
         events.left(id, participants.filter { it.memberId == memberId })
         log.info("room left: id={}", id)
     }
@@ -111,9 +117,14 @@ class RoomService(
     override fun delete(roomId: UUID, requesterId: UUID) {
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
         room.requireOwner(requesterId)
-        saveRoomPort.delete(room)
+        close(room)
         events.left(roomId, room.participants)
         log.info("room deleted: id={}", roomId)
+    }
+
+    private fun close(room: Room) {
+        saveRoomPort.delete(room)
+        localEvents.publishEvent(RoomClosed(room.id))
     }
 
     @Transactional
@@ -156,6 +167,13 @@ class RoomService(
         return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.name, room.lastMessageSeq, room.deletedMessageCount)
     }
 
+    override fun getAudience(roomId: UUID): RoomAudienceResult {
+        val room = loadRoomPort.findById(roomId) ?: return RoomAudienceResult("", emptyList())
+        return RoomAudienceResult(room.name, room.audience())
+    }
+
+    private fun Room.audience(): List<UUID> = participants.map { it.memberId } - loadRoomPort.findMutedIds(id)
+
     @Transactional
     override fun refreshShared(memberId: UUID, otherId: UUID) = loadRoomPort.findIdsByMember(memberId).intersect(loadRoomPort.findIdsByMember(otherId).toSet()).forEach(events::visibilityChanged)
 
@@ -174,7 +192,7 @@ class RoomService(
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage()
         saveRoomPort.update(room)
         saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
-        return NextMessageResult(room.lastMessageSeq, room.name, room.participants.map { it.memberId } - memberId - loadRoomPort.findMutedIds(roomId))
+        return NextMessageResult(room.lastMessageSeq, room.name, room.audience() - memberId)
     }
 
     @Transactional

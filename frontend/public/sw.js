@@ -4,7 +4,7 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener("push", (event) => event.waitUntil(notify(event.data.json())));
 
-async function notify({ title, body, roomId }) {
+async function notify({ title, body, roomId, tag }) {
   const path = `/rooms/${roomId}`;
   const windows = await self.clients.matchAll({ type: "window" });
   // 그 방을 보고 있으면 화면에 이미 나온다
@@ -15,8 +15,8 @@ async function notify({ title, body, roomId }) {
   await self.registration.showNotification(title, {
     body,
     icon: "/icons/icon-192.png",
-    // 같은 방의 알림은 하나로 합치되, 새로 올 때마다 다시 알린다
-    tag: roomId,
+    // 같은 방의 메시지 알림은 하나로 합치되, 새로 올 때마다 다시 알린다
+    tag: tag ?? roomId,
     renotify: !seen,
     silent: seen,
     data: { path },

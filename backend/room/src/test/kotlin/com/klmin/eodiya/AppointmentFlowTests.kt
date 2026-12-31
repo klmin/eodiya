@@ -1,0 +1,239 @@
+package com.klmin.eodiya
+
+import com.klmin.eodiya.appointment.application.port.`in`.FollowAppointmentsUseCase
+import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
+import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.domain.Room
+import com.klmin.eodiya.testing.EventExamples
+import com.klmin.eodiya.testing.WalEvents
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request
+import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.sql.Timestamp
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+
+/** 스케줄러가 뒤에서 같이 돌 수 있어, 누가 알렸는지가 아니라 몇 번 알렸는지를 본다. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class)
+@Testcontainers(disabledWithoutDocker = true)
+class AppointmentFlowTests {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var jsonMapper: JsonMapper
+
+    @Autowired
+    private lateinit var jdbcClient: JdbcClient
+
+    @Autowired
+    private lateinit var clock: Clock
+
+    @Autowired
+    private lateinit var testMembers: TestMembers
+
+    @Autowired
+    private lateinit var openRoomUseCase: OpenRoomUseCase
+
+    @Autowired
+    private lateinit var joinRoomUseCase: JoinRoomUseCase
+
+    @Autowired
+    private lateinit var leaveRoomUseCase: LeaveRoomUseCase
+
+    @Autowired
+    private lateinit var manageRoomUseCase: ManageRoomUseCase
+
+    @Autowired
+    private lateinit var muteRoomUseCase: MuteRoomUseCase
+
+    @Autowired
+    private lateinit var readMessagesUseCase: ReadMessagesUseCase
+
+    @Autowired
+    private lateinit var followAppointmentsUseCase: FollowAppointmentsUseCase
+
+    private val owner by lazy { testMembers.signUp("방장") }
+    private val friend by lazy { testMembers.signUp("친구") }
+    private val room: Room by lazy { openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room.also { joinRoomUseCase.join(it.inviteCode.value, friend) } }
+    private lateinit var wal: WalEvents
+
+    @BeforeEach
+    fun openWal() {
+        wal = WalEvents(jdbcClient, "appointment_flow_tests")
+    }
+
+    @AfterEach
+    fun closeWal() = wal.close()
+
+    @Test
+    fun anyoneInTheRoomSetsChangesAndCancels() {
+        val startsAt = after(Duration.ofDays(1))
+        // 없으면 null 이 아니라 필드가 없다
+        assertThat(String(call(HttpMethod.GET, owner).second)).isEqualTo("{}")
+
+        repeat(2) { assertThat(set(owner, "강남역", startsAt)).isEqualTo(204) }
+        assertThat(appointment(friend)!!["place"].asString()).isEqualTo("강남역")
+        assertThat(Instant.parse(appointment(friend)!!["startsAt"].asString())).isEqualTo(startsAt)
+        assertThat(set(friend, "홍대입구역", startsAt)).isEqualTo(204)
+        repeat(2) { assertThat(call(HttpMethod.DELETE, owner).first).isEqualTo(204) }
+
+        assertThat(appointment(owner)).isNull()
+        // 달라진 것이 있을 때만 말한다
+        assertThat(messages()).satisfiesExactly(
+            { assertThat(it).startsWith("📅 약속을 정했어요: ").endsWith(", 강남역") },
+            { assertThat(it).startsWith("📅 약속을 바꿨어요: ").endsWith(", 홍대입구역") },
+            { assertThat(it).isEqualTo("📅 약속을 취소했어요.") },
+        )
+    }
+
+    @Test
+    fun outsidersNeitherSeeNorChangeIt() {
+        val startsAt = after(Duration.ofDays(1))
+        set(owner, "강남역", startsAt)
+        leaveRoomUseCase.leave(room.id, friend)
+
+        listOf(friend, testMembers.signUp()).forEach {
+            assertThat(call(HttpMethod.GET, it).first).isEqualTo(404)
+            assertThat(set(it, "다른 곳", startsAt)).isEqualTo(404)
+            assertThat(call(HttpMethod.DELETE, it).first).isEqualTo(404)
+        }
+        assertThat(appointment(owner)!!["place"].asString()).isEqualTo("강남역")
+    }
+
+    @Test
+    fun rejectsBadInput() {
+        assertThat(call(HttpMethod.PUT, owner, "{}").first).isEqualTo(400)
+        assertThat(call(HttpMethod.PUT, owner, """{"place":"강남역","startsAt":"내일","timeZone":"Asia/Seoul"}""").first).isEqualTo(400)
+        assertThat(set(owner, "강남역", after(Duration.ofMinutes(-1)))).isEqualTo(400)
+        assertThat(set(owner, "강남역", after(Duration.ofDays(1)), timeZone = "어디/거기")).isEqualTo(400)
+        assertThat(set(owner, "가".repeat(51), after(Duration.ofDays(1)))).isEqualTo(400)
+        assertThat(messages()).isEmpty()
+    }
+
+    // 여러 서버가 같이 찾아도 한 번만 알리고, 알림을 끈 사람은 뺀다
+    @Test
+    fun remindsOnceBeforeItStarts() {
+        val muted = testMembers.signUp()
+        joinRoomUseCase.join(room.inviteCode.value, muted)
+        muteRoomUseCase.setMuted(room.id, muted, true)
+        set(owner, "강남역 11번 출구", after(Duration.ofDays(1)))
+        remindAll()
+        assertThat(reminders()).isEmpty()
+
+        val soon = startAt(after(Duration.ofMinutes(20)))
+        Executors.newFixedThreadPool(4).use { pool -> pool.invokeAll(List(4) { Callable { remindAll() } }).forEach { it.get() } }
+
+        val sent = reminders().single()
+        assertThat(sent["recipientIds"].toList().map { it.asString() }).containsExactlyInAnyOrder("$owner", "$friend")
+        assertThat(sent).isEqualTo(jsonMapper.readTree(EventExamples.appointmentSoon(room.id, soon, sent["recipientIds"].toList().map { UUID.fromString(it.asString()) })))
+
+        // 시각을 바꾸면 새로 알린다
+        set(friend, "강남역 11번 출구", after(Duration.ofDays(2)))
+        startAt(after(Duration.ofMinutes(20)))
+        remindAll()
+        assertThat(reminders()).hasSize(1)
+    }
+
+    @Test
+    fun doesNotRemindWhatAlreadyStarted() {
+        set(owner, "강남역", after(Duration.ofDays(1)))
+        startAt(after(Duration.ofMinutes(-1)))
+
+        remindAll()
+
+        assertThat(reminders()).isEmpty()
+        // 만나는 동안에는 아직 보인다
+        assertThat(appointment(owner)).isNotNull()
+    }
+
+    // 지난 약속은 어디에 있었는지의 기록이 된다
+    @Test
+    fun forgetsWhatIsOver() {
+        set(owner, "강남역", after(Duration.ofDays(1)))
+        startAt(after(Duration.ofHours(-3)))
+        assertThat(appointment(owner)).isNull()
+
+        followAppointmentsUseCase.forgetOver()
+
+        assertThat(stored()).isZero()
+    }
+
+    @Test
+    fun disappearsWithTheRoom() {
+        set(owner, "강남역", after(Duration.ofDays(1)))
+        assertThat(stored()).isEqualTo(1)
+        manageRoomUseCase.delete(room.id, owner)
+        assertThat(stored()).isZero()
+
+        val alone = openRoomUseCase.open(OpenRoomCommand(owner, "혼자")).room
+        set(owner, "강남역", after(Duration.ofDays(1)), alone.id)
+        leaveRoomUseCase.leave(alone.id, owner)
+        assertThat(stored(alone.id)).isZero()
+    }
+
+    private fun after(duration: Duration): Instant = (clock.instant() + duration).truncatedTo(ChronoUnit.SECONDS)
+
+    /** 시간이 흐른 것처럼 시작을 당긴다. */
+    private fun startAt(startsAt: Instant): Instant {
+        jdbcClient.sql("update appointments set starts_at = ? where room_id = ?").param(Timestamp.from(startsAt)).param(room.id).update()
+        return startsAt
+    }
+
+    private fun remindAll() {
+        do {
+            val more = followAppointmentsUseCase.remindNext()
+        } while (more)
+    }
+
+    private fun reminders(): List<JsonNode> = wal.take("appointment-soon.v1").filter { it["roomId"].asString() == room.id.toString() }
+
+    private fun stored(roomId: UUID = room.id) = jdbcClient.sql("select count(*) from appointments where room_id = ?").param(roomId).query(Int::class.java).single()
+
+    private fun messages() = readMessagesUseCase.list(ListMessagesQuery(room.id, owner, MessageCursor.Before(null), 50)).messages.map { it.message.text }
+
+    private fun appointment(member: UUID): JsonNode? = call(HttpMethod.GET, member).let { (status, body) ->
+        assertThat(status).isEqualTo(200)
+        jsonMapper.readTree(body)["appointment"]
+    }
+
+    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul"): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone"}""", roomId).first
+
+    private fun call(method: HttpMethod, member: UUID, json: String? = null, roomId: UUID = room.id): Pair<Int, ByteArray> = mockMvc.request(method, "/api/rooms/$roomId/appointment") {
+        with(authentication(UsernamePasswordAuthenticationToken.authenticated(member, null, emptyList())))
+        json?.let {
+            contentType = MediaType.APPLICATION_JSON
+            content = it
+        }
+    }.andReturn().response.let { it.status to it.contentAsByteArray }
+}

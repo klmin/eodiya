@@ -21,14 +21,14 @@ internal class WebPushAdapter(
 
     override fun send(subscription: PushSubscription, message: PushMessage): Boolean = try {
         val endpoint = URI(subscription.endpoint)
-        val payload = jsonMapper.writeValueAsBytes(mapOf("title" to message.title, "body" to message.body, "roomId" to message.roomId))
+        val payload = jsonMapper.writeValueAsBytes(mapOf("title" to message.title, "body" to message.body, "roomId" to message.roomId, "tag" to message.topic))
         restClient.post().uri(endpoint)
             .header(HttpHeaders.AUTHORIZATION, signer.authorizationFor(endpoint))
             .header(HttpHeaders.CONTENT_ENCODING, "aes128gcm")
-            .header("TTL", TTL_SECONDS.toString())
+            .header("TTL", message.validFor.toSeconds().toString())
             .header("Urgency", "high")
-            // 기기가 꺼져 있는 동안 쌓인 같은 방의 알림은 마지막 것만 남긴다. 32자까지 쓸 수 있다
-            .header("Topic", message.roomId.toString().replace("-", ""))
+            // 기기가 꺼져 있는 동안 쌓인 같은 주제의 알림은 마지막 것만 남긴다. 32자까지 쓸 수 있다
+            .header("Topic", message.topic.toString().replace("-", ""))
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .body(WebPushEncryption.encrypt(payload, subscription.p256dh.fromBase64Url(), subscription.auth.fromBase64Url()))
             .retrieve()
@@ -46,7 +46,6 @@ internal class WebPushAdapter(
 
     private companion object {
         private val log = LoggerFactory.getLogger(WebPushAdapter::class.java)
-        const val TTL_SECONDS = 24 * 60 * 60
         val GONE = setOf(404, 410)
     }
 }

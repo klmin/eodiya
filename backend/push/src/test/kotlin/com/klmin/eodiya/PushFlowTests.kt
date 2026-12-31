@@ -26,7 +26,9 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
@@ -64,6 +66,9 @@ class PushFlowTests {
     private lateinit var fakePush: FakePush
 
     @Autowired
+    private lateinit var clock: Clock
+
+    @Autowired
     private lateinit var mockMvc: MockMvc
 
     @Autowired
@@ -99,6 +104,22 @@ class PushFlowTests {
         unsubscribe(laptop)
         messageSent(member, "하나만")
         assertThat(fakePush.next()).isEqualTo("phone" to PushMessage(roomId, "가족", "방장: 하나만"))
+    }
+
+    @Test
+    fun remindsOfAnAppointmentUnlessItStarted() {
+        subscribe(phone, "phone")
+        fun soon(startsAt: Instant) = publish("eodiya.appointment", "appointment-soon.v1", EventExamples.appointmentSoon(roomId, startsAt, listOf(member)))
+
+        soon(Instant.EPOCH)
+        soon(Instant.now(clock) + Duration.ofMinutes(20))
+
+        val (_, push) = fakePush.next()!!
+        assertThat(push.title to push.body).isEqualTo("가족" to "📅 곧 약속이에요: 강남역 11번 출구")
+        // 꺼져 있던 기기에 시작한 뒤에 뜨지 않고, 새 메시지 알림에 덮이지 않는다
+        assertThat(push.validFor).isBetween(Duration.ofMinutes(15), Duration.ofMinutes(20))
+        assertThat(push.topic).isNotEqualTo(roomId)
+        assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
     }
 
     @Test
