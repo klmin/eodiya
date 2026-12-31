@@ -99,6 +99,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/room
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       PHOTO_BUCKET: ${PHOTO_BUCKET:?}
+      REPORT_EMAIL: ${REPORT_EMAIL:-}
     depends_on:
       # 회원 이벤트의 토픽은 보내는 쪽(member)이 만든다
       member: {condition: service_healthy}

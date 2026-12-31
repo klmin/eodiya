@@ -9,12 +9,14 @@ dependencies {
     // 횟수 제한
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
-    // 사진. HTTP 클라이언트는 JDK 의 것 하나만 쓴다
+    // 사진과 신고 메일. HTTP 클라이언트는 JDK 의 것 하나만 쓴다
     implementation(platform("software.amazon.awssdk:bom:2.61.8"))
-    implementation("software.amazon.awssdk:s3") {
-        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
-        exclude(group = "software.amazon.awssdk", module = "apache-client")
-        exclude(group = "software.amazon.awssdk", module = "apache5-client")
+    listOf("s3", "sesv2").forEach {
+        implementation("software.amazon.awssdk:$it") {
+            exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+            exclude(group = "software.amazon.awssdk", module = "apache-client")
+            exclude(group = "software.amazon.awssdk", module = "apache5-client")
+        }
     }
     implementation("software.amazon.awssdk:url-connection-client")
 

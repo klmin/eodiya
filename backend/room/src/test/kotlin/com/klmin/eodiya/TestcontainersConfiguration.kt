@@ -37,6 +37,12 @@ class TestcontainersConfiguration {
     @Bean
     fun photoEndpoint(s3Container: GenericContainer<*>) = DynamicPropertyRegistrar { it.add("PHOTO_ENDPOINT") { "http://${s3Container.host}:${s3Container.getMappedPort(9090)}" } }
 
+    @Bean
+    fun mailpitContainer(): GenericContainer<*> = GenericContainer(DockerImageName.parse("axllent/mailpit:v1.35")).withExposedPorts(8025).waitingFor(Wait.forHttp("/readyz").forPort(8025))
+
+    @Bean
+    fun mailpitUrl(mailpitContainer: GenericContainer<*>) = DynamicPropertyRegistrar { it.add("MAILPIT_URL") { "http://${mailpitContainer.host}:${mailpitContainer.getMappedPort(8025)}" } }
+
     @Bean(destroyMethod = "stop")
     fun fakeMembers() = FakeMemberService()
 

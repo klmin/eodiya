@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/features/location/use-now";
+import { ReportForm } from "@/features/report/report-form";
 import type { ActionState } from "@/lib/action-state";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
@@ -306,6 +307,7 @@ function MessageItem({
   const { replyTo } = message;
   // 쓰는 사이에 고칠 수 있는 시간이 지나도 쓴 글은 남긴다. 저장은 서버가 거절한다
   const [save, setSave] = useState<typeof onEdit>(null);
+  const [reporting, setReporting] = useState(false);
   const item = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!spot) return;
@@ -365,6 +367,11 @@ function MessageItem({
               공지
             </button>
           )}
+          {!isMine && !reporting && (
+            <button type="button" className={ACTION_STYLE} onClick={() => setReporting(true)}>
+              신고
+            </button>
+          )}
           {onEdit && !save && (
             <button type="button" className={ACTION_STYLE} onClick={() => setSave(() => onEdit)}>
               고치기
@@ -379,6 +386,14 @@ function MessageItem({
       )}
       {!notice && (
         <MessageReactions reactions={message.reactions ?? []} busy={reacting} onReact={onReact} />
+      )}
+      {reporting && !notice && (
+        <ReportForm
+          roomId={roomId}
+          target={{ seq: message.seq }}
+          nickname={message.senderNickname}
+          onClose={() => setReporting(false)}
+        />
       )}
     </li>
   );

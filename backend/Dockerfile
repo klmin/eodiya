@@ -26,6 +26,8 @@ ENV SSO_ISSUER="" SSO_CLIENT_KEY="" SITE_URL=""
 ENV INTERNAL_API_KEY=""
 # room 이 사진을 둘 버킷. 정하지 않으면 사진 보내기만 꺼진다 (기본값은 로컬 전용)
 ENV PHOTO_BUCKET="" PHOTO_ENDPOINT=""
+# room 이 신고를 메일로 보낼 주소. 정하지 않으면 신고만 꺼진다 (기본값은 로컬 전용)
+ENV REPORT_EMAIL="" MAILPIT_URL=""
 ENV OTEL_SERVICE_NAME=${SERVICE}
 USER app
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-javaagent:/app/otel/opentelemetry-javaagent.jar", "-Dotel.javaagent.configuration-file=/app/otel/otel-agent.properties", "org.springframework.boot.loader.launch.JarLauncher"]

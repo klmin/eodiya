@@ -15,6 +15,10 @@ Parameters:
     Type: Number
     Default: 40
     MinValue: 30
+  ReportEmail:
+    Type: String
+    Description: Address that receives member reports. SES sends a confirmation link to it.
+    AllowedPattern: "^[^@\\s'<>]+@[^@\\s'<>]+$"
   CreateGitHubOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
@@ -169,6 +173,12 @@ Resources:
         LifecyclePolicyText: >-
           {"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":60},"action":{"type":"expire"}}]}
 
+  # 신고 메일을 보내고 받는 주소. 자기에게 보내므로 SES 샌드박스를 벗어나지 않아도 된다
+  ReportIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref ReportEmail
+
   ServerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -200,6 +210,9 @@ Resources:
                 Action: s3:GetObject
                 Resource: [!Sub "${OpsBucket.Arn}/deploy/*", !Sub "${OpsBucket.Arn}/backup/*"]
               - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${OpsBucket.Arn}/backup/*"}
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${ReportEmail}
 
   ServerProfile:
     Type: AWS::IAM::InstanceProfile

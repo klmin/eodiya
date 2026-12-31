@@ -651,6 +651,44 @@
         }
       }
     },
+    "/api/rooms/{roomId}/participants/{participantId}/report" : {
+      "post" : {
+        "tags" : [ "report-controller" ],
+        "operationId" : "reportParticipant",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "participantId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages" : {
       "get" : {
         "tags" : [ "chat-controller" ],
@@ -736,6 +774,44 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/messages/{seq}/report" : {
+      "post" : {
+        "tags" : [ "report-controller" ],
+        "operationId" : "reportMessage",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -1441,6 +1517,22 @@
           }
         },
         "required" : [ "options", "question" ]
+      },
+      "ReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "ABUSE", "STALKING", "SEXUAL", "SPAM", "OTHER" ]
+          },
+          "detail" : {
+            "type" : [ "string", "null" ],
+            "description" : "OTHER 면 꼭 있어야 한다",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "SendMessageRequest" : {
         "type" : "object",
