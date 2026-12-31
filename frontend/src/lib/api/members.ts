@@ -4,6 +4,7 @@ import type { components } from "./schema/member";
 export type Me = components["schemas"]["MemberResponse"];
 export type SignUpInput = components["schemas"]["SignUpRequest"];
 export type ResetPasswordInput = components["schemas"]["ResetPasswordRequest"];
+export type ChangePasswordInput = components["schemas"]["ChangePasswordRequest"];
 export type EmailCodePurpose = components["schemas"]["EmailCodeRequest"]["purpose"];
 export type LoginInput = components["schemas"]["LoginRequest"];
 
@@ -41,6 +42,15 @@ export function login(input: LoginInput): Promise<Me> {
 
 export function rename(nickname: string): Promise<Me> {
   return request<Me>("/api/me/nickname", { method: "PUT", body: JSON.stringify({ nickname }) });
+}
+
+/** 지금 기기만 남기고 모두 로그아웃된다. */
+export function changePassword(input: ChangePasswordInput): Promise<void> {
+  return request<void>("/api/me/password", { method: "PUT", body: JSON.stringify(input) });
+}
+
+export function logoutOthers(): Promise<void> {
+  return request<void>("/api/me/other-sessions", { method: "DELETE" });
 }
 
 export function withdraw(password: string): Promise<void> {
