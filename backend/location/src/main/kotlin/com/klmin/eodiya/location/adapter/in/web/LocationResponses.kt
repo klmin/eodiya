@@ -35,6 +35,7 @@ data class LiveRoomResponse(
     @field:Schema(types = ["string", "null"], format = "uuid") val ownerId: UUID?,
     @field:Schema(requiredMode = REQUIRED, description = "방의 마지막 메시지 번호. 없으면 0") val latestMessageSeq: Long,
     @field:Schema(requiredMode = REQUIRED, description = "방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다") val deletedMessageCount: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "방에서 반응이 바뀐 횟수. 늘어나면 읽어 둔 대화를 다시 읽는다") val reactionChangeCount: Long,
     @field:Schema(requiredMode = REQUIRED, description = "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다") val reads: List<ReadResponse>,
     @field:Schema(requiredMode = REQUIRED) val participants: List<LiveParticipantResponse>,
 ) {
@@ -46,6 +47,7 @@ data class LiveRoomResponse(
             view.state.ownerId,
             view.state.latestMessageSeq,
             view.state.deletedMessageCount,
+            view.state.reactionChangeCount,
             view.state.reads.map { ReadResponse(it.after, it.upTo) }.sortedWith(compareBy(ReadResponse::upTo, ReadResponse::after)),
             view.participants.map { LiveParticipantResponse(it.memberId, it.sharing, it.location?.let(LocationResponse::from), it.blocked) },
         )

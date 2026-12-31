@@ -3,9 +3,11 @@ package com.klmin.eodiya.chat.adapter.`in`.web
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
+import com.klmin.eodiya.chat.application.port.`in`.ReactionResult
 import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.domain.ChatMessage
+import com.klmin.eodiya.chat.domain.Reaction
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
 import jakarta.validation.constraints.NotBlank
@@ -42,6 +44,7 @@ data class MessageResponse(
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다")
     val replyTo: RepliedMessageResponse?,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 것은 빠진다") val reactions: List<ReactionResponse>,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다")
     val requestId: UUID?,
@@ -60,11 +63,27 @@ data class MessageResponse(
                 photoId != null && !result.blocked,
                 sentAt,
                 result.replyTo?.takeUnless { result.blocked }?.let(RepliedMessageResponse::from),
+                if (result.hidden) emptyList() else result.reactions.map(ReactionResponse::from),
                 requestId,
             )
         }
     }
 }
+
+data class ReactionResponse(
+    @field:Schema(requiredMode = REQUIRED) val reaction: Reaction,
+    @field:Schema(requiredMode = REQUIRED, description = "이 반응을 한 사람들") val nicknames: List<String>,
+    @field:Schema(requiredMode = REQUIRED, description = "나도 했는지") val mine: Boolean,
+) {
+    companion object {
+        fun from(result: ReactionResult) = with(result) { ReactionResponse(reaction, nicknames, mine) }
+    }
+}
+
+data class ReactRequest(
+    @field:NotNull
+    val reaction: Reaction?,
+)
 
 data class RepliedMessageResponse(
     @field:Schema(requiredMode = REQUIRED) val seq: Long,
@@ -86,9 +105,10 @@ data class MessageListResponse(
     @field:Schema(requiredMode = REQUIRED, description = "오래된 것부터") val messages: List<MessageResponse>,
     @field:Schema(types = ["integer", "null"], format = "int64", description = "같은 방향으로 더 있으면 다음에 넘길 값") val nextCursor: Long?,
     @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다") val deletedMessageCount: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 반응이 바뀐 횟수. deletedMessageCount 처럼 쓴다") val reactionChangeCount: Long,
 ) {
     companion object {
-        fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor, result.deletedMessageCount)
+        fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor, result.deletedMessageCount, result.reactionChangeCount)
     }
 }
 

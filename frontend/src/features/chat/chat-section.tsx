@@ -4,12 +4,19 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
-import { deleteMessage, type Message, photoUrl } from "@/lib/api/messages";
+import {
+  deleteMessage,
+  type Message,
+  photoUrl,
+  type ReactionType,
+  setReaction,
+} from "@/lib/api/messages";
 
 import { hiddenNotice } from "./hidden-notice";
 import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
+import { MessageReactions } from "./message-reactions";
 import { MessageSearch } from "./message-search";
 import { NoticeBar } from "./notice-bar";
 import { PhotoForm } from "./photo-form";
@@ -81,8 +88,7 @@ export function ChatSection({
 
   useEffect(() => {
     // 번호가 그대로여도 부른다. 앞에서 읽기에 실패했으면 다음 소식에서 다시 읽는다
-    for (const each of [latest, past])
-      void each?.sync(live?.latestMessageSeq, live?.deletedMessageCount);
+    for (const each of [latest, past]) void each?.sync(live?.latestMessageSeq, live ?? {});
   }, [latest, past, live]);
 
   const { notice: pinned, change: changeNotice } = useNotice(roomId, live);
@@ -95,6 +101,13 @@ export function ChatSection({
     onSuccess: (_, seq) => {
       [latest, past].forEach((each) => each?.erase(seq));
       setErasedSeq(seq);
+    },
+  });
+
+  const react = useMutation({
+    mutationFn: ({ seq, type }: { seq: number; type: ReactionType | null }) => {
+      const response = setReaction(roomId, seq, type);
+      return Promise.all([latest, past].map((each) => each?.show(response)));
     },
   });
 
@@ -168,8 +181,10 @@ export function ChatSection({
                   message.senderId === myId ? readLabel(message.seq, live?.reads ?? []) : null
                 }
                 deleting={remove.isPending}
+                reacting={react.isPending}
                 spot={spot?.feed === feed && spot.seq === message.seq ? spot : null}
                 onOpen={openMessage}
+                onReact={(type) => react.mutate({ seq: message.seq, type })}
                 onReply={() => setReply({ message, deletedMessageCount })}
                 onPin={
                   message.seq === notice?.seq
@@ -207,6 +222,11 @@ export function ChatSection({
           {errorMessage(changeNotice.error, "공지를 바꾸지 못했습니다. 다시 시도해 주세요.")}
         </p>
       )}
+      {react.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(react.error, "반응하지 못했습니다. 다시 시도해 주세요.")}
+        </p>
+      )}
       {remove.isError && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(remove.error, "지우지 못했습니다. 다시 시도해 주세요.")}
@@ -234,8 +254,10 @@ function MessageItem({
   isMine,
   readLabel,
   deleting,
+  reacting,
   spot,
   onOpen,
+  onReact,
   onReply,
   onPin,
   onDelete,
@@ -245,9 +267,11 @@ function MessageItem({
   isMine: boolean;
   readLabel: string | null;
   deleting: boolean;
+  reacting: boolean;
   /** 있으면 이 메시지가 보이게 옮겨 간다 */
   spot: Spot | null;
   onOpen: (seq: number) => void;
+  onReact: (type: ReactionType | null) => void;
   onReply: () => void;
   /** 이미 걸려 있으면 null */
   onPin: (() => void) | null;
@@ -317,6 +341,9 @@ function MessageItem({
             </button>
           )}
         </div>
+      )}
+      {!notice && (
+        <MessageReactions reactions={message.reactions ?? []} busy={reacting} onReact={onReact} />
       )}
     </li>
   );

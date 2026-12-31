@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/rooms/{roomId}/messages/{seq}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["react"];
+        post?: never;
+        delete: operations["removeReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages/{seq}/notice": {
         parameters: {
             query?: never;
@@ -344,6 +360,56 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReactRequest: {
+            /** @enum {string} */
+            reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
+        };
+        MessageResponse: {
+            /**
+             * Format: int64
+             * @description 방 안에서의 순서
+             */
+            seq: number;
+            /** Format: uuid */
+            senderId: string;
+            senderNickname: string;
+            text: string;
+            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
+            blocked: boolean;
+            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
+            deleted: boolean;
+            /** @description 사진을 보낸 메시지. 사진은 따로 받는다 */
+            photo: boolean;
+            /** Format: date-time */
+            sentAt: string;
+            /** @description 답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다 */
+            replyTo?: components["schemas"]["RepliedMessageResponse"];
+            /** @description 내가 차단한 사람의 것은 빠진다 */
+            reactions: components["schemas"]["ReactionResponse"][];
+            /**
+             * Format: uuid
+             * @description 보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다
+             */
+            requestId?: string;
+        };
+        ReactionResponse: {
+            /** @enum {string} */
+            reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
+            /** @description 이 반응을 한 사람들 */
+            nicknames: string[];
+            /** @description 나도 했는지 */
+            mine: boolean;
+        };
+        RepliedMessageResponse: {
+            /** Format: int64 */
+            seq: number;
+            senderNickname: string;
+            text: string;
+            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
+            blocked: boolean;
+            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
+            deleted: boolean;
+        };
         MarkReadRequest: {
             /** Format: int64 */
             seq: number;
@@ -388,42 +454,6 @@ export interface components {
         OpenRoomRequest: {
             name: string;
         };
-        MessageResponse: {
-            /**
-             * Format: int64
-             * @description 방 안에서의 순서
-             */
-            seq: number;
-            /** Format: uuid */
-            senderId: string;
-            senderNickname: string;
-            text: string;
-            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
-            blocked: boolean;
-            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
-            deleted: boolean;
-            /** @description 사진을 보낸 메시지. 사진은 따로 받는다 */
-            photo: boolean;
-            /** Format: date-time */
-            sentAt: string;
-            /** @description 답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다 */
-            replyTo?: components["schemas"]["RepliedMessageResponse"];
-            /**
-             * Format: uuid
-             * @description 보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다
-             */
-            requestId?: string;
-        };
-        RepliedMessageResponse: {
-            /** Format: int64 */
-            seq: number;
-            senderNickname: string;
-            text: string;
-            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
-            blocked: boolean;
-            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
-            deleted: boolean;
-        };
         SendMessageRequest: {
             text: string;
             /**
@@ -458,6 +488,11 @@ export interface components {
              * @description 이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다
              */
             deletedMessageCount: number;
+            /**
+             * Format: int64
+             * @description 이 답에 반영된, 방에서 반응이 바뀐 횟수. deletedMessageCount 처럼 쓴다
+             */
+            reactionChangeCount: number;
         };
         RenameRoomRequest: {
             name: string;
@@ -528,6 +563,56 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    react: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    removeReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
     pinNotice: {
         parameters: {
             query?: never;

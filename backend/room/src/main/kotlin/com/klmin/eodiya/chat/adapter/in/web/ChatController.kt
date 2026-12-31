@@ -3,6 +3,7 @@ package com.klmin.eodiya.chat.adapter.`in`.web
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
+import com.klmin.eodiya.chat.application.port.`in`.ReactUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.common.error.DomainValidationException
@@ -30,6 +31,7 @@ class ChatController(
     private val sendMessageUseCase: SendMessageUseCase,
     private val readMessagesUseCase: ReadMessagesUseCase,
     private val deleteMessageUseCase: DeleteMessageUseCase,
+    private val reactUseCase: ReactUseCase,
 ) {
 
     @RateLimited("send-message", limit = 60, periodSeconds = 60)
@@ -71,6 +73,15 @@ class ChatController(
     fun deleteMessage(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long) {
         deleteMessageUseCase.delete(roomId, seq, memberId)
     }
+
+    /** 메시지마다 하나다. 다른 것을 하면 바뀐다. 알림은 가지 않는다. */
+    @RateLimited("react", limit = 60, periodSeconds = 60)
+    @PutMapping("/{seq}/reaction")
+    fun react(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long, @Valid @RequestBody request: ReactRequest): MessageResponse = MessageResponse.from(reactUseCase.react(roomId, seq, memberId, request.reaction!!))
+
+    @RateLimited("react", limit = 60, periodSeconds = 60)
+    @DeleteMapping("/{seq}/reaction")
+    fun removeReaction(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long): MessageResponse = MessageResponse.from(reactUseCase.react(roomId, seq, memberId, null))
 
     /** 안 읽은 수를 세는 기준. 앞 번호를 보내도 되돌아가지 않는다. */
     @PutMapping("/read")

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.UUID
 
-/** 형식은 events/message-sent.v1.json, events/message-deleted.v1.json, events/messages-read.v1.json */
+/** 형식은 events/message-sent.v1.json, events/message-deleted.v1.json, events/reactions-changed.v1.json, events/messages-read.v1.json */
 @Component
 internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessagePort {
 
@@ -20,6 +20,8 @@ internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessageP
     }
 
     override fun publishDeleted(message: ChatMessage) = outbox.append(CHANNEL, message.roomId, "message-deleted.v1", MessageDeletedEvent(message.roomId, message.seq))
+
+    override fun publishReactionsChanged(roomId: UUID) = outbox.append(CHANNEL, roomId, "reactions-changed.v1", ReactionsChangedEvent(roomId))
 
     // 누가 어디까지 읽었는지는 싣지 않는다. 받는 쪽이 지금의 값을 묻는다
     override fun publishRead(roomId: UUID) = outbox.append(CHANNEL, roomId, "messages-read.v1", MessagesReadEvent(roomId))
@@ -40,6 +42,8 @@ internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessageP
     }
 
     private data class MessageDeletedEvent(val roomId: UUID, val seq: Long)
+
+    private data class ReactionsChangedEvent(val roomId: UUID)
 
     private data class MessagesReadEvent(val roomId: UUID)
 

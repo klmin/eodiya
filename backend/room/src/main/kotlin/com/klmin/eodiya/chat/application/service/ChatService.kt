@@ -7,6 +7,7 @@ import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
+import com.klmin.eodiya.chat.application.port.`in`.ReactionResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
@@ -15,6 +16,7 @@ import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
 import com.klmin.eodiya.chat.application.port.out.NoticePort
 import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
+import com.klmin.eodiya.chat.application.port.out.ReactionPort
 import com.klmin.eodiya.chat.domain.ChatMessage
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.UnavailableException
@@ -37,6 +39,7 @@ class ChatService(
     private val publishMessagePort: PublishMessagePort,
     private val photoTrashPort: PhotoTrashPort,
     private val noticePort: NoticePort,
+    private val reactionPort: ReactionPort,
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
@@ -76,6 +79,7 @@ class ChatService(
         if (deleted === message) return
         chatMessagePort.update(deleted)
         noticePort.delete(roomId, seq)
+        reactionPort.deleteAll(roomId, seq)
         message.photoId?.let { photoTrashPort.put(it, clock.instant()) }
         messageSequenceUseCase.countDeleted(roomId)
         publishMessagePort.publishDeleted(deleted)
@@ -84,14 +88,14 @@ class ChatService(
     // 참여자인지 본 뒤에 나갔다면, 그 뒤의 메시지는 읽히지 않아야 한다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(query: ListMessagesQuery): MessageListResult = with(query) {
-        val (joinedSeq, deletedMessageCount) = messageSequenceUseCase.getRange(roomId, memberId)
+        val (joinedSeq, deletedMessageCount, reactionChangeCount) = messageSequenceUseCase.getRange(roomId, memberId)
         // 한 개 더 읽어서 다음 페이지가 있는지 본다
         val found = when (cursor) {
             is MessageCursor.Before -> chatMessagePort.findBefore(roomId, cursor.seq, joinedSeq, size + 1)
             is MessageCursor.After -> chatMessagePort.findAfter(roomId, maxOf(cursor.seq, joinedSeq), size + 1)
         }
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.withReplies(roomId, memberId, joinedSeq), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
+        MessageListResult(page.sortedBy { it.seq }.withReplies(roomId, memberId, joinedSeq), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -105,10 +109,10 @@ class ChatService(
     override fun search(query: SearchMessagesQuery): MessageListResult = with(query) {
         // PostgreSQL 은 NUL 문자를 받지 못한다
         val term = text.replace("\u0000", "").trim().ifEmpty { throw DomainValidationException("찾을 말을 입력해 주세요.") }
-        val (joinedSeq, deletedMessageCount) = messageSequenceUseCase.getRange(roomId, memberId)
+        val (joinedSeq, deletedMessageCount, reactionChangeCount) = messageSequenceUseCase.getRange(roomId, memberId)
         val found = chatMessagePort.search(roomId, term, getBlocksUseCase.getBlockedBy(memberId), before, joinedSeq, size + 1)
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
+        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
     }
 
     @Transactional
@@ -125,11 +129,18 @@ class ChatService(
         return map { message -> shown.getValue(message.seq).copy(replyTo = message.replyToSeq?.let(shown::get)) }
     }
 
-    // 방을 나간 사람의 메시지도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
+    // 방을 나간 사람의 메시지와 반응도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
     private fun List<ChatMessage>.shownTo(viewerId: UUID): List<MessageResult> {
-        val senderIds = map { it.senderId }.toSet()
-        val nicknames = getMembersUseCase.getNicknames(senderIds)
-        val blockedIds = getBlocksUseCase.getBlockedBy(viewerId, senderIds)
-        return map { MessageResult(it, nicknames.getValue(it.senderId), it.senderId in blockedIds) }
+        if (isEmpty()) return emptyList()
+        val reactions = reactionPort.findAll(first().roomId, map { it.seq })
+        val memberIds = map { it.senderId }.toSet() + reactions.values.flatMap { it.keys }
+        val nicknames = getMembersUseCase.getNicknames(memberIds)
+        val blockedIds = getBlocksUseCase.getBlockedBy(viewerId, memberIds)
+        return map { message ->
+            // 차단한 사람의 반응은 있다는 것도 보이지 않는다
+            val shown = reactions[message.seq].orEmpty().filterKeys { it !in blockedIds }.entries.groupBy({ it.value }, { it.key })
+            val results = shown.toSortedMap().map { (reaction, ids) -> ReactionResult(reaction, ids.map(nicknames::getValue).sorted(), viewerId in ids) }
+            MessageResult(message, nicknames.getValue(message.senderId), message.senderId in blockedIds, reactions = results)
+        }
     }
 }

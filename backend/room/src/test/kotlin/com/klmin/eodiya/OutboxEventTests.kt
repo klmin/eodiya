@@ -1,9 +1,11 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
+import com.klmin.eodiya.chat.application.port.`in`.ReactUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
+import com.klmin.eodiya.chat.domain.Reaction
 import com.klmin.eodiya.common.outbox.Outbox
 import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
@@ -74,6 +76,9 @@ class OutboxEventTests {
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
     @Autowired
+    private lateinit var reactUseCase: ReactUseCase
+
+    @Autowired
     private lateinit var deleteMessageUseCase: DeleteMessageUseCase
 
     private lateinit var wal: WalEvents
@@ -119,6 +124,18 @@ class OutboxEventTests {
         repeat(2) { deleteMessageUseCase.delete(room.id, 1, owner) }
 
         assertThat(wal.take("message-deleted.v1")).containsExactly(jsonMapper.readTree(EventExamples.messageDeleted(room.id, seq = 1)))
+    }
+
+    @Test
+    fun announcesReactingOnlyWhenItChanged() {
+        val owner = testMembers.signUp("방장")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "어디야?"))
+
+        listOf(Reaction.OK, Reaction.OK, null, null).forEach { reactUseCase.react(room.id, 1, owner, it) }
+
+        val expected = jsonMapper.readTree(EventExamples.reactionsChanged(room.id))
+        assertThat(wal.take("reactions-changed.v1")).containsExactly(expected, expected)
     }
 
     @Test

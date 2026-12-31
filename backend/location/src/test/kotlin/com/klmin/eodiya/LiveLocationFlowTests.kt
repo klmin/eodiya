@@ -391,6 +391,18 @@ class LiveLocationFlowTests {
     }
 
     @Test
+    fun reactingReachesOpenScreens() {
+        val (_, friend, roomId) = roomOfTwo()
+        val socket = friend.connect(roomId)
+        socket.await { it["reactionChangeCount"].asLong() == 0L }
+
+        roomService.rooms.getValue(UUID.fromString(roomId)).reactionChangeCount.incrementAndGet()
+        publish("eodiya.chat", "reactions-changed.v1", EventExamples.reactionsChanged(UUID.fromString(roomId)))
+
+        socket.await { it["reactionChangeCount"].asLong() == 1L }
+    }
+
+    @Test
     fun handingOverReachesOpenScreens() {
         val (_, friend, roomId) = roomOfTwo()
         val socket = friend.connect(roomId)

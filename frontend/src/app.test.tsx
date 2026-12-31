@@ -844,6 +844,44 @@ describe("대화", () => {
     await vi.waitFor(() => expect(bar()).toBeNull());
   });
 
+  it("반응을 골라 바로 보고, 다시 누르면 거두고, 다른 사람의 반응도 새로 읽는다", async () => {
+    const original = message(1, FRIEND, "7시에 봐요");
+    const withReaction = (nicknames: string[], mine: boolean) => ({
+      ...original,
+      reactions: nicknames.length ? [{ reaction: "OK", nicknames, mine }] : [],
+    });
+    let current = withReaction([], false);
+    const respond = (next: typeof current) => () => Response.json((current = next));
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [current] }),
+      [`GET ${MESSAGES}?before=2`]: () => Response.json({ messages: [current] }),
+      [`PUT ${MESSAGES}/1/reaction`]: respond(withReaction(["민"], true)),
+      [`DELETE ${MESSAGES}/1/reaction`]: respond(withReaction([], false)),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await userEvent.click(await screen.findByRole("button", { name: "반응" }));
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+
+    const mine = await screen.findByRole("button", { name: "확인: 민", pressed: true });
+    expect(bodies(fetchMock, "PUT")).toContainEqual({ reaction: "OK" });
+    expect(screen.queryByRole("button", { name: "하트" })).toBeNull();
+    await userEvent.click(mine);
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: /^확인/ })).toBeNull());
+
+    current = withReaction(["친구"], false);
+    FakeSocket.last.push({
+      sharing: false,
+      latestMessageSeq: 1,
+      reactionChangeCount: 3,
+      participants: [],
+    });
+    expect(
+      await screen.findByRole("button", { name: "확인: 친구", pressed: false }),
+    ).toHaveTextContent("👌 1");
+  });
+
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
     stubApi({
       ...loggedIn,

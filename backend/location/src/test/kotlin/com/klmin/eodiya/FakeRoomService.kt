@@ -21,6 +21,7 @@ class FakeRoomService {
         val blocks = CopyOnWriteArrayList<Pair<UUID, UUID>>()
         val messages = CopyOnWriteArrayList<String>()
         val deletedMessageCount = AtomicLong()
+        val reactionChangeCount = AtomicLong()
 
         /** 비우면 읽은 곳을 모르는 예전 room 처럼 답한다. */
         val reads = ConcurrentHashMap<UUID, LongRange>()
@@ -58,7 +59,7 @@ class FakeRoomService {
                 val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
                 val reads = room.reads.entries.joinToString { (id, seqs) -> """{"memberId":"$id","after":${seqs.first - 1},"upTo":${seqs.last}}""" }
                 val readsField = if (room.reads.isEmpty()) "" else ""","reads":[$reads]"""
-                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"ownerId":${room.ownerId?.let { "\"$it\"" }},"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}$readsField}""")
+                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"ownerId":${room.ownerId?.let { "\"$it\"" }},"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount},"reactionChangeCount":${room.reactionChangeCount}$readsField}""")
             }
 
             else -> {

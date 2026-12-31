@@ -8,6 +8,84 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/rooms/{roomId}/messages/{seq}/reaction" : {
+      "put" : {
+        "tags" : [ "chat-controller" ],
+        "operationId" : "react",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReactRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "chat-controller" ],
+        "operationId" : "removeReaction",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/{seq}/notice" : {
       "put" : {
         "tags" : [ "notice-controller" ],
@@ -881,6 +959,114 @@
   },
   "components" : {
     "schemas" : {
+      "ReactRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reaction" : {
+            "type" : "string",
+            "enum" : [ "THUMBS_UP", "OK", "HEART", "LAUGH", "SAD" ]
+          }
+        },
+        "required" : [ "reaction" ]
+      },
+      "MessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "방 안에서의 순서"
+          },
+          "senderId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "senderNickname" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
+          },
+          "photo" : {
+            "type" : "boolean",
+            "description" : "사진을 보낸 메시지. 사진은 따로 받는다"
+          },
+          "sentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "replyTo" : {
+            "$ref" : "#/components/schemas/RepliedMessageResponse",
+            "description" : "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다"
+          },
+          "reactions" : {
+            "type" : "array",
+            "description" : "내가 차단한 사람의 것은 빠진다",
+            "items" : {
+              "$ref" : "#/components/schemas/ReactionResponse"
+            }
+          },
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다"
+          }
+        },
+        "required" : [ "blocked", "deleted", "photo", "reactions", "senderId", "senderNickname", "sentAt", "seq", "text" ]
+      },
+      "ReactionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "reaction" : {
+            "type" : "string",
+            "enum" : [ "THUMBS_UP", "OK", "HEART", "LAUGH", "SAD" ]
+          },
+          "nicknames" : {
+            "type" : "array",
+            "description" : "이 반응을 한 사람들",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "mine" : {
+            "type" : "boolean",
+            "description" : "나도 했는지"
+          }
+        },
+        "required" : [ "mine", "nicknames", "reaction" ]
+      },
+      "RepliedMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderNickname" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
+          }
+        },
+        "required" : [ "blocked", "deleted", "senderNickname", "seq", "text" ]
+      },
       "MarkReadRequest" : {
         "type" : "object",
         "properties" : {
@@ -1007,76 +1193,6 @@
         },
         "required" : [ "name" ]
       },
-      "MessageResponse" : {
-        "type" : "object",
-        "properties" : {
-          "seq" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "방 안에서의 순서"
-          },
-          "senderId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "senderNickname" : {
-            "type" : "string"
-          },
-          "text" : {
-            "type" : "string"
-          },
-          "blocked" : {
-            "type" : "boolean",
-            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
-          },
-          "deleted" : {
-            "type" : "boolean",
-            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
-          },
-          "photo" : {
-            "type" : "boolean",
-            "description" : "사진을 보낸 메시지. 사진은 따로 받는다"
-          },
-          "sentAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "replyTo" : {
-            "$ref" : "#/components/schemas/RepliedMessageResponse",
-            "description" : "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다"
-          },
-          "requestId" : {
-            "type" : "string",
-            "format" : "uuid",
-            "description" : "보낸 화면이 만든 id. 응답을 받지 못한 화면이 보내졌는지 알아본다"
-          }
-        },
-        "required" : [ "blocked", "deleted", "photo", "senderId", "senderNickname", "sentAt", "seq", "text" ]
-      },
-      "RepliedMessageResponse" : {
-        "type" : "object",
-        "properties" : {
-          "seq" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "senderNickname" : {
-            "type" : "string"
-          },
-          "text" : {
-            "type" : "string"
-          },
-          "blocked" : {
-            "type" : "boolean",
-            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
-          },
-          "deleted" : {
-            "type" : "boolean",
-            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
-          }
-        },
-        "required" : [ "blocked", "deleted", "senderNickname", "seq", "text" ]
-      },
       "SendMessageRequest" : {
         "type" : "object",
         "properties" : {
@@ -1135,9 +1251,14 @@
             "type" : "integer",
             "format" : "int64",
             "description" : "이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다"
+          },
+          "reactionChangeCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "이 답에 반영된, 방에서 반응이 바뀐 횟수. deletedMessageCount 처럼 쓴다"
           }
         },
-        "required" : [ "deletedMessageCount", "messages" ]
+        "required" : [ "deletedMessageCount", "messages", "reactionChangeCount" ]
       },
       "RenameRoomRequest" : {
         "type" : "object",

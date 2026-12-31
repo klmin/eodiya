@@ -210,6 +210,11 @@ export interface components {
              * @description 방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다
              */
             deletedMessageCount: number;
+            /**
+             * Format: int64
+             * @description 방에서 반응이 바뀐 횟수. 늘어나면 읽어 둔 대화를 다시 읽는다
+             */
+            reactionChangeCount: number;
             /** @description 나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다 */
             reads: components["schemas"]["ReadResponse"][];
             participants: components["schemas"]["LiveParticipantResponse"][];
