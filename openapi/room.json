@@ -8,6 +8,44 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/rooms/{roomId}/poll/{pollId}/vote" : {
+      "put" : {
+        "tags" : [ "poll-controller" ],
+        "operationId" : "vote",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "pollId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/{seq}/reaction" : {
       "put" : {
         "tags" : [ "chat-controller" ],
@@ -437,6 +475,61 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/poll" : {
+      "get" : {
+        "tags" : [ "poll-controller" ],
+        "operationId" : "getPoll",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomPollResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "poll-controller" ],
+        "operationId" : "openPoll",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenPollRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -903,6 +996,34 @@
         }
       }
     },
+    "/api/rooms/{roomId}/poll/{pollId}" : {
+      "delete" : {
+        "tags" : [ "poll-controller" ],
+        "operationId" : "closePoll",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "pollId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/{seq}" : {
       "delete" : {
         "tags" : [ "chat-controller" ],
@@ -989,6 +1110,22 @@
   },
   "components" : {
     "schemas" : {
+      "VoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "choices" : {
+            "type" : "array",
+            "description" : "고른 options 의 자리(0부터). 비어 있으면 거둔다",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "choices" ]
+      },
       "ReactRequest" : {
         "type" : "object",
         "properties" : {
@@ -1228,6 +1365,25 @@
         },
         "required" : [ "name" ]
       },
+      "OpenPollRequest" : {
+        "type" : "object",
+        "properties" : {
+          "question" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 10,
+            "minItems" : 2
+          }
+        },
+        "required" : [ "options", "question" ]
+      },
       "SendMessageRequest" : {
         "type" : "object",
         "properties" : {
@@ -1364,6 +1520,52 @@
           }
         },
         "required" : [ "id", "lastActiveAt", "muted", "name", "participantCount", "unreadCount" ]
+      },
+      "PollOptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "memberIds" : {
+            "type" : "array",
+            "description" : "이것을 고른, 지금 방에 있는 사람",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "memberIds", "text" ]
+      },
+      "PollResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "question" : {
+            "type" : "string"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PollOptionResponse"
+            }
+          }
+        },
+        "required" : [ "id", "options", "question" ]
+      },
+      "RoomPollResponse" : {
+        "type" : "object",
+        "properties" : {
+          "poll" : {
+            "$ref" : "#/components/schemas/PollResponse",
+            "description" : "하고 있는 투표가 없으면 없다"
+          }
+        }
       },
       "RoomNoticeResponse" : {
         "type" : "object",

@@ -53,6 +53,20 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await friend.getByRole("button", { name: "약속 취소" }).click();
   await expect(page.getByRole("button", { name: "약속 정하기" })).toBeVisible();
 
+  // 투표를 열면 친구도 고르고, 마치면 결과가 대화에 남는다
+  await page.getByRole("button", { name: "투표 열기" }).click();
+  await page.getByLabel("물어볼 말").fill("뭐 먹을까");
+  await page.getByLabel("고를 것 1", { exact: true }).fill("국밥");
+  await page.getByLabel("고를 것 2", { exact: true }).fill("피자");
+  await page.getByRole("button", { name: "열기", exact: true }).click();
+  await friend.getByRole("checkbox", { name: /피자/ }).click();
+  const poll = page.getByRole("region", { name: "투표" });
+  await expect(poll).toContainText("친구", { timeout: 15_000 });
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "투표 마치기" }).click();
+  await expect(friend.getByRole("log")).toContainText("피자 1명");
+  await expect(friend.getByRole("button", { name: "투표 열기" })).toBeVisible();
+
   // 방장이 방을 없애면 친구는 더 볼 수 없다
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "방 없애기" }).click();

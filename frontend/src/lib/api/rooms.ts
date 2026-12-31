@@ -4,6 +4,7 @@ import type { components } from "./schema/room";
 export type Room = components["schemas"]["RoomResponse"];
 export type RoomPage = components["schemas"]["RoomListResponse"];
 export type Appointment = components["schemas"]["AppointmentResponse"];
+export type Poll = components["schemas"]["PollResponse"];
 export type Invitation = components["schemas"]["InvitationResponse"];
 
 export const roomKeys = {
@@ -11,6 +12,7 @@ export const roomKeys = {
   list: ["rooms", "list"] as const,
   detail: (id: string) => ["rooms", "detail", id] as const,
   appointment: (id: string) => ["rooms", "appointment", id] as const,
+  poll: (id: string) => ["rooms", "poll", id] as const,
   invitation: (code: string) => ["rooms", "invitation", code] as const,
 };
 
@@ -97,6 +99,31 @@ export function answerAppointment(
     method: "PUT",
     body: JSON.stringify({ place, startsAt, going }),
   });
+}
+
+export async function getPoll(id: string, signal?: AbortSignal): Promise<Poll | null> {
+  type Body = components["schemas"]["RoomPollResponse"];
+  return (await request<Body>(`${roomPath(id)}/poll`, { signal })).poll ?? null;
+}
+
+export function openPoll(
+  id: string,
+  poll: components["schemas"]["OpenPollRequest"],
+): Promise<void> {
+  return request<void>(`${roomPath(id)}/poll`, { method: "POST", body: JSON.stringify(poll) });
+}
+
+/** 앞서 고른 것을 모두 바꾼다. choices 는 고른 것의 자리다. 그사이 마쳤으면 409 로 실패한다. */
+export function vote(id: string, pollId: string, choices: number[]): Promise<void> {
+  return request<void>(`${roomPath(id)}/poll/${pollId}/vote`, {
+    method: "PUT",
+    body: JSON.stringify({ choices }),
+  });
+}
+
+/** 마치고 결과를 방에 남긴다. */
+export function closePoll(id: string, pollId: string): Promise<void> {
+  return request<void>(`${roomPath(id)}/poll/${pollId}`, { method: "DELETE" });
 }
 
 export function deleteRoom(id: string): Promise<void> {

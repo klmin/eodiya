@@ -9,6 +9,7 @@ import { BlockButton } from "@/features/blocks/block-button";
 import { ChatSection } from "@/features/chat/chat-section";
 import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
+import { PollCard } from "@/features/poll/poll-card";
 import { HandOver } from "@/features/rooms/hand-over";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
@@ -64,6 +65,7 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   return (
     <>
       <AppointmentCard room={room} myId={myId} live={live} />
+      <PollCard room={room} myId={myId} live={live} />
       <LiveSection
         room={room}
         myId={myId}

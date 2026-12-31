@@ -611,6 +611,86 @@ describe("약속", () => {
   });
 });
 
+describe("투표", () => {
+  const POLL = `/api/rooms/${ROOM_ID}/poll`;
+  const POLL_ID = "0199f0a0-0000-7000-8000-00000000000a";
+
+  it("고른 것을 모아 보내고, 마치면 새로 열 수 있다", async () => {
+    let choices = [0];
+    let closed = false;
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${POLL}`]: () =>
+        Response.json(
+          closed
+            ? {}
+            : {
+                poll: {
+                  id: POLL_ID,
+                  question: "어디서 볼까",
+                  options: ["강남", "홍대"].map((text, index) => ({
+                    text,
+                    memberIds: [FRIEND, ...(choices.includes(index) ? [ME.id] : [])],
+                  })),
+                },
+              },
+        ),
+      [`PUT ${POLL}/${POLL_ID}/vote`]: () => {
+        choices = [0, 1];
+        return new Response(null, { status: 204 });
+      },
+      [`DELETE ${POLL}/${POLL_ID}`]: () => {
+        closed = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    vi.stubGlobal("confirm", () => true);
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+
+    const second = await screen.findByRole("checkbox", { name: /홍대 1명/ });
+    expect(second).not.toBeChecked();
+    await userEvent.click(second);
+
+    expect(await screen.findByRole("checkbox", { name: /홍대 2명/ })).toBeChecked();
+    const [, init] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    expect(JSON.parse(String(init?.body))).toEqual({ choices: [0, 1] });
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "투표 마치기" })).toBeEnabled(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "투표 마치기" }));
+    expect(await screen.findByRole("button", { name: "투표 열기" })).toBeInTheDocument();
+  });
+
+  it("빈칸은 빼고 연다", async () => {
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${POLL}`]: () => Response.json({}),
+      [`POST ${POLL}`]: () => new Response(null, { status: 204 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+
+    await userEvent.click(await screen.findByRole("button", { name: "투표 열기" }));
+    await userEvent.type(screen.getByLabelText("물어볼 말"), "어디서 볼까");
+    await userEvent.type(screen.getByLabelText("고를 것 1"), " 강남 ");
+    expect(screen.getByRole("button", { name: "열기" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "고를 것 더하기" }));
+    await userEvent.type(screen.getByLabelText("고를 것 3"), "홍대");
+    await userEvent.click(screen.getByRole("button", { name: "열기" }));
+
+    expect(await screen.findByRole("button", { name: "투표 열기" })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(
+      ([url, init]) => init?.method === "POST" && String(url).endsWith("/poll"),
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      question: "어디서 볼까",
+      options: ["강남", "홍대"],
+    });
+  });
+});
+
 describe("대화", () => {
   const MESSAGES = `/api/rooms/${ROOM_ID}/messages`;
   const message = (seq: number, senderId: string, text: string) => ({
