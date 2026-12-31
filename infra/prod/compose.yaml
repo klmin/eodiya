@@ -1,0 +1,203 @@
+# 운영 스택. EC2 한 대에서 deploy.sh 가 띄운다 (ADR 0021). 값은 SSM 에서 받아 /opt/eodiya/.env 에 둔다.
+# 밖에는 caddy 만 열린다. 메모리는 8GB 서버에 맞춰 나눴다
+name: eodiya
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 20m, max-file: "3"}
+
+x-db: &db
+  SPRING_DATASOURCE_USERNAME: app
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+x-app-env: &app-env
+  AWS_REGION: ${AWS_REGION:?}
+  API_DOCS_ENABLED: "false"
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
+  JAVA_TOOL_OPTIONS: -Xmx256m
+  SPRING_DATA_REDIS_HOST: redis
+  KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  MEMBER_URL: http://member:8090
+  ROOM_URL: http://room:8120
+  PUSH_URL: http://push:8100
+  LOCATION_URL: http://location:8110
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 60
+
+services:
+  # HTTPS. 인증서를 스스로 받고 갱신한다
+  caddy:
+    <<: *service
+    image: caddy:2.11-alpine
+    mem_limit: 128m
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+    labels:
+      # 설정 파일만 바뀌어도 다시 띄우게 한다
+      config: ${CADDY_CONFIG_HASH:?}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      frontend: {condition: service_healthy}
+
+  frontend:
+    <<: *service
+    image: ${IMAGE_REPOSITORY:?}:frontend-${VERSION:?}
+    mem_limit: 64m
+    environment:
+      BACKEND_URL: http://gateway:8080
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000 > /dev/null"]
+
+  gateway:
+    <<: *service
+    image: ${IMAGE_REPOSITORY}:gateway-${VERSION}
+    mem_limit: 512m
+    environment: *app-env
+    depends_on:
+      member: {condition: service_healthy}
+      room: {condition: service_healthy}
+      push: {condition: service_healthy}
+      location: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+
+  member:
+    <<: *service
+    image: ${IMAGE_REPOSITORY}:member-${VERSION}
+    mem_limit: 704m
+    environment:
+      <<: [*app-env, *db]
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      MAIL_PROVIDER: ses
+      MAIL_FROM: 어디야 <${MAIL_ADDRESS:?}>
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8091/actuator/health | grep -q UP"]
+
+  room:
+    <<: *service
+    image: ${IMAGE_REPOSITORY}:room-${VERSION}
+    mem_limit: 704m
+    environment:
+      <<: [*app-env, *db]
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/room
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      PHOTO_BUCKET: ${PHOTO_BUCKET:?}
+    depends_on:
+      # 회원 이벤트의 토픽은 보내는 쪽(member)이 만든다
+      member: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8121/actuator/health | grep -q UP"]
+
+  push:
+    <<: *service
+    image: ${IMAGE_REPOSITORY}:push-${VERSION}
+    mem_limit: 640m
+    environment:
+      <<: [*app-env, *db]
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/push
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?}
+      VAPID_SUBJECT: mailto:${MAIL_ADDRESS}
+    depends_on:
+      room: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8101/actuator/health | grep -q UP"]
+
+  location:
+    <<: *service
+    image: ${IMAGE_REPOSITORY}:location-${VERSION}
+    mem_limit: 640m
+    environment:
+      <<: *app-env
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
+    depends_on:
+      room: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8111/actuator/health | grep -q UP"]
+
+  postgres:
+    <<: *service
+    image: postgres:18-alpine
+    mem_limit: 768m
+    shm_size: 128m
+    # 멈출 때 하던 일을 마치게 넉넉히 기다린다
+    stop_grace_period: 1m
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      <<: *health
+      # 처음 만들 때 잠깐 뜨는 서버는 소켓만 듣는다. TCP 로 보아야 다 만든 뒤에 통과한다
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"]
+
+  # 디스크에 남기지 않는다. 남기면 지나간 위치가 파일에 쌓인다 (ADR 0001). 대신 다시 뜨면 모두 로그아웃된다
+  redis:
+    <<: *service
+    image: redis:8-alpine
+    mem_limit: 256m
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+
+  kafka:
+    <<: *service
+    extends: {file: ../events/compose.yaml, service: kafka}
+    mem_limit: 768m
+    environment:
+      # 다시 띄워도 아직 처리하지 못한 이벤트가 남게 한다
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  debezium-member: &debezium
+    <<: *service
+    extends: {file: ../events/compose.yaml, service: debezium}
+    mem_limit: 448m
+    labels:
+      config: ${DEBEZIUM_CONFIG_HASH:?}
+    environment:
+      OUTBOX_DB_NAME: member
+      OUTBOX_DB_USER: app
+      OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      member: {condition: service_healthy}
+
+  debezium-room:
+    <<: *debezium
+    environment:
+      OUTBOX_DB_NAME: room
+      OUTBOX_DB_USER: app
+      OUTBOX_DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      room: {condition: service_healthy}
+
+volumes:
+  postgres-data:
+  kafka-data:
+  caddy-data:

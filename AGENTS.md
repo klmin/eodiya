@@ -25,6 +25,7 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 - `docs/configuration.md` - 설정값 목록. 환경변수를 추가하거나 바꾸면 이 문서와 해당 `.env.example`도 같이 고친다
 - `docs/authentication.md` - 인증 코드를 무엇을 어디에 두는지
 - `.claude/`, `.githooks/` - 작업 하네스: 훅(머지된 마이그레이션 수정·attribution 차단, 프론트 lint), 스킬, 서브에이전트 `privacy-reviewer`, push 전 빠른 검사(`git config core.hooksPath .githooks`)
+- `infra/aws/`, `infra/prod/` - 운영 서버를 만드는 CloudFormation 과 거기서 도는 compose. 서비스의 환경변수를 더하면 루트 `compose.yaml` 과 `infra/prod/compose.yaml` 을 같이 고친다 ([README](infra/aws/README.md))
 - `infra/observability/` - 로컬 모니터링 스택 ([README](infra/observability/README.md))
 - `frontend/` - React 19 + Vite (SPA, CSR), React Router, TanStack Query, TypeScript, Tailwind 4, shadcn/ui ([README](frontend/README.md))
 

@@ -10,6 +10,7 @@
 | backend | `backend/.env` | `backend/.env.example` | OS 환경변수 > `backend/.env` > `application.yml` 기본값 |
 | frontend | `frontend/.env.local` | `frontend/.env.example` | OS 환경변수 > `.env.local` |
 | 루트 `compose.yaml` | `.env` (루트) | `.env.example` | 셸 환경변수 > `.env` |
+| 운영 (`infra/prod/compose.yaml`) | 없음. SSM Parameter Store 의 `/eodiya/prod/` ([infra/aws](../infra/aws/README.md)) | - | 배포할 때 서버가 받는다 |
 | 모니터링 스택 | `infra/observability/.env` | `infra/observability/.env.example` | 셸 환경변수 > `.env` |
 
 - `.env` 파일은 모두 `.gitignore`에 들어 있다. 비밀번호, 키는 예시 파일에 넣지 않는다.
