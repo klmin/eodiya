@@ -6,12 +6,15 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/client";
 import { type Appointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
 
-import { toLocalInput } from "./local-time";
+import { timeText, toLocalInput } from "./local-time";
 
 type Props = { roomId: string; appointment: Appointment | null; onClose: () => void };
 
 export function AppointmentForm({ roomId, appointment, onClose }: Props) {
   const queryClient = useQueryClient();
+  const [opened] = useState(appointment);
+  const changed =
+    opened?.place !== appointment?.place || opened?.startsAt !== appointment?.startsAt;
   const [place, setPlace] = useState(appointment?.place ?? "");
   const [time, setTime] = useState(appointment ? toLocalInput(new Date(appointment.startsAt)) : "");
   const { mutate, isPending, error } = useMutation({
@@ -49,6 +52,13 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
       <p className="text-xs text-muted-foreground">
         방에 있는 모두에게 보여요. 시작 30분 전에 알려 드려요.
       </p>
+      {changed && !isPending && (
+        <p role="status">
+          {appointment
+            ? `그사이 다른 사람이 약속을 바꿨어요: ${timeText(appointment.startsAt)}, ${appointment.place}`
+            : "그사이 다른 사람이 약속을 취소했어요."}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={isPending || !place.trim() || !time}>
           정하기

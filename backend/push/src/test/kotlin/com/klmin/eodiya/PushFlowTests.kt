@@ -114,7 +114,11 @@ class PushFlowTests {
         soon(Instant.EPOCH)
         soon(Instant.now(clock) + Duration.ofMinutes(20))
 
-        assertThat(fakePush.next()).isEqualTo("phone" to PushMessage(roomId, "가족", "📅 곧 약속이에요: 강남역 11번 출구"))
+        val (_, push) = fakePush.next()!!
+        assertThat(push.title to push.body).isEqualTo("가족" to "📅 곧 약속이에요: 강남역 11번 출구")
+        // 꺼져 있던 기기에 시작한 뒤에 뜨지 않고, 새 메시지 알림에 덮이지 않는다
+        assertThat(push.validFor).isBetween(Duration.ofMinutes(15), Duration.ofMinutes(20))
+        assertThat(push.topic).isNotEqualTo(roomId)
         assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
     }
 

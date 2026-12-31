@@ -462,7 +462,10 @@ describe("약속", () => {
 
     expect(await screen.findByText("📅 강남역")).toBeInTheDocument();
     const put = fetchMock.mock.calls.findLast(([, init]) => init?.method === "PUT");
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual(saved);
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      ...(saved as object | null),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
     // 바꿀 때 같은 시각에서 시작한다
     await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
     expect(screen.getByLabelText("만날 시각")).toHaveValue("2030-01-02T19:30");
@@ -478,6 +481,21 @@ describe("약속", () => {
 
     expect(await screen.findByText("📅 홍대입구역")).toBeInTheDocument();
     expect(screen.queryByText(/위치를 공유할까요/)).toBeNull();
+  });
+
+  it("고치는 사이에 다른 사람이 바꾸면 알려 준다", async () => {
+    let appointment = { place: "강남역", startsAt: inMinutes(600) };
+    await openWith(() => appointment);
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    expect(screen.queryByText(/그사이/)).toBeNull();
+
+    appointment = { ...appointment, place: "홍대입구역" };
+    FakeSocket.last.push({ ...LIVE, latestMessageSeq: 1 });
+
+    expect(
+      await screen.findByText(/그사이 다른 사람이 약속을 바꿨어요.*홍대입구역/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("만날 곳")).toHaveValue("강남역");
   });
 
   it("곧 시작하면 공유를 켤지 묻기만 하고, 켜져 있으면 묻지 않는다", async () => {

@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.security.Signature
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
@@ -73,11 +74,11 @@ class WebPushTest {
             .andExpect(header("TTL", "86400"))
             .andExpect(header("Topic", "019b0000000070008000000000000001"))
             .andRespond(withStatus(HttpStatus.CREATED))
-        server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS))
+        server.expect(requestTo(ENDPOINT)).andExpect(header("TTL", "1200")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS))
         server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.GONE))
 
         assertThat(adapter.send(subscription, message)).isTrue()
-        assertThat(adapter.send(subscription, message)).isTrue()
+        assertThat(adapter.send(subscription, message.copy(validFor = Duration.ofMinutes(20)))).isTrue()
         assertThat(adapter.send(subscription, message)).isFalse()
         assertThat(output.all).contains("push failed: 429").doesNotContain("secret-device", "어디야")
     }

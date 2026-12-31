@@ -35,7 +35,7 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun set(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: SetAppointmentRequest) {
-        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!))
+        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.timeZone!!))
     }
 
     @RateLimited("change-appointment", limit = 20, periodSeconds = 600)
@@ -51,6 +51,8 @@ data class SetAppointmentRequest(
     val place: String?,
     @field:NotNull
     val startsAt: Instant?,
+    @field:NotBlank @field:Size(max = 64)
+    val timeZone: String?,
 ) {
     override fun toString() = "SetAppointmentRequest(****)"
 }

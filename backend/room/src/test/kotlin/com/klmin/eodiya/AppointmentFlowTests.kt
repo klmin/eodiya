@@ -109,7 +109,11 @@ class AppointmentFlowTests {
 
         assertThat(appointment(owner)).isNull()
         // 달라진 것이 있을 때만 말한다
-        assertThat(messages()).containsExactly("📅 약속을 정했어요: 강남역", "📅 약속을 바꿨어요: 홍대입구역", "📅 약속을 취소했어요.")
+        assertThat(messages()).satisfiesExactly(
+            { assertThat(it).startsWith("📅 약속을 정했어요: ").endsWith(", 강남역") },
+            { assertThat(it).startsWith("📅 약속을 바꿨어요: ").endsWith(", 홍대입구역") },
+            { assertThat(it).isEqualTo("📅 약속을 취소했어요.") },
+        )
     }
 
     @Test
@@ -129,8 +133,9 @@ class AppointmentFlowTests {
     @Test
     fun rejectsBadInput() {
         assertThat(call(HttpMethod.PUT, owner, "{}").first).isEqualTo(400)
-        assertThat(call(HttpMethod.PUT, owner, """{"place":"강남역","startsAt":"내일"}""").first).isEqualTo(400)
+        assertThat(call(HttpMethod.PUT, owner, """{"place":"강남역","startsAt":"내일","timeZone":"Asia/Seoul"}""").first).isEqualTo(400)
         assertThat(set(owner, "강남역", after(Duration.ofMinutes(-1)))).isEqualTo(400)
+        assertThat(set(owner, "강남역", after(Duration.ofDays(1)), timeZone = "어디/거기")).isEqualTo(400)
         assertThat(set(owner, "가".repeat(51), after(Duration.ofDays(1)))).isEqualTo(400)
         assertThat(messages()).isEmpty()
     }
@@ -221,7 +226,7 @@ class AppointmentFlowTests {
         jsonMapper.readTree(body)["appointment"]?.takeUnless { it.isNull }
     }
 
-    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt"}""", roomId).first
+    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul"): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone"}""", roomId).first
 
     private fun call(method: HttpMethod, member: UUID, json: String? = null, roomId: UUID = room.id): Pair<Int, ByteArray> = mockMvc.request(method, "/api/rooms/$roomId/appointment") {
         with(authentication(UsernamePasswordAuthenticationToken.authenticated(member, null, emptyList())))

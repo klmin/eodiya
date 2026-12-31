@@ -12,12 +12,15 @@ import org.springframework.stereotype.Component
 class AppointmentScheduler(private val followAppointmentsUseCase: FollowAppointmentsUseCase) {
 
     @Scheduled(fixedDelay = EVERY_MS)
-    fun follow() {
+    fun remind() {
         var reminded = 0
         while (followAppointmentsUseCase.remindNext()) reminded++
         if (reminded > 0) log.info("appointments reminded: count={}", reminded)
-        followAppointmentsUseCase.forgetOver()
     }
+
+    // 알리기가 실패해도 지우기는 멈추지 않게 따로 돈다
+    @Scheduled(fixedDelay = EVERY_MS)
+    fun forgetOver() = followAppointmentsUseCase.forgetOver()
 
     private companion object {
         private val log = LoggerFactory.getLogger(AppointmentScheduler::class.java)

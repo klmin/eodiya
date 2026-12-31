@@ -49,8 +49,12 @@ class PushService(
 
     // 공유를 켜지는 않는다. 알림을 누르면 열리는 방에서 켤지 묻는다
     override fun remind(command: RemindAppointmentCommand) = with(command) {
-        if (startsAt > clock.instant()) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place"), recipientIds)
+        val left = Duration.between(clock.instant(), startsAt)
+        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place", validFor = left, topic = reminderTopic(roomId)), recipientIds)
     }
+
+    // 만나기 직전에는 대화가 많다. 같은 방의 새 메시지 알림이 약속 알림을 덮지 않게 따로 둔다
+    private fun reminderTopic(roomId: UUID) = UUID.nameUUIDFromBytes("appointment:$roomId".toByteArray())
 
     private fun send(push: PushMessage, recipientIds: List<UUID>) {
         if (sendPushPort.publicKey == null) return

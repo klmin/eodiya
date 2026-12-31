@@ -8,8 +8,12 @@ import type { LiveRoom } from "@/lib/api/live";
 import { type Appointment, getAppointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
 
 import { AppointmentForm } from "./appointment-form";
+import { timeText } from "./local-time";
 
-const SOON_MS = 30 * 60_000;
+const MINUTE_MS = 60_000;
+const SOON_MS = 30 * MINUTE_MS;
+const KEPT_MS = 180 * MINUTE_MS;
+const DAY_MS = 1440 * MINUTE_MS;
 
 /** 방의 약속. 시간이 되어도 위치 공유를 켜지 않고, 켤지 묻기만 한다. */
 export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRoom | null }) {
@@ -18,6 +22,7 @@ export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRo
   const { data, error } = useQuery({
     queryKey: roomKeys.appointment(roomId),
     queryFn: ({ signal }) => getAppointment(roomId, signal),
+    refetchInterval: ({ state }) => (state.data ? untilOver(state.data) : false),
   });
   const cancel = useMutation({
     mutationFn: () => saveAppointment(roomId, null),
@@ -79,6 +84,12 @@ export function AppointmentCard({ roomId, live }: { roomId: string; live: LiveRo
   );
 }
 
+// 켜 둔 화면에도 끝난 약속이 남지 않게, 서버가 지울 때쯤 다시 읽는다. 타이머는 하루 넘게 걸지 않는다
+function untilOver({ startsAt }: Appointment): number {
+  const left = Date.parse(startsAt) + KEPT_MS - Date.now();
+  return Math.min(Math.max(left, MINUTE_MS), DAY_MS);
+}
+
 function Details({ appointment, notSharing }: { appointment: Appointment; notSharing: boolean }) {
   const now = useNow();
   const startsAt = Date.parse(appointment.startsAt);
@@ -87,7 +98,7 @@ function Details({ appointment, notSharing }: { appointment: Appointment; notSha
       <div>
         <p className="font-medium wrap-anywhere">📅 {appointment.place}</p>
         <p className="text-muted-foreground">
-          <time dateTime={appointment.startsAt}>{timeText(startsAt)}</time>
+          <time dateTime={appointment.startsAt}>{timeText(appointment.startsAt)}</time>
           {" · "}
           <a
             className="underline"
@@ -107,14 +118,4 @@ function Details({ appointment, notSharing }: { appointment: Appointment; notSha
       )}
     </>
   );
-}
-
-function timeText(time: number): string {
-  return new Date(time).toLocaleString("ko-KR", {
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }

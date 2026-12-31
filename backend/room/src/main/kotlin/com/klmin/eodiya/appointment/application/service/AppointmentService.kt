@@ -8,11 +8,14 @@ import com.klmin.eodiya.appointment.application.port.out.PublishAppointmentPort
 import com.klmin.eodiya.appointment.domain.Appointment
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
+import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.room.application.port.`in`.GetRoomAudienceUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.DateTimeException
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -36,14 +39,15 @@ class AppointmentService(
     // 방을 먼저 잠가 참여자인지 보고, 겹친 변경과 방 없애기를 기다리게 한다
     @Transactional
     override fun set(command: SetAppointmentCommand) {
-        val (roomId, memberId, place, startsAt) = command
+        val (roomId, memberId, place, startsAt, timeZone) = command
+        val zone = zoneOf(timeZone)
         messageSequenceUseCase.hold(roomId, memberId)
-        // 저장한 뒤 다시 읽은 것과 비교할 수 있게 DB 가 담는 만큼만 둔다
-        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), clock.instant())
         val before = current(roomId)
+        // 저장한 뒤 다시 읽은 것과 비교할 수 있게 DB 가 담는 만큼만 둔다
+        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), clock.instant(), before)
         if (before?.isSameAs(appointment) == true) return
         appointmentPort.save(appointment)
-        say(roomId, memberId, "📅 약속을 ${if (before == null) "정했어요" else "바꿨어요"}: ${appointment.place}")
+        say(roomId, memberId, "📅 약속을 ${if (before == null) "정했어요" else "바꿨어요"}: ${appointment.describe(zone)}")
     }
 
     @Transactional
@@ -72,6 +76,12 @@ class AppointmentService(
 
     @Transactional
     override fun roomClosed(roomId: UUID) = appointmentPort.delete(roomId)
+
+    private fun zoneOf(timeZone: String): ZoneId = try {
+        ZoneId.of(timeZone)
+    } catch (_: DateTimeException) {
+        throw DomainValidationException("시간대가 올바르지 않습니다.")
+    }
 
     private fun current(roomId: UUID) = appointmentPort.find(roomId)?.takeUnless { it.isOver(clock.instant()) }
 

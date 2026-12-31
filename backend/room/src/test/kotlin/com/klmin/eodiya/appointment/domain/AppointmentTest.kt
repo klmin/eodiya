@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 class AppointmentTest {
@@ -25,6 +26,21 @@ class AppointmentTest {
     fun remindsOnlyWhenThereIsTimeLeftToRemind() {
         assertThat(set(after = Duration.ofMinutes(31)).reminded).isFalse()
         assertThat(set(after = Duration.ofMinutes(30)).reminded).isTrue()
+    }
+
+    @Test
+    fun afterItStartsOnlyThePlaceChanges() {
+        val started = set(after = Duration.ofHours(1))
+        val now = started.startsAt.plusSeconds(60)
+
+        assertThat(Appointment.set(started.roomId, "홍대입구역", started.startsAt, now, started).place).isEqualTo("홍대입구역")
+        assertThatThrownBy { Appointment.set(started.roomId, "강남역", started.startsAt.plusSeconds(1), now, started) }
+            .isInstanceOf(DomainValidationException::class.java)
+    }
+
+    @Test
+    fun describesTheTimeInTheZoneOfWhoSetIt() {
+        assertThat(set(after = Duration.ofMinutes(630)).describe(ZoneId.of("Asia/Seoul"))).isEqualTo("1월 1일 (목) 오후 7:30, 강남역")
     }
 
     @Test

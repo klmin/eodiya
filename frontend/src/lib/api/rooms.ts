@@ -67,9 +67,12 @@ export async function getAppointment(
 
 /** null 이면 취소한다. */
 export function saveAppointment(id: string, appointment: Appointment | null): Promise<void> {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return request<void>(
     `${roomPath(id)}/appointment`,
-    appointment ? { method: "PUT", body: JSON.stringify(appointment) } : { method: "DELETE" },
+    appointment
+      ? { method: "PUT", body: JSON.stringify({ ...appointment, timeZone }) }
+      : { method: "DELETE" },
   );
 }
 

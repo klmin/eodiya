@@ -240,6 +240,7 @@ export interface components {
             place: string;
             /** Format: date-time */
             startsAt: string;
+            timeZone: string;
         };
         MuteRoomRequest: {
             muted: boolean;

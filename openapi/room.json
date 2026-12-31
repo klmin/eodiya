@@ -637,9 +637,14 @@
           "startsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "timeZone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
           }
         },
-        "required" : [ "place", "startsAt" ]
+        "required" : [ "place", "startsAt", "timeZone" ]
       },
       "MuteRoomRequest" : {
         "type" : "object",

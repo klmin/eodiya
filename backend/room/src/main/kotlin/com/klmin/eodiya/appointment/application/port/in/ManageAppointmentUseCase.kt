@@ -15,6 +15,7 @@ interface ManageAppointmentUseCase {
     fun cancel(roomId: UUID, memberId: UUID)
 }
 
-data class SetAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant) {
+/** timeZone 은 방에 남기는 말에 시각을 적는 데 쓴다. 예) Asia/Seoul */
+data class SetAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val timeZone: String) {
     override fun toString() = "SetAppointmentCommand(roomId=$roomId)"
 }
