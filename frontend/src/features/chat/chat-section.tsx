@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
@@ -19,6 +19,9 @@ import { useMarkRead } from "./use-mark-read";
 const ACTION_STYLE =
   "text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50";
 
+/** 옮겨 갈 자리. 같은 곳으로 다시 가도 알 수 있게 매번 새로 만든다 */
+type Spot = { feed: MessageFeed; seq: number };
+
 /** 방이 바뀌면 새로 만들어야 한다 (key 로 방 id 를 준다). */
 export function ChatSection({
   roomId,
@@ -29,28 +32,60 @@ export function ChatSection({
   myId: string;
   live: LiveRoom | null;
 }) {
-  const [feed] = useState(() => new MessageFeed(roomId));
-  const { messages, loaded, olderCursor, error } = useSyncExternalStore(
+  const [latest] = useState(() => new MessageFeed(roomId));
+  // 멀리 떨어진 메시지로 가면 그 앞뒤를 따로 읽는다. 최근 대화는 그동안에도 계속 따라간다
+  const [past, setPast] = useState<MessageFeed | null>(null);
+  const feed = past ?? latest;
+  const latestMessages = useSyncExternalStore(latest.subscribe, latest.getState).messages;
+  const { messages, loaded, olderCursor, hasNewer, error } = useSyncExternalStore(
     feed.subscribe,
     feed.getState,
   );
+  const [spot, setSpot] = useState<Spot | null>(null);
+
+  function openMessage(seq: number) {
+    const found = [feed, latest].find((f) => f.getState().messages.some((m) => m.seq === seq));
+    const next = found ?? new MessageFeed(roomId, seq);
+    setPast(next === latest ? null : next);
+    setSpot({ feed: next, seq });
+  }
+
+  function openLatest() {
+    setPast(null);
+    setSpot(null);
+  }
+
+  // 이어 붙인 대화의 처음부터 읽게, 보던 마지막 메시지에 머문다
+  async function openNewer() {
+    const last = messages.at(-1);
+    await feed.loadNewer();
+    if (last) setSpot({ feed, seq: last.seq });
+  }
 
   const [searching, setSearching] = useState(false);
 
-  // 답장을 쓰는 사이에 원래 메시지를 지우면 보통 메시지로 돌아간다
-  const [replySeq, setReplySeq] = useState<number | null>(null);
-  const replyTo = messages.find((m) => m.seq === replySeq && hiddenNotice(m) === null);
+  // 답장을 쓰는 사이에 원래 메시지를 지우면 보통 메시지로 돌아간다.
+  // 다른 자리로 가서 지금 읽어 둔 대화에 없으면, 그 뒤로 지운 것이 없을 때만 고른 때의 것을 쓴다
+  const deletedMessageCount = live?.deletedMessageCount ?? 0;
+  const [reply, setReply] = useState<{ message: Message; deletedMessageCount: number } | null>(
+    null,
+  );
+  const replyTo =
+    reply &&
+    ([...messages, ...latestMessages].find((m) => m.seq === reply.message.seq) ??
+      (reply.deletedMessageCount === deletedMessageCount ? reply.message : null));
 
-  useMarkRead(roomId, messages.at(-1)?.seq);
+  useMarkRead(roomId, latestMessages.at(-1)?.seq);
 
   useEffect(() => {
     // 번호가 그대로여도 부른다. 앞에서 읽기에 실패했으면 다음 소식에서 다시 읽는다
-    void feed.sync(live?.latestMessageSeq, live?.deletedMessageCount);
-  }, [feed, live]);
+    for (const each of [latest, past])
+      void each?.sync(live?.latestMessageSeq, live?.deletedMessageCount);
+  }, [latest, past, live]);
 
   const remove = useMutation({
     mutationFn: (seq: number) => deleteMessage(roomId, seq),
-    onSuccess: (_, seq) => feed.erase(seq),
+    onSuccess: (_, seq) => [latest, past].forEach((each) => each?.erase(seq)),
   });
 
   function confirmRemove(seq: number) {
@@ -60,6 +95,11 @@ export function ChatSection({
       )
     )
       remove.mutate(seq);
+  }
+
+  function showSent({ seq }: Message) {
+    openLatest();
+    void latest.sync(seq);
   }
 
   return (
@@ -79,11 +119,15 @@ export function ChatSection({
         <MessageSearch
           roomId={roomId}
           myId={myId}
-          deletedMessageCount={live?.deletedMessageCount ?? 0}
+          deletedMessageCount={deletedMessageCount}
+          onOpen={openMessage}
         />
       )}
       {/* 뒤집힌 flex 는 스크롤이 맨 아래에서 시작하고, 위에 지난 대화를 붙여도 보던 자리에 머문다 */}
-      <div className="flex h-80 flex-col-reverse overflow-y-auto rounded-lg border p-3">
+      <div
+        key={past ? "past" : "latest"}
+        className="flex h-80 flex-col-reverse overflow-y-auto rounded-lg border p-3"
+      >
         <div className="mb-auto flex flex-col gap-3">
           {olderCursor !== null && (
             <Button variant="ghost" size="sm" onClick={() => void feed.loadOlder()}>
@@ -106,13 +150,25 @@ export function ChatSection({
                   message.senderId === myId ? readLabel(message.seq, live?.reads ?? []) : null
                 }
                 deleting={remove.isPending}
-                onReply={() => setReplySeq(message.seq)}
+                spot={spot?.feed === feed && spot.seq === message.seq ? spot : null}
+                onOpen={openMessage}
+                onReply={() => setReply({ message, deletedMessageCount })}
                 onDelete={() => confirmRemove(message.seq)}
               />
             ))}
           </ol>
+          {hasNewer && (
+            <Button variant="ghost" size="sm" onClick={() => void openNewer()}>
+              다음 대화 보기
+            </Button>
+          )}
         </div>
       </div>
+      {past && (
+        <Button variant="outline" size="sm" className="self-center" onClick={openLatest}>
+          최근 대화로
+        </Button>
+      )}
       {error !== null && (
         <div role="alert" className="flex items-center justify-between gap-3 text-sm">
           <span className="text-destructive">
@@ -130,15 +186,15 @@ export function ChatSection({
       )}
       <MessageForm
         roomId={roomId}
-        replyTo={replyTo}
-        onCancelReply={() => setReplySeq(null)}
+        replyTo={replyTo && hiddenNotice(replyTo) === null ? replyTo : undefined}
+        onCancelReply={() => setReply(null)}
         onSent={(message, replied) => {
           // 보내는 사이에 다른 메시지를 골랐으면 그대로 둔다
-          setReplySeq((current) => (current === replied ? null : current));
-          void feed.sync(message.seq);
+          setReply((current) => (current?.message.seq === replied ? null : current));
+          showSent(message);
         }}
       />
-      <PhotoForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
+      <PhotoForm roomId={roomId} onSent={showSent} />
     </section>
   );
 }
@@ -149,6 +205,8 @@ function MessageItem({
   isMine,
   readLabel,
   deleting,
+  spot,
+  onOpen,
   onReply,
   onDelete,
 }: {
@@ -157,20 +215,39 @@ function MessageItem({
   isMine: boolean;
   readLabel: string | null;
   deleting: boolean;
+  /** 있으면 이 메시지가 보이게 옮겨 간다 */
+  spot: Spot | null;
+  onOpen: (seq: number) => void;
   onReply: () => void;
   onDelete: () => void;
 }) {
   const notice = hiddenNotice(message);
   const { replyTo } = message;
+  const item = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!spot) return;
+    // 포커스가 있는 동안 테두리로 표시된다. 화면을 읽어 주는 도구도 여기부터 읽는다
+    item.current?.focus({ preventScroll: true });
+    item.current?.scrollIntoView({ block: "nearest" });
+  }, [spot]);
   return (
-    <li className={`flex flex-col gap-1 ${isMine ? "items-end" : "items-start"}`}>
+    <li
+      ref={item}
+      tabIndex={-1}
+      className={`flex scroll-my-12 flex-col gap-1 rounded-lg outline-none focus:ring-2 focus:ring-ring ${isMine ? "items-end" : "items-start"}`}
+    >
       <span className="text-xs text-muted-foreground">
         {isMine ? "나" : message.senderNickname} · {sentAtLabel(message)}
       </span>
       {replyTo && (
-        <p className="line-clamp-2 max-w-[85%] border-l-2 pl-2 text-xs wrap-anywhere text-muted-foreground">
+        <button
+          type="button"
+          title="원래 메시지 보기"
+          className="line-clamp-2 max-w-[85%] border-l-2 pl-2 text-left text-xs wrap-anywhere text-muted-foreground hover:underline"
+          onClick={() => onOpen(replyTo.seq)}
+        >
           {replyTo.senderNickname}: {hiddenNotice(replyTo) ?? replyTo.text}
-        </p>
+        </button>
       )}
       {message.photo && !notice ? (
         // 높이를 미리 잡아 두어, 사진이 늦게 와도 보던 자리가 밀리지 않는다

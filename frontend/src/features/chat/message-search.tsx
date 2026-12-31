@@ -16,6 +16,8 @@ export function MessageSearch(props: {
   myId: string;
   /** 늘어나면 다시 찾는다. 지운 메시지가 찾은 목록에 남으면 안 된다 */
   deletedMessageCount: number;
+  /** 찾은 메시지를 대화의 그 자리에서 본다 */
+  onOpen: (seq: number) => void;
 }) {
   const [text, setText] = useState("");
   // 같은 말로 다시 찾아도 새로 읽게 번호를 붙인다
@@ -52,11 +54,13 @@ function Found({
   roomId,
   myId,
   deletedMessageCount,
+  onOpen,
   search,
 }: {
   roomId: string;
   myId: string;
   deletedMessageCount: number;
+  onOpen: (seq: number) => void;
   search: { text: string; id: number };
 }) {
   const query = useInfiniteQuery({
@@ -90,6 +94,13 @@ function Found({
             <p className="wrap-anywhere whitespace-pre-wrap">
               <LinkedText text={message.text} />
             </p>
+            <button
+              type="button"
+              className="self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => onOpen(message.seq)}
+            >
+              대화에서 보기
+            </button>
           </li>
         ))}
       </ul>

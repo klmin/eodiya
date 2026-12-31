@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -711,6 +711,60 @@ describe("대화", () => {
     expect(await screen.findByText("친구: 어디야")).toBeInTheDocument();
     expect(screen.queryByText("친구에게 답장: 어디야")).toBeNull();
     expect(bodies(fetchMock, "POST")).toEqual([{ text: "강남역", replyToSeq: 1 }]);
+  });
+
+  it("답장의 원래 메시지를 누르면 그 자리로 가고, 최근 대화로 돌아온다", async () => {
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) =>
+        message(from + i, FRIEND, `대화 ${from + i}`),
+      );
+    const original = { seq: 10, senderNickname: "친구", text: "대화 10", blocked: false };
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [
+            ...range(151, 199),
+            { ...message(200, FRIEND, "그거 말이야"), replyTo: { ...original, deleted: false } },
+          ],
+          nextCursor: 151,
+          deletedMessageCount: 0,
+        }),
+      [`GET ${MESSAGES}?before=31`]: () =>
+        Response.json({ messages: range(1, 30), deletedMessageCount: 0 }),
+      [`GET ${MESSAGES}?after=30`]: () =>
+        Response.json({ messages: range(31, 80), nextCursor: 80, deletedMessageCount: 0 }),
+      [`PUT ${MESSAGES}/read`]: () => new Response(null, { status: 204 }),
+      [`POST ${MESSAGES}`]: () => Response.json(message(200, ME.id, "응"), { status: 201 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const open = async () =>
+      userEvent.click(await screen.findByRole("button", { name: "친구: 대화 10" }));
+    const item = (text: string) => screen.getByText(text).closest("li")!;
+
+    await open();
+    await vi.waitFor(() => expect(item("대화 10")).toHaveFocus());
+    expect(screen.queryByText("그거 말이야")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "다음 대화 보기" }));
+    expect(await screen.findByText("대화 80")).toBeInTheDocument();
+    expect(item("대화 30")).toHaveFocus();
+    // 앞의 대화를 보고 있어도 읽은 곳은 그대로다
+    expect(bodies(fetchMock, "PUT")).toEqual([{ seq: 200 }]);
+
+    // 고른 메시지는 최근 대화로 돌아와도 잊지 않는다
+    await userEvent.click(within(item("대화 10")).getByRole("button", { name: "답장" }));
+    await userEvent.click(screen.getByRole("button", { name: "최근 대화로" }));
+    expect(screen.getByText("그거 말이야")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "최근 대화로" })).toBeNull();
+    expect(screen.getByText("친구에게 답장: 대화 10")).toBeInTheDocument();
+
+    // 보내면 보낸 것이 보이게 최근 대화로 온다
+    await open();
+    await userEvent.type(screen.getByRole("textbox", { name: "메시지" }), "응{Enter}");
+    expect(await screen.findByText("그거 말이야")).toBeInTheDocument();
+    expect(bodies(fetchMock, "POST")).toEqual([{ text: "응", replyToSeq: 10 }]);
   });
 
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {

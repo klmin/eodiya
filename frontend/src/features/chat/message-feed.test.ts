@@ -176,3 +176,65 @@ describe("MessageFeed", () => {
     expect(feed.getState().error).toBeNull();
   });
 });
+
+describe("가운데에서 읽기 시작한 MessageFeed", () => {
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it("앞뒤만 읽고, 뒤는 달라고 할 때만 이어 읽다가 끝에 닿으면 새 메시지를 따라간다", async () => {
+    const feed = new MessageFeed("r", 100);
+    list.mockResolvedValueOnce(page(range(71, 120), 71));
+    await feed.sync(200);
+    await feed.sync(201);
+    expect(list.mock.calls.map(([, cursor]) => cursor)).toEqual([{ before: 121 }]);
+    expect(feed.getState()).toMatchObject({ olderCursor: 71, hasNewer: true });
+
+    list.mockResolvedValueOnce(page(range(121, 170), 170));
+    await feed.loadNewer();
+    expect(list).toHaveBeenLastCalledWith("r", { after: 120 });
+    expect(feed.getState().hasNewer).toBe(true);
+    expect(list).toHaveBeenCalledTimes(2);
+
+    list.mockResolvedValueOnce(page(range(171, 201)));
+    await feed.loadNewer();
+    expect(feed.getState().hasNewer).toBe(false);
+    list.mockResolvedValueOnce(page([202]));
+    await feed.sync(202);
+    expect(seqs(feed)).toEqual(range(71, 202));
+  });
+
+  it("마지막 대화까지 읽혔으면 바로 새 메시지를 따라간다", async () => {
+    const feed = new MessageFeed("r", 5);
+    list.mockResolvedValueOnce(page(range(1, 8)));
+    await feed.sync(8);
+    expect(feed.getState().hasNewer).toBe(false);
+    list.mockResolvedValueOnce(page([9]));
+    await feed.sync(9);
+    expect(seqs(feed)).toEqual(range(1, 9));
+  });
+
+  it("뒤를 읽다 실패하면 다시 불러올 때 마저 읽는다", async () => {
+    const feed = new MessageFeed("r", 1);
+    list.mockResolvedValueOnce(page(range(1, 21)));
+    await feed.sync(30);
+    list.mockRejectedValueOnce(new Error("끊김"));
+    await feed.loadNewer();
+    expect(feed.getState().error).not.toBeNull();
+
+    list.mockResolvedValueOnce(page(range(22, 30)));
+    await feed.retry();
+    expect(seqs(feed)).toEqual(range(1, 30));
+  });
+
+  it("지운 것은 읽어 둔 범위에서만 다시 읽어 비운다", async () => {
+    const feed = new MessageFeed("r", 100);
+    list.mockResolvedValueOnce(page(range(71, 120), 71));
+    await feed.sync(200, 0);
+    list.mockResolvedValueOnce(page(range(71, 120), 71, [100]));
+    await feed.sync(200, 1);
+
+    expect(list).toHaveBeenLastCalledWith("r", { before: 121 });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(feed.getState().messages.find((m) => m.seq === 100)?.deleted).toBe(true);
+  });
+});

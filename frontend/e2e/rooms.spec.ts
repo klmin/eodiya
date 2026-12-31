@@ -201,6 +201,45 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await friendContext.close();
 });
 
+test("찾은 메시지를 누르면 멀리 떨어져 있어도 그 자리로 간다", async ({ page }) => {
+  await page.goto("/");
+  await signUp(page, "민");
+  await page.getByLabel("새 방 이름").fill("긴 대화");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByLabel("메시지")).toBeVisible();
+  // 한 번에 읽는 50개보다 멀리 떨어지게 한다
+  await page.evaluate(async () => {
+    const token = document.cookie.match(/XSRF-TOKEN=([^;]+)/)![1]!;
+    for (let n = 1; n <= 55; n++) {
+      await fetch(`/api${location.pathname}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
+        body: JSON.stringify({ text: n === 2 ? "강남역 2번 출구" : `대화 ${n}` }),
+      });
+    }
+  });
+  await page.reload();
+  const log = page.getByRole("log");
+  await expect(log).toContainText("대화 55");
+  await expect(log).not.toContainText("강남역");
+
+  await page.getByRole("button", { name: "대화 찾기" }).click();
+  await page.getByLabel("찾을 말").fill("출구");
+  await page.getByLabel("찾을 말").press("Enter");
+  await page.getByRole("button", { name: "대화에서 보기" }).click();
+  await expect(log.getByText("강남역 2번 출구")).toBeInViewport();
+  await expect(log).not.toContainText("대화 55");
+
+  // 이어 붙여도 보던 자리에 머문다
+  await page.getByRole("button", { name: "다음 대화 보기" }).click();
+  await expect(log).toContainText("대화 55");
+  await expect(log.getByText("대화 22", { exact: true })).toBeInViewport();
+  await expect(log.getByText("대화 55", { exact: true })).not.toBeInViewport();
+
+  await page.getByRole("button", { name: "최근 대화로" }).click();
+  await expect(log.getByText("대화 55", { exact: true })).toBeInViewport();
+});
+
 test("방장이 내보내면 바로 방에서 빠지고 예전 링크로 돌아오지 못한다", async ({
   page,
   browser,
