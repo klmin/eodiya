@@ -773,6 +773,77 @@ describe("대화", () => {
     ]);
   });
 
+  it("메시지를 공지로 걸고 내리며, 다른 사람이 바꾸면 바로 보인다", async () => {
+    let notice: object | undefined;
+    const pinned = message(1, FRIEND, "강남역 2번 출구");
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [pinned] }),
+      [`GET /api/rooms/${ROOM_ID}/notice`]: () => Response.json({ notice }),
+      [`PUT ${MESSAGES}/1/notice`]: () => {
+        notice = pinned;
+        return new Response(null, { status: 204 });
+      },
+      [`DELETE ${MESSAGES}/1/notice`]: () => {
+        notice = undefined;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const bar = () => screen.findByRole("region", { name: "공지" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "공지" }));
+    expect(await bar()).toHaveTextContent("강남역 2번 출구");
+    // 이미 걸린 메시지는 다시 걸 수 없다
+    expect(screen.queryByRole("button", { name: "공지" })).toBeNull();
+    await userEvent.click(within(await bar()).getByRole("button", { name: /강남역/ }));
+    expect(within(screen.getByRole("log")).getByRole("listitem")).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "공지 내리기" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: "공지" })).toBeNull());
+
+    notice = message(2, FRIEND, "7시로 바꿔요");
+    FakeSocket.last.push({ sharing: false, latestMessageSeq: 1, participants: [] });
+    expect(await bar()).toHaveTextContent("7시로 바꿔요");
+    // 지우면 지운 수만 늘어난다
+    notice = undefined;
+    FakeSocket.last.push({
+      sharing: false,
+      latestMessageSeq: 1,
+      deletedMessageCount: 1,
+      participants: [],
+    });
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: "공지" })).toBeNull());
+    expect(fetchMock).toHaveBeenCalledWith(`${MESSAGES}/1/notice`, expect.anything());
+  });
+
+  it("지운 메시지는 신호가 없거나 다시 읽지 못해도 공지에 남지 않는다", async () => {
+    const mine = message(1, ME.id, "비밀번호 1234");
+    let notice = () => Response.json({ notice: mine });
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [mine, message(2, ME.id, "7시")] }),
+      [`GET /api/rooms/${ROOM_ID}/notice`]: () => notice(),
+      [`DELETE ${MESSAGES}/1`]: () => new Response(null, { status: 204 }),
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const bar = () => screen.queryByRole("region", { name: "공지" });
+    await screen.findByRole("region", { name: "공지" });
+    await userEvent.click(screen.getAllByRole("button", { name: "지우기" })[0]!);
+    await vi.waitFor(() => expect(bar()).toBeNull());
+
+    const live = { sharing: false, latestMessageSeq: 2, participants: [] };
+    notice = () => Response.json({ notice: message(2, ME.id, "7시") });
+    FakeSocket.last.push({ ...live, deletedMessageCount: 1 });
+    await screen.findByRole("region", { name: "공지" });
+    notice = () => Response.json({}, { status: 502 });
+    FakeSocket.last.push({ ...live, deletedMessageCount: 2 });
+    await vi.waitFor(() => expect(bar()).toBeNull());
+  });
+
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
     stubApi({
       ...loggedIn,

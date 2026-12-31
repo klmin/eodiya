@@ -36,6 +36,19 @@ export function deleteMessage(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/${seq}`, { method: "DELETE" });
 }
 
+/** 없거나 나에게 보이지 않는 메시지면 null. */
+export async function getNotice(roomId: string, signal?: AbortSignal): Promise<Message | null> {
+  if (!isRoomId(roomId)) throw new Error("invalid room id");
+  type Body = components["schemas"]["RoomNoticeResponse"];
+  return (await request<Body>(`/api/rooms/${roomId}/notice`, { signal })).notice ?? null;
+}
+
+export function setNotice(roomId: string, seq: number, pinned: boolean): Promise<void> {
+  return request<void>(`${messagesPath(roomId)}/${seq}/notice`, {
+    method: pinned ? "PUT" : "DELETE",
+  });
+}
+
 export function markRead(roomId: string, seq: number): Promise<void> {
   return request<void>(`${messagesPath(roomId)}/read`, {
     method: "PUT",

@@ -12,6 +12,7 @@ import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.ChatMessagePort
+import com.klmin.eodiya.chat.application.port.out.NoticePort
 import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.application.port.out.PublishMessagePort
 import com.klmin.eodiya.chat.domain.ChatMessage
@@ -35,6 +36,7 @@ class ChatService(
     private val chatMessagePort: ChatMessagePort,
     private val publishMessagePort: PublishMessagePort,
     private val photoTrashPort: PhotoTrashPort,
+    private val noticePort: NoticePort,
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
@@ -73,6 +75,7 @@ class ChatService(
         val deleted = message.delete(requesterId)
         if (deleted === message) return
         chatMessagePort.update(deleted)
+        noticePort.delete(roomId, seq)
         message.photoId?.let { photoTrashPort.put(it, clock.instant()) }
         messageSequenceUseCase.countDeleted(roomId)
         publishMessagePort.publishDeleted(deleted)
@@ -89,6 +92,13 @@ class ChatService(
         }
         val page = found.take(size)
         MessageListResult(page.sortedBy { it.seq }.withReplies(roomId, memberId, joinedSeq), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun find(roomId: UUID, seq: Long, memberId: UUID): MessageResult? {
+        // 번호는 1부터다
+        if (seq <= 0) return null
+        return list(ListMessagesQuery(roomId, memberId, MessageCursor.After(seq - 1), size = 1)).messages.singleOrNull()?.takeIf { it.message.seq == seq }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

@@ -8,6 +8,60 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/rooms/{roomId}/messages/{seq}/notice" : {
+      "put" : {
+        "tags" : [ "notice-controller" ],
+        "operationId" : "pinNotice",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "notice-controller" ],
+        "operationId" : "unpinNotice",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/read" : {
       "put" : {
         "tags" : [ "chat-controller" ],
@@ -614,6 +668,33 @@
         }
       }
     },
+    "/api/rooms/{roomId}/notice" : {
+      "get" : {
+        "tags" : [ "notice-controller" ],
+        "operationId" : "getNotice",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomNoticeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages/{seq}/photo" : {
       "get" : {
         "tags" : [ "photo-controller" ],
@@ -1113,6 +1194,15 @@
           }
         },
         "required" : [ "id", "lastActiveAt", "muted", "name", "participantCount", "unreadCount" ]
+      },
+      "RoomNoticeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notice" : {
+            "$ref" : "#/components/schemas/MessageResponse",
+            "description" : "걸어 둔 메시지. 없거나 나에게 보이지 않는 메시지면 없다"
+          }
+        }
       },
       "AppointmentAnswerResponse" : {
         "type" : "object",

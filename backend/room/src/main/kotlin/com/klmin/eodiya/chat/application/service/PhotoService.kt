@@ -2,8 +2,6 @@ package com.klmin.eodiya.chat.application.service
 
 import com.klmin.eodiya.chat.application.MessageNotFoundException
 import com.klmin.eodiya.chat.application.port.`in`.DiscardPhotosUseCase
-import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
-import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
@@ -50,10 +48,7 @@ class PhotoService(
 
     // 대화에서 읽는 것과 같은 규칙과 스냅샷을 쓴다. 따로 확인하면 그 사이에 나간 사람이 볼 수 있다
     override fun viewPhoto(roomId: UUID, seq: Long, viewerId: UUID): ByteArray {
-        // 번호는 1부터다
-        if (seq <= 0) throw MessageNotFoundException()
-        val seen = readMessagesUseCase.list(ListMessagesQuery(roomId, viewerId, MessageCursor.After(seq - 1), size = 1)).messages.singleOrNull()
-        val photoId = seen?.takeIf { it.message.seq == seq && !it.blocked }?.message?.photoId
+        val photoId = readMessagesUseCase.find(roomId, seq, viewerId)?.takeUnless { it.blocked }?.message?.photoId
         return photoId?.let(photoStorePort::load) ?: throw MessageNotFoundException()
     }
 
