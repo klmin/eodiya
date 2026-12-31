@@ -141,6 +141,43 @@
         }
       }
     },
+    "/api/rooms/{id}/owner" : {
+      "put" : {
+        "tags" : [ "room-controller" ],
+        "operationId" : "handOver",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HandOverRoomRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/notifications" : {
       "put" : {
         "tags" : [ "room-controller" ],
@@ -767,25 +804,15 @@
         },
         "required" : [ "going", "place", "startsAt" ]
       },
-      "MuteRoomRequest" : {
+      "HandOverRoomRequest" : {
         "type" : "object",
         "properties" : {
-          "muted" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "muted" ]
-      },
-      "OpenRoomRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
+          "memberId" : {
             "type" : "string",
-            "maxLength" : 50,
-            "minLength" : 0
+            "format" : "uuid"
           }
         },
-        "required" : [ "name" ]
+        "required" : [ "memberId" ]
       },
       "ParticipantResponse" : {
         "type" : "object",
@@ -833,6 +860,26 @@
           }
         },
         "required" : [ "id", "inviteCode", "muted", "name", "ownerId", "participants" ]
+      },
+      "MuteRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "muted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "muted" ]
+      },
+      "OpenRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "MessageResponse" : {
         "type" : "object",

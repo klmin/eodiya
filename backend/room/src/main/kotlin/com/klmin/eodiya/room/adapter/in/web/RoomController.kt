@@ -60,6 +60,11 @@ class RoomController(
     @PatchMapping("/{id}")
     fun rename(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: RenameRoomRequest): RoomResponse = RoomResponse.from(manageRoomUseCase.rename(id, request.name!!, memberId))
 
+    /** 방장을 넘긴다. */
+    @RateLimited("hand-over-room", limit = 30, periodSeconds = 3600)
+    @PutMapping("/{id}/owner")
+    fun handOver(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: HandOverRoomRequest): RoomResponse = RoomResponse.from(manageRoomUseCase.handOver(id, request.memberId!!, memberId))
+
     /** 나에게 오는 이 방의 새 메시지 알림. 기기마다가 아니라 내 모든 기기에 해당한다. */
     @PutMapping("/{id}/notifications")
     @ResponseStatus(HttpStatus.NO_CONTENT)

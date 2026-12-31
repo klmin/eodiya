@@ -99,6 +99,13 @@ export function leaveRoom(id: string): Promise<void> {
   return request<void>(`${roomPath(id)}/participants/me`, { method: "DELETE" });
 }
 
+export function handOverRoom(id: string, memberId: string): Promise<Room> {
+  return request<Room>(`${roomPath(id)}/owner`, {
+    method: "PUT",
+    body: JSON.stringify({ memberId }),
+  });
+}
+
 export function removeParticipant(id: string, memberId: string): Promise<Room> {
   if (!isRoomId(memberId)) throw new Error("invalid member id");
   return request<Room>(`${roomPath(id)}/participants/${memberId}`, { method: "DELETE" });

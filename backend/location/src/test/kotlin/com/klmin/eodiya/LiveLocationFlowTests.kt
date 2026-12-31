@@ -202,7 +202,7 @@ class LiveLocationFlowTests {
                 Callable {
                     var leaked = 0
                     while (!done.get()) {
-                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), emptyList(), RoomState("방", 0, 0), now).viewedBy(last)!!
+                        val view = LiveRoom(liveLocationPort.findParticipants(roomId, members), emptyList(), RoomState("방", 0, 0, null), now).viewedBy(last)!!
                         if (view.participants.first().location != null) leaked++
                     }
                     leaked
@@ -373,6 +373,19 @@ class LiveLocationFlowTests {
         publish("eodiya.room", "room-renamed.v1", EventExamples.roomRenamed(UUID.fromString(roomId)))
 
         socket.await { it["roomName"].asString() == "가족" }
+    }
+
+    @Test
+    fun handingOverReachesOpenScreens() {
+        val (_, friend, roomId) = roomOfTwo()
+        val socket = friend.connect(roomId)
+        socket.await { it["ownerId"].isNull }
+
+        val newOwner = UUID.randomUUID()
+        roomService.rooms.getValue(UUID.fromString(roomId)).ownerId = newOwner
+        publish("eodiya.room", "room-owner-changed.v1", EventExamples.roomOwnerChanged(UUID.fromString(roomId)))
+
+        socket.await { it["ownerId"].asString() == "$newOwner" }
     }
 
     @Test

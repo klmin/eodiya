@@ -68,6 +68,13 @@ class Room private constructor(
         return with(name = validName(name))
     }
 
+    /** 방에 있는 다른 사람에게 방장을 넘긴다. */
+    fun handOver(memberId: UUID, requesterId: UUID): Room {
+        requireOwner(requesterId)
+        if (!hasParticipant(memberId)) throw DomainValidationException("방에 있는 사람에게만 넘길 수 있습니다.")
+        return with(ownerId = memberId)
+    }
+
     /** 초대 링크를 새로 만든다. 예전 링크로는 더 들어올 수 없다. */
     fun renewInviteCode(requesterId: UUID): Room {
         requireOwner(requesterId)

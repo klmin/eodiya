@@ -9,6 +9,7 @@ import { BlockButton } from "@/features/blocks/block-button";
 import { ChatSection } from "@/features/chat/chat-section";
 import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
+import { HandOver } from "@/features/rooms/hand-over";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
 import { MuteToggle } from "@/features/rooms/mute-toggle";
@@ -69,7 +70,10 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
             <>
               <BlockButton {...participant} />
               {room.ownerId === myId && (
-                <RemoveParticipant roomId={room.id} participant={participant} />
+                <>
+                  <HandOver roomId={room.id} participant={participant} />
+                  <RemoveParticipant roomId={room.id} participant={participant} />
+                </>
               )}
             </>
           )

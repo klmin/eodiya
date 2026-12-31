@@ -400,6 +400,41 @@ describe("방 설정", () => {
     expect(await screen.findByRole("heading", { name: "금요일 모임" })).toBeInTheDocument();
   });
 
+  it("방장을 넘겨받으면 할 수 있는 일이 바로 보인다", async () => {
+    let room = ROOM;
+    await openMyRoom({}, () => room);
+    expect(screen.queryByRole("button", { name: /방장 넘기기/ })).toBeNull();
+
+    room = { ...ROOM, ownerId: ME.id };
+    const participants = ROOM.participants.map(({ memberId }) => ({ memberId, sharing: false }));
+    FakeSocket.last.push({ sharing: false, roomName: ROOM.name, ownerId: ME.id, participants });
+
+    expect(await screen.findByRole("button", { name: "친구 내보내기" })).toBeInTheDocument();
+  });
+
+  it("확인한 뒤에 방장을 넘기고, 넘기면 방장의 일을 할 수 없다", async () => {
+    const mine = { ...ROOM, ownerId: ME.id };
+    let room = mine;
+    const fetchMock = await openMyRoom(
+      {
+        [`PUT /api/rooms/${ROOM_ID}/owner`]: () => {
+          room = ROOM;
+          return Response.json(ROOM);
+        },
+      },
+      () => room,
+    );
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const button = screen.getByRole("button", { name: "친구에게 방장 넘기기" });
+
+    await userEvent.click(button);
+    expect(bodies(fetchMock, "PUT")).toEqual([]);
+    await userEvent.click(button);
+
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: /내보내기/ })).toBeNull());
+    expect(bodies(fetchMock, "PUT")).toEqual([{ memberId: FRIEND }]);
+  });
+
   it("이 방의 알림만 끈다", async () => {
     let muted = false;
     const fetchMock = await openMyRoom(

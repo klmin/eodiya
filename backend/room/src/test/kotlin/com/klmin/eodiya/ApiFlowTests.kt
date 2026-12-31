@@ -231,6 +231,30 @@ class ApiFlowTests {
 
     // 끈 것은 나에게만 보이고, 읽은 곳과 섞이지 않는다
     @Test
+    fun handsOverTheRoom() {
+        val owner = member()
+        val friend = member()
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "귀가")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        fun handOver(requester: UUID, target: UUID?) = mockMvc.put("/api/rooms/${room.id}/owner") {
+            with(login(requester))
+            json(target?.let { """{"memberId":"$it"}""" } ?: "{}")
+        }
+
+        handOver(friend, friend).andExpect { status { isForbidden() } }
+        handOver(member(), friend).andExpect { status { isNotFound() } }
+        handOver(owner, member()).andExpect { status { isBadRequest() } }
+        handOver(owner, null).andExpect { status { isBadRequest() } }
+
+        handOver(owner, friend).andExpect {
+            status { isOk() }
+            jsonPath("$.ownerId") { value("$friend") }
+        }
+        handOver(owner, owner).andExpect { status { isForbidden() } }
+        handOver(friend, owner).andExpect { status { isOk() } }
+    }
+
+    @Test
     fun mutingIsPersonal() {
         val owner = member()
         val friend = member()

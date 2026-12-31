@@ -13,6 +13,8 @@ interface PublishRoomEventPort {
 
     fun renamed(roomId: UUID)
 
+    fun ownerChanged(roomId: UUID)
+
     /** 참여자는 그대로인데 서로 볼 수 있는 것이 바뀌었다. */
     fun visibilityChanged(roomId: UUID)
 }
