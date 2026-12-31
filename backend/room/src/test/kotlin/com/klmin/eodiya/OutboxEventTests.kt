@@ -149,6 +149,19 @@ class OutboxEventTests {
     }
 
     @Test
+    fun announcesHandingOverOnlyWhenTheOwnerChanges() {
+        val owner = testMembers.signUp("방장")
+        val friend = testMembers.signUp("친구")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+
+        manageRoomUseCase.handOver(room.id, owner, owner)
+        manageRoomUseCase.handOver(room.id, friend, owner)
+
+        assertThat(wal.take("room-owner-changed.v1")).containsExactly(jsonMapper.readTree(EventExamples.roomOwnerChanged(room.id)))
+    }
+
+    @Test
     fun announcesWhoCameAndWent() {
         val owner = testMembers.signUp("방장")
         val friend = testMembers.signUp("친구")

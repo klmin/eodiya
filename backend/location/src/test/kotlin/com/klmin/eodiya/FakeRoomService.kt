@@ -21,6 +21,9 @@ class FakeRoomService {
         val blocks = CopyOnWriteArrayList<Pair<UUID, UUID>>()
         val messages = CopyOnWriteArrayList<String>()
         val deletedMessageCount = AtomicLong()
+
+        @Volatile
+        var ownerId: UUID? = null
     }
 
     val rooms = ConcurrentHashMap<UUID, Room>()
@@ -50,7 +53,7 @@ class FakeRoomService {
             what == "presence" -> {
                 val participants = room.participants.entries.sortedBy { it.value }.joinToString { (id, joinedAt) -> """{"memberId":"$id","joinedAt":"$joinedAt"}""" }
                 val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
-                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}}""")
+                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"ownerId":${room.ownerId?.let { "\"$it\"" }},"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}}""")
             }
 
             else -> {

@@ -12,7 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** 형식은 events/ 의 participant-joined.v1, participants-left.v1, room-renamed.v1, visibility-changed.v1 */
+/** 형식은 events/ 의 participant-joined.v1, participants-left.v1, room-renamed.v1, room-owner-changed.v1, visibility-changed.v1 */
 @Component
 internal class RoomEventAdapter(private val outbox: Outbox) : PublishRoomEventPort {
 
@@ -23,10 +23,15 @@ internal class RoomEventAdapter(private val outbox: Outbox) : PublishRoomEventPo
     // 이름은 싣지 않는다. 받는 쪽이 지금의 이름을 묻는다
     override fun renamed(roomId: UUID) = outbox.append(CHANNEL, roomId, "room-renamed.v1", RoomRenamed(roomId))
 
+    // 새 방장도 싣지 않는다. 받는 쪽이 지금의 방장을 묻는다
+    override fun ownerChanged(roomId: UUID) = outbox.append(CHANNEL, roomId, "room-owner-changed.v1", RoomOwnerChanged(roomId))
+
     // 누가 누구를 차단했는지는 싣지 않는다
     override fun visibilityChanged(roomId: UUID) = outbox.append(CHANNEL, roomId, "visibility-changed.v1", VisibilityChanged(roomId))
 
     private data class RoomRenamed(val roomId: UUID)
+
+    private data class RoomOwnerChanged(val roomId: UUID)
 
     private data class VisibilityChanged(val roomId: UUID)
 

@@ -47,7 +47,7 @@ data class LiveParticipant(val participant: Participant, val sharing: Sharing?, 
 }
 
 /** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가 있다는 신호다. */
-data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long)
+data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val ownerId: UUID?)
 
 data class LiveView(
     val sharing: Boolean,

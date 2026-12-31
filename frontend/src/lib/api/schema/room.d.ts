@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["handOver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/notifications": {
         parameters: {
             query?: never;
@@ -296,11 +312,9 @@ export interface components {
             startsAt: string;
             going: boolean;
         };
-        MuteRoomRequest: {
-            muted: boolean;
-        };
-        OpenRoomRequest: {
-            name: string;
+        HandOverRoomRequest: {
+            /** Format: uuid */
+            memberId: string;
         };
         ParticipantResponse: {
             /** Format: uuid */
@@ -319,6 +333,12 @@ export interface components {
             participants: components["schemas"]["ParticipantResponse"][];
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
+        };
+        MuteRoomRequest: {
+            muted: boolean;
+        };
+        OpenRoomRequest: {
+            name: string;
         };
         MessageResponse: {
             /**
@@ -532,6 +552,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    handOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResponse"];
+                };
             };
         };
     };

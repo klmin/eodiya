@@ -11,5 +11,8 @@ interface ManageRoomUseCase {
 
     fun rename(roomId: UUID, name: String, requesterId: UUID): RoomDetailResult
 
+    /** 넘긴 뒤에는 되돌릴 수 없다. 새 방장이 다시 넘겨야 한다. */
+    fun handOver(roomId: UUID, memberId: UUID, requesterId: UUID): RoomDetailResult
+
     fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult
 }

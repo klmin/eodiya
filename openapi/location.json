@@ -414,6 +414,10 @@
           "roomName" : {
             "type" : "string"
           },
+          "ownerId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
           "latestMessageSeq" : {
             "type" : "integer",
             "format" : "int64",

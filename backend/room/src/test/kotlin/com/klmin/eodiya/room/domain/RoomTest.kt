@@ -89,6 +89,18 @@ class RoomTest {
         }
     }
 
+    @Test
+    fun ownerHandsOverToSomeoneInTheRoom() {
+        val joined = room.join(friend, NOW)
+        val handedOver = joined.handOver(friend, owner)
+
+        assertThat(handedOver.ownerId).isEqualTo(friend)
+        assertThat(handedOver.participants).isEqualTo(joined.participants)
+        assertThatThrownBy { handedOver.rename("가족", owner) }.isInstanceOf(ForbiddenException::class.java)
+        assertThatThrownBy { joined.handOver(friend, friend) }.isInstanceOf(ForbiddenException::class.java)
+        assertThatThrownBy { joined.handOver(UUID.randomUUID(), owner) }.isInstanceOf(DomainValidationException::class.java)
+    }
+
     private fun open(name: String = "강남역") = Room.open(UUID.randomUUID(), name, owner, NOW)
 
     private companion object {

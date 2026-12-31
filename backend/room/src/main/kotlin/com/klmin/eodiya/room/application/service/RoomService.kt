@@ -151,6 +151,18 @@ class RoomService(
     }
 
     @Transactional
+    override fun handOver(roomId: UUID, memberId: UUID, requesterId: UUID): RoomDetailResult {
+        val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId)
+        val handedOver = room.handOver(memberId, requesterId)
+        if (handedOver.ownerId != room.ownerId) {
+            saveRoomPort.update(handedOver)
+            events.ownerChanged(roomId)
+            log.info("room handed over: id={}", roomId)
+        }
+        return handedOver.toDetail(requesterId)
+    }
+
+    @Transactional
     override fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean) {
         if (!saveRoomPort.setMuted(roomId, memberId, muted)) throw RoomNotFoundException()
     }
@@ -165,8 +177,8 @@ class RoomService(
     // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun getPresence(roomId: UUID): PresenceResult {
-        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), "", 0, 0)
-        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.name, room.lastMessageSeq, room.deletedMessageCount)
+        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), null, "", 0, 0)
+        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.ownerId, room.name, room.lastMessageSeq, room.deletedMessageCount)
     }
 
     override fun getAudience(roomId: UUID): RoomAudienceResult {
