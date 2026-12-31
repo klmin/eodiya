@@ -9,4 +9,7 @@ interface PublishMessagePort {
 
     /** 메시지를 지웠다고 알린다. 지우는 트랜잭션 안에서 부른다. */
     fun publishDeleted(message: ChatMessage)
+
+    /** 누가 새로 읽었다고 알린다. 읽은 곳을 올리는 트랜잭션 안에서 부른다. */
+    fun publishRead(roomId: UUID)
 }

@@ -17,7 +17,7 @@ class LiveRoom(
         return LiveView(
             sharing = viewer.isSharing(now),
             sharingExpiresAt = viewer.sharing?.takeIf { viewer.isSharing(now) }?.expiresAt,
-            state = state,
+            state = state.copy(reads = state.reads.filter { it.memberId != viewerId }),
             participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer), Block(viewerId, it.memberId) in blocks) },
         )
     }
@@ -46,8 +46,11 @@ data class LiveParticipant(val participant: Participant, val sharing: Sharing?, 
     fun isSharing(now: Instant): Boolean = sharing?.isActive(now) == true && sharing.joinedAt == participant.joinedAt
 }
 
-/** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가 있다는 신호다. */
-data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val ownerId: UUID?)
+/** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가 있다는 신호다. 보는 사람에게는 reads 에서 자기 것을 뺀다. */
+data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val ownerId: UUID?, val reads: List<MessageRead> = emptyList())
+
+/** 들어온 뒤(after)부터 upTo 까지의 메시지를 읽었다. */
+data class MessageRead(val memberId: UUID, val after: Long, val upTo: Long)
 
 data class LiveView(
     val sharing: Boolean,

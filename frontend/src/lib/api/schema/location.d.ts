@@ -210,6 +210,8 @@ export interface components {
              * @description 방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다
              */
             deletedMessageCount: number;
+            /** @description 나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다 */
+            reads: components["schemas"]["ReadResponse"][];
             participants: components["schemas"]["LiveParticipantResponse"][];
         };
         LocationResponse: {
@@ -226,6 +228,18 @@ export interface components {
              * @description 이 시각이 지나면 화면에서 지운다
              */
             expiresAt: string;
+        };
+        ReadResponse: {
+            /**
+             * Format: int64
+             * @description 들어온 때의 번호. 이 뒤의 메시지만 볼 수 있다
+             */
+            after: number;
+            /**
+             * Format: int64
+             * @description 이 번호까지 읽었다
+             */
+            upTo: number;
         };
         SharingListResponse: {
             sharings: components["schemas"]["SharingResponse"][];

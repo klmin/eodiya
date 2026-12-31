@@ -376,6 +376,21 @@ class LiveLocationFlowTests {
     }
 
     @Test
+    fun readingReachesOpenScreensWithoutTellingWhoRead() {
+        val (me, friend, roomId) = roomOfTwo()
+        val socket = friend.connect(roomId)
+        socket.await { it["reads"].isEmpty }
+
+        val room = roomService.rooms.getValue(UUID.fromString(roomId))
+        room.reads[me.id] = 1L..4L
+        room.reads[friend.id] = 3L..5L
+        publish("eodiya.chat", "messages-read.v1", EventExamples.messagesRead(UUID.fromString(roomId)))
+
+        val reads = socket.await { !it["reads"].isEmpty }["reads"]
+        assertThat(reads).isEqualTo(jsonMapper.readTree("""[{"after":0,"upTo":4}]"""))
+    }
+
+    @Test
     fun handingOverReachesOpenScreens() {
         val (_, friend, roomId) = roomOfTwo()
         val socket = friend.connect(roomId)

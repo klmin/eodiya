@@ -33,8 +33,8 @@ internal interface RoomJpaRepository : JpaRepository<RoomJpaEntity, UUID> {
     @Modifying
     @Query(
         """
-        update room_participants p set read_seq = greatest(p.read_seq, least(:seq, r.last_message_seq))
-        from rooms r where r.id = p.room_id and p.room_id = :roomId and p.member_id = :memberId
+        update room_participants p set read_seq = least(:seq, r.last_message_seq)
+        from rooms r where r.id = p.room_id and p.room_id = :roomId and p.member_id = :memberId and p.read_seq < least(:seq, r.last_message_seq)
         """,
         nativeQuery = true,
     )

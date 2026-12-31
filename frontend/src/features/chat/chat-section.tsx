@@ -11,6 +11,7 @@ import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
 import { PhotoForm } from "./photo-form";
+import { readLabel } from "./read-label";
 import { useMarkRead } from "./use-mark-read";
 
 const timeFormat = new Intl.DateTimeFormat("ko", {
@@ -87,6 +88,9 @@ export function ChatSection({
                 roomId={roomId}
                 message={message}
                 isMine={message.senderId === myId}
+                readLabel={
+                  message.senderId === myId ? readLabel(message.seq, live?.reads ?? []) : null
+                }
                 deleting={remove.isPending}
                 onReply={() => setReplySeq(message.seq)}
                 onDelete={() => confirmRemove(message.seq)}
@@ -129,6 +133,7 @@ function MessageItem({
   roomId,
   message,
   isMine,
+  readLabel,
   deleting,
   onReply,
   onDelete,
@@ -136,6 +141,7 @@ function MessageItem({
   roomId: string;
   message: Message;
   isMine: boolean;
+  readLabel: string | null;
   deleting: boolean;
   onReply: () => void;
   onDelete: () => void;
@@ -172,7 +178,8 @@ function MessageItem({
         </p>
       )}
       {!notice && (
-        <div className="flex gap-3">
+        <div className="flex gap-3 text-xs text-muted-foreground">
+          {readLabel && <span>{readLabel}</span>}
           <button type="button" className={ACTION_STYLE} onClick={onReply}>
             답장
           </button>

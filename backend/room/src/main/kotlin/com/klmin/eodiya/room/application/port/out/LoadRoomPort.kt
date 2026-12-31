@@ -25,6 +25,9 @@ interface LoadRoomPort {
 
     /** 이 방의 알림을 끈 회원. */
     fun findMutedIds(roomId: UUID): Set<UUID>
+
+    /** 회원마다 어디까지 읽었는지. */
+    fun findReadSeqs(roomId: UUID): Map<UUID, Long>
 }
 
 /** readSeq 는 어디까지 읽었는지, muted 는 알림을 껐는지. */

@@ -766,6 +766,23 @@ describe("대화", () => {
     expect(bodies(fetchMock, "POST")).toEqual([{ text: "강남역", replyToSeq: 1 }]);
   });
 
+  it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({ messages: [message(1, FRIEND, "어디야"), message(2, ME.id, "강남역")] }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    expect(await screen.findByText("강남역")).toBeInTheDocument();
+    expect(screen.queryByText("읽음")).toBeNull();
+
+    const live = { sharing: false, latestMessageSeq: 2, participants: [] };
+    FakeSocket.last.push({ ...live, reads: [{ after: 0, upTo: 2 }] });
+
+    expect(await screen.findAllByText("읽음")).toHaveLength(1);
+  });
+
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {
     let fail = true;
     const fetchMock = stubApi({

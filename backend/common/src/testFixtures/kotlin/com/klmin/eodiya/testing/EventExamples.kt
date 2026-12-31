@@ -9,6 +9,7 @@ import kotlin.io.path.readText
 object EventExamples {
     private val messageSent = read("message-sent.v1.json")
     private val messageDeleted = read("message-deleted.v1.json")
+    private val messagesRead = read("messages-read.v1.json")
     private val appointmentSoon = read("appointment-soon.v1.json")
     private val loginEnded = read("login-ended.v1.json")
     private val participantJoined = read("participant-joined.v1.json")
@@ -25,6 +26,8 @@ object EventExamples {
         .replace("\"019b0000-0000-7000-8000-000000000003\"", recipients.joinToString { "\"$it\"" })
         .replace("\"seq\": 12", "\"seq\": $seq")
         .replace("어디야?", preview)
+
+    fun messagesRead(roomId: UUID): String = messagesRead.replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
 
     fun messageDeleted(roomId: UUID, seq: Long = 12): String = messageDeleted
         .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())

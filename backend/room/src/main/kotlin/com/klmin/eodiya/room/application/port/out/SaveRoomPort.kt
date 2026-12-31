@@ -11,7 +11,7 @@ interface SaveRoomPort {
 
     fun delete(room: Room)
 
-    /** 읽은 번호를 seq 까지 올린다. 줄어들지 않고, 방의 마지막 번호를 넘지 않는다. 참여자가 아니면 false. */
+    /** 읽은 번호를 seq 까지 올린다. 줄어들지 않고, 방의 마지막 번호를 넘지 않는다. 이미 읽었거나 참여자가 아니면 false. */
     fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Boolean
 
     /** 참여자가 아니면 false. */

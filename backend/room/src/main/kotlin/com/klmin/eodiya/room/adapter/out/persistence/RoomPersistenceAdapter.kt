@@ -48,6 +48,10 @@ internal class RoomPersistenceAdapter(
         dsl.select(MEMBER_ID).from(this).where(ROOM_ID.eq(roomId), MUTED.isTrue).fetchSet { it[MEMBER_ID]!! }
     }
 
+    override fun findReadSeqs(roomId: UUID): Map<UUID, Long> = with(ROOM_PARTICIPANTS) {
+        dsl.select(MEMBER_ID, READ_SEQ).from(this).where(ROOM_ID.eq(roomId)).associate { it[MEMBER_ID]!! to it[READ_SEQ]!! }
+    }
+
     override fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean): Boolean = repository.setMuted(roomId, memberId, muted) > 0
 
     override fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Boolean = repository.raiseReadSeq(roomId, memberId, seq) > 0
