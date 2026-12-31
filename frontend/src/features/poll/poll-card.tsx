@@ -1,11 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { startTransition, useActionState, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { ActionState } from "@/lib/action-state";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
-import { closePoll, getPoll, type Poll, type Room, roomKeys, vote } from "@/lib/api/rooms";
+import { getPoll, type Poll, type Room, roomKeys } from "@/lib/api/rooms";
 
+import { type BallotChange, submitBallot } from "./actions";
 import { PollForm } from "./poll-form";
 
 // 고르는 것은 방에 말하지 않아 신호가 없다. 투표하는 동안에만 다시 읽는다
@@ -63,14 +65,16 @@ export function PollCard({
 
 function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: roomKeys.poll(room.id) });
-  const choose = useMutation({
-    mutationFn: (choices: number[]) => vote(room.id, poll.id, choices),
-    onSettled: refresh,
-  });
-  const close = useMutation({ mutationFn: () => closePoll(room.id, poll.id), onSettled: refresh });
-  const busy = choose.isPending || close.isPending;
-  const error = choose.error ?? close.error;
+  const [state, dispatch, busy] = useActionState(
+    async (_prev: ActionState, change: BallotChange): Promise<ActionState> => {
+      const result = await submitBallot(room.id, poll.id, change);
+      // 실패했어도 그사이 마쳤거나 응답만 받지 못했을 수 있어 다시 읽는다
+      await queryClient.invalidateQueries({ queryKey: roomKeys.poll(room.id) });
+      return result;
+    },
+    {},
+  );
+  const change = (change: BallotChange) => startTransition(() => dispatch(change));
   const mine = poll.options.flatMap(({ memberIds }, index) =>
     memberIds.includes(myId) ? [index] : [],
   );
@@ -90,7 +94,7 @@ function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) 
                 className="mt-1 accent-primary"
                 checked={mine.includes(index)}
                 disabled={busy}
-                onChange={() => choose.mutate(toggle(index))}
+                onChange={() => change({ type: "vote", choices: toggle(index) })}
               />
               <span className="min-w-0 flex-1 wrap-anywhere">
                 {text} <span className="text-muted-foreground">{memberIds.length}명</span>
@@ -114,15 +118,15 @@ function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) 
         disabled={busy}
         onClick={() => {
           if (window.confirm("투표를 마칠까요? 결과를 대화에 남기고, 더는 고를 수 없어요.")) {
-            close.mutate();
+            change({ type: "close" });
           }
         }}
       >
         투표 마치기
       </Button>
-      {error && (
+      {state.error && (
         <p role="alert" className="text-destructive">
-          {errorMessage(error)}
+          {state.error}
         </p>
       )}
     </>

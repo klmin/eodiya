@@ -663,6 +663,25 @@ describe("투표", () => {
     expect(await screen.findByRole("button", { name: "투표 열기" })).toBeInTheDocument();
   });
 
+  it("열지 못하면 쓴 것을 남기고 까닭을 보인다", async () => {
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${POLL}`]: () => Response.json({}),
+      [`POST ${POLL}`]: () =>
+        Response.json({ detail: "이미 하고 있는 투표가 있어요." }, { status: 409 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await userEvent.click(await screen.findByRole("button", { name: "투표 열기" }));
+    await userEvent.type(screen.getByLabelText("물어볼 말"), "어디서 볼까");
+    await userEvent.type(screen.getByLabelText("고를 것 1"), "강남");
+    await userEvent.type(screen.getByLabelText("고를 것 2"), "홍대{Enter}");
+
+    expect(await screen.findByText("이미 하고 있는 투표가 있어요.")).toBeInTheDocument();
+    expect(screen.getByLabelText("물어볼 말")).toHaveValue("어디서 볼까");
+    expect(screen.getByLabelText("고를 것 2")).toHaveValue("홍대");
+  });
+
   it("빈칸은 빼고 연다", async () => {
     const fetchMock = stubApi({
       ...loggedIn,
