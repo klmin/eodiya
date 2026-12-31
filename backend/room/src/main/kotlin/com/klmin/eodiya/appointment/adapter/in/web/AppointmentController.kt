@@ -5,7 +5,9 @@ import com.klmin.eodiya.appointment.application.port.`in`.AnswerAppointmentComma
 import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
+import com.klmin.eodiya.appointment.application.port.`in`.SkipAppointmentCommand
 import com.klmin.eodiya.appointment.domain.Appointment
+import com.klmin.eodiya.appointment.domain.Repeat
 import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import io.swagger.v3.oas.annotations.media.Schema
@@ -18,6 +20,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -38,7 +41,7 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun set(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: SetAppointmentRequest) {
-        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.timeZone!!))
+        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.repeat, request.timeZone!!))
     }
 
     @RateLimited("change-appointment", limit = 20, periodSeconds = 600)
@@ -46,6 +49,13 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cancel(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID) {
         manageAppointmentUseCase.cancel(roomId, memberId)
+    }
+
+    @RateLimited("change-appointment", limit = 20, periodSeconds = 600)
+    @PostMapping("/skip")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun skip(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: SkipAppointmentRequest) {
+        manageAppointmentUseCase.skip(SkipAppointmentCommand(roomId, memberId, request.startsAt!!))
     }
 
     @RateLimited("answer-appointment", limit = 20, periodSeconds = 600)
@@ -63,9 +73,14 @@ data class SetAppointmentRequest(
     val startsAt: Instant?,
     @field:NotBlank @field:Size(max = 64)
     val timeZone: String?,
+    @field:Schema(types = ["string", "null"], description = "없으면 한 번뿐이다")
+    val repeat: Repeat?,
 ) {
     override fun toString() = "SetAppointmentRequest(****)"
 }
+
+/** startsAt 은 건너뛰려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. */
+data class SkipAppointmentRequest(@field:NotNull val startsAt: Instant?)
 
 /** place 와 startsAt 은 보고 답한 약속이다. 그사이 바뀌었으면 409 다. */
 data class AnswerAppointmentRequest(
@@ -89,12 +104,14 @@ data class RoomAppointmentResponse(
 data class AppointmentResponse(
     @field:Schema(requiredMode = REQUIRED, description = "사람이 쓴 장소 이름") val place: String,
     @field:Schema(requiredMode = REQUIRED) val startsAt: Instant,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "되풀이하지 않으면 없다") val repeat: Repeat?,
     @field:Schema(requiredMode = REQUIRED, description = "답한 사람만 있다") val answers: List<AppointmentAnswerResponse>,
 ) {
     override fun toString() = "AppointmentResponse(****)"
 
     companion object {
-        fun from(result: AppointmentResult) = with(result) { AppointmentResponse(appointment.place, appointment.startsAt, answers.map { (memberId, going) -> AppointmentAnswerResponse(memberId, going) }) }
+        fun from(result: AppointmentResult) = with(result) { AppointmentResponse(appointment.place, appointment.startsAt, appointment.repeat, answers.map { (memberId, going) -> AppointmentAnswerResponse(memberId, going) }) }
     }
 }
 

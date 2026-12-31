@@ -1,6 +1,7 @@
 package com.klmin.eodiya.appointment.application.port.`in`
 
 import com.klmin.eodiya.appointment.domain.Appointment
+import com.klmin.eodiya.appointment.domain.Repeat
 import java.time.Instant
 import java.util.UUID
 
@@ -14,6 +15,9 @@ interface ManageAppointmentUseCase {
 
     fun cancel(roomId: UUID, memberId: UUID)
 
+    /** 되풀이하는 약속의 이번 것만 건너뛴다. 되풀이하지 않거나, 그사이 바뀌었거나 없어졌으면 ConflictException. */
+    fun skip(command: SkipAppointmentCommand)
+
     /** 가는지 답한다. 그사이 약속이 바뀌었거나 없어졌으면 ConflictException. */
     fun answer(command: AnswerAppointmentCommand)
 }
@@ -26,7 +30,10 @@ data class AnswerAppointmentCommand(val roomId: UUID, val memberId: UUID, val pl
     override fun toString() = "AnswerAppointmentCommand(roomId=$roomId)"
 }
 
-/** timeZone 은 방에 남기는 말에 시각을 적는 데 쓴다. 예) Asia/Seoul */
-data class SetAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val timeZone: String) {
+/** startsAt 은 건너뛰려고 본 약속의 시각이다. 둘이 같이 눌러도 한 번만 건너뛴다. */
+data class SkipAppointmentCommand(val roomId: UUID, val memberId: UUID, val startsAt: Instant)
+
+/** timeZone 은 방에 남기는 말에 시각을 적고 되풀이하는 날을 세는 데 쓴다. 예) Asia/Seoul */
+data class SetAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val repeat: Repeat?, val timeZone: String) {
     override fun toString() = "SetAppointmentCommand(roomId=$roomId)"
 }

@@ -3,6 +3,7 @@ package com.klmin.eodiya.appointment.domain
 import com.klmin.eodiya.common.error.DomainValidationException
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -13,9 +14,23 @@ import java.util.UUID
  *
  * 위치 공유와는 별개다. 시간이 되어도 공유를 켜지 않고, 켤지 묻기만 한다 (ADR 0001, 0015).
  */
-class Appointment private constructor(val roomId: UUID, val place: String, val startsAt: Instant, val reminded: Boolean) {
+class Appointment private constructor(
+    val roomId: UUID,
+    val place: String,
+    val startsAt: Instant,
+    val reminded: Boolean,
+    /** 한 번뿐이면 null. */
+    val repeat: Repeat?,
+    /** 때를 정한 사람의 시간대. */
+    val zone: ZoneId,
+    /** 되풀이할 시각. 서머타임으로 없는 시각이라 하루 밀려도, 그다음 날은 이 시각으로 돌아온다. */
+    val localTime: LocalTime,
+) {
 
-    fun isSameAs(other: Appointment): Boolean = place == other.place && startsAt == other.startsAt
+    fun isSameAs(other: Appointment): Boolean = isSameMeeting(other) && repeat == other.repeat
+
+    /** 가는지 답한 그 만남인가. 되풀이만 바뀐 것은 같은 만남이다. */
+    fun isSameMeeting(other: Appointment): Boolean = place == other.place && startsAt == other.startsAt
 
     /** 지난 약속은 어디에 있었는지의 기록이 되므로 보여 주지도, 남기지도 않는다. */
     fun isOver(now: Instant): Boolean = startsAt + KEPT_AFTER_START <= now
@@ -23,9 +38,19 @@ class Appointment private constructor(val roomId: UUID, val place: String, val s
     fun hasStarted(now: Instant): Boolean = startsAt <= now
 
     /** 방에 남길 말. 시각은 정한 사람의 시간대로 쓴다. */
-    fun describe(zone: ZoneId): String = "${TIME.withZone(zone).format(startsAt)}, $place"
+    fun describe(): String = "${TIME.withZone(zone).format(startsAt)}, $place${repeat?.let { " (${it.label})" }.orEmpty()}"
 
-    fun remind() = Appointment(roomId, place, startsAt, reminded = true)
+    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone, localTime)
+
+    /** 지금 보여 줄 약속. 끝났으면 되풀이하는 다음 것이고, 되풀이하지 않으면 null. */
+    fun at(now: Instant): Appointment? = if (isOver(now)) next(now) else this
+
+    /** 이번 것을 건너뛴 다음 약속. 되풀이하지 않으면 null. */
+    fun next(now: Instant): Appointment? = repeat?.let { repeat ->
+        generateSequence(repeat.after(startsAt.atZone(zone).toLocalDate()), repeat::after)
+            .map { Appointment(roomId, place, it.atTime(localTime).atZone(zone).toInstant(), reminded = false, repeat, zone, localTime) }
+            .first { !it.isOver(now) }
+    }
 
     companion object {
         const val PLACE_MAX_LENGTH = 50
@@ -35,15 +60,17 @@ class Appointment private constructor(val roomId: UUID, val place: String, val s
         private val MAX_AHEAD: Duration = Duration.ofDays(365)
 
         /** 이미 시작했어도 시각이 그대로면 만날 곳은 바꿀 수 있다. 시작이 얼마 남지 않았으면 정했다는 메시지가 곧 알림이므로 또 알리지 않는다. */
-        fun set(roomId: UUID, place: String, startsAt: Instant, now: Instant, before: Appointment? = null): Appointment {
+        fun set(roomId: UUID, place: String, startsAt: Instant, repeat: Repeat?, zone: ZoneId, now: Instant, before: Appointment? = null): Appointment {
             // PostgreSQL 은 NUL 문자를 저장하지 못한다
             val trimmed = place.replace("\u0000", "").trim()
             if (trimmed.isEmpty() || trimmed.length > PLACE_MAX_LENGTH) throw DomainValidationException("장소는 1~${PLACE_MAX_LENGTH}자여야 합니다.")
             if (startsAt <= now && startsAt != before?.startsAt) throw DomainValidationException("지난 시각으로 약속을 정할 수 없습니다.")
             if (startsAt > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
-            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now)
+            // 때를 바꾸지 않았으면 처음 정한 사람의 시간대와 시각을 이어받는다. 다른 시간대의 사람이나 서머타임에 밀린 날에 장소만 바꿔도 다음 약속이 달라지지 않는다
+            val (setZone, localTime) = before?.takeIf { it.startsAt == startsAt }?.let { it.zone to it.localTime } ?: (zone to startsAt.atZone(zone).toLocalTime())
+            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime)
         }
 
-        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean) = Appointment(roomId, place, startsAt, reminded)
+        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime)
     }
 }

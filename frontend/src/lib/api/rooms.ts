@@ -68,7 +68,7 @@ export async function getAppointment(
 /** null 이면 취소한다. */
 export function saveAppointment(
   id: string,
-  appointment: Pick<Appointment, "place" | "startsAt"> | null,
+  appointment: Pick<Appointment, "place" | "startsAt" | "repeat"> | null,
 ): Promise<void> {
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return request<void>(
@@ -77,6 +77,14 @@ export function saveAppointment(
       ? { method: "PUT", body: JSON.stringify({ ...appointment, timeZone }) }
       : { method: "DELETE" },
   );
+}
+
+/** 되풀이하는 약속의 이번 것만 건너뛴다. 그사이 바뀌었으면 409 로 실패한다. */
+export function skipAppointment(id: string, { startsAt }: Appointment): Promise<void> {
+  return request<void>(`${roomPath(id)}/appointment/skip`, {
+    method: "POST",
+    body: JSON.stringify({ startsAt }),
+  });
 }
 
 /** 보고 있는 약속에 답한다. 그사이 바뀌었으면 409 로 실패한다. */

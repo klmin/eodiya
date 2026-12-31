@@ -7,19 +7,35 @@ import { errorMessage } from "@/lib/api/client";
 import { type Appointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
 
 import { timeText, toLocalInput } from "./local-time";
+import { type Repeat, REPEAT_LABELS } from "./repeat";
 
 type Props = { roomId: string; appointment: Appointment | null; onClose: () => void };
+
+const CHOICES: { value: Repeat | undefined; label: string }[] = [
+  { value: undefined, label: "한 번만" },
+  ...(Object.keys(REPEAT_LABELS) as Repeat[]).map((value) => ({
+    value,
+    label: REPEAT_LABELS[value],
+  })),
+];
 
 export function AppointmentForm({ roomId, appointment, onClose }: Props) {
   const queryClient = useQueryClient();
   const [opened] = useState(appointment);
   const changed =
-    opened?.place !== appointment?.place || opened?.startsAt !== appointment?.startsAt;
+    opened?.place !== appointment?.place ||
+    opened?.startsAt !== appointment?.startsAt ||
+    opened?.repeat !== appointment?.repeat;
   const [place, setPlace] = useState(appointment?.place ?? "");
   const [time, setTime] = useState(appointment ? toLocalInput(new Date(appointment.startsAt)) : "");
+  const [repeat, setRepeat] = useState(appointment?.repeat);
   const { mutate, isPending, error } = useMutation({
     mutationFn: () =>
-      saveAppointment(roomId, { place: place.trim(), startsAt: new Date(time).toISOString() }),
+      saveAppointment(roomId, {
+        place: place.trim(),
+        startsAt: new Date(time).toISOString(),
+        repeat,
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: roomKeys.appointment(roomId) });
       onClose();
@@ -49,13 +65,27 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
         value={time}
         onChange={(event) => setTime(event.target.value)}
       />
+      <div role="group" aria-label="되풀이" className="flex flex-wrap gap-2">
+        {CHOICES.map(({ value, label }) => (
+          <Button
+            key={label}
+            type="button"
+            size="sm"
+            variant={repeat === value ? "default" : "outline"}
+            aria-pressed={repeat === value}
+            onClick={() => setRepeat(value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
       <p className="text-xs text-muted-foreground">
         방에 있는 모두에게 보여요. 시작 30분 전에 알려 드려요.
       </p>
       {changed && !isPending && (
         <p role="status">
           {appointment
-            ? `그사이 다른 사람이 약속을 바꿨어요: ${timeText(appointment.startsAt)}, ${appointment.place}`
+            ? `그사이 다른 사람이 약속을 바꿨어요: ${timeText(appointment.startsAt)}, ${appointment.place}${appointment.repeat ? ` (${REPEAT_LABELS[appointment.repeat]})` : ""}`
             : "그사이 다른 사람이 약속을 취소했어요."}
         </p>
       )}

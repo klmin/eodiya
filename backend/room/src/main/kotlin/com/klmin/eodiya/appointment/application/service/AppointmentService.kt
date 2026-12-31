@@ -5,6 +5,7 @@ import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.FollowAppointmentsUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
+import com.klmin.eodiya.appointment.application.port.`in`.SkipAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.out.AppointmentAnswerPort
 import com.klmin.eodiya.appointment.application.port.out.AppointmentPort
 import com.klmin.eodiya.appointment.application.port.out.PublishAppointmentPort
@@ -43,37 +44,48 @@ class AppointmentService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun get(roomId: UUID, memberId: UUID): AppointmentResult? {
         val participants = getRoomUseCase.getRoom(roomId, memberId).room.participants.map { it.memberId }.toSet()
-        return current(roomId)?.let { AppointmentResult(it, answerPort.findAll(roomId).filterKeys(participants::contains)) }
+        val stored = appointmentPort.find(roomId)
+        val appointment = stored?.at(clock.instant()) ?: return null
+        // 아직 다음 것으로 넘기지 않았으면 남아 있는 답은 끝난 것에 한 답이다
+        val answers = if (appointment.isSameMeeting(stored)) answerPort.findAll(roomId) else emptyMap()
+        return AppointmentResult(appointment, answers.filterKeys(participants::contains))
     }
 
     // 방을 먼저 잠가 참여자인지 보고, 겹친 변경과 방 없애기를 기다리게 한다
     @Transactional
     override fun set(command: SetAppointmentCommand) {
-        val (roomId, memberId, place, startsAt, timeZone) = command
+        val (roomId, memberId, place, startsAt, repeat, timeZone) = command
         val zone = zoneOf(timeZone)
         messageSequenceUseCase.hold(roomId, memberId)
-        val before = current(roomId)
+        val before = settle(roomId)
         // 저장한 뒤 다시 읽은 것과 비교할 수 있게 DB 가 담는 만큼만 둔다
-        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), clock.instant(), before)
+        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), repeat, zone, clock.instant(), before)
         if (before?.isSameAs(appointment) == true) return
         appointmentPort.save(appointment)
-        answerPort.clear(roomId)
-        say(roomId, memberId, "📅 약속을 ${if (before == null) "정했어요" else "바꿨어요"}: ${appointment.describe(zone)}")
+        if (before?.isSameMeeting(appointment) != true) answerPort.clear(roomId)
+        say(roomId, memberId, "📅 약속을 ${if (before == null) "정했어요" else "바꿨어요"}: ${appointment.describe()}")
     }
 
     @Transactional
     override fun cancel(roomId: UUID, memberId: UUID) {
         messageSequenceUseCase.hold(roomId, memberId)
-        if (current(roomId) == null) return
+        if (settle(roomId) == null) return
         appointmentPort.delete(roomId)
         say(roomId, memberId, "📅 약속을 취소했어요.")
     }
 
     @Transactional
+    override fun skip(command: SkipAppointmentCommand) = with(command) {
+        messageSequenceUseCase.hold(roomId, memberId)
+        val next = settle(roomId)?.takeIf { it.startsAt == startsAt }?.next(clock.instant()) ?: throw changed()
+        moveTo(next)
+        say(roomId, memberId, "📅 이번 약속은 건너뛰어요. 다음 약속: ${next.describe()}")
+    }
+
+    @Transactional
     override fun answer(command: AnswerAppointmentCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
-        val seen = current(roomId)?.takeIf { it.place == place && it.startsAt == startsAt }
-        if (seen == null) throw ConflictException("그사이 약속이 바뀌었어요. 확인하고 다시 답해 주세요.")
+        settle(roomId)?.takeIf { it.place == place && it.startsAt == startsAt } ?: throw changed()
         if (answerPort.save(roomId, memberId, going)) say(roomId, memberId, if (going) "🙋 약속에 갈게요." else "🙅 약속에 못 가요.")
     }
 
@@ -93,7 +105,15 @@ class AppointmentService(
     }
 
     @Transactional
-    override fun forgetOver() = appointmentPort.deleteStartedUntil(clock.instant() - Appointment.KEPT_AFTER_START)
+    override fun repeatNext(): Boolean {
+        val now = clock.instant()
+        val next = appointmentPort.findToRepeatForUpdate(now - Appointment.KEPT_AFTER_START)?.next(now) ?: return false
+        moveTo(next)
+        return true
+    }
+
+    @Transactional
+    override fun forgetOver() = appointmentPort.deleteOnceStartedUntil(clock.instant() - Appointment.KEPT_AFTER_START)
 
     @Transactional
     override fun roomClosed(roomId: UUID) = appointmentPort.delete(roomId)
@@ -104,7 +124,19 @@ class AppointmentService(
         throw DomainValidationException("시간대가 올바르지 않습니다.")
     }
 
-    private fun current(roomId: UUID) = appointmentPort.find(roomId)?.takeUnless { it.isOver(clock.instant()) }
+    /** 바꾸기 전에 지금의 약속을 잠그고 읽는다. 끝난 것을 스케줄러가 아직 넘기지 않았으면 여기서 넘긴다. */
+    private fun settle(roomId: UUID): Appointment? {
+        val stored = appointmentPort.findForUpdate(roomId)
+        return stored?.at(clock.instant())?.also { if (!it.isSameMeeting(stored)) moveTo(it) }
+    }
+
+    /** 답은 그날의 것이라 다음 약속에는 다시 묻는다. */
+    private fun moveTo(next: Appointment) {
+        appointmentPort.save(next)
+        answerPort.clear(next.roomId)
+    }
+
+    private fun changed() = ConflictException("그사이 약속이 바뀌었어요. 확인하고 다시 해 주세요.")
 
     // 보통의 메시지라 알림과 안 읽은 수가 따라오고, 열려 있는 화면은 새 메시지 신호로 약속을 다시 읽는다
     private fun say(roomId: UUID, memberId: UUID, text: String) {

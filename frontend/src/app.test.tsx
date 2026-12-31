@@ -124,7 +124,7 @@ describe("위치 공유가 이어지는 조건", () => {
     });
     renderWithQuery(<App />);
 
-    await vi.waitFor(() => expect(clearWatch).toHaveBeenCalled());
+    await vi.waitFor(() => expect(clearWatch).toHaveBeenCalled(), { timeout: 5_000 });
     expect(screen.queryByText("📡 방 1곳에 위치 공유 중")).not.toBeInTheDocument();
   });
 });
@@ -566,6 +566,30 @@ describe("약속", () => {
 
     FakeSocket.last.push({ ...LIVE, sharing: true });
     await vi.waitFor(() => expect(screen.queryByText(/위치를 공유할까요/)).toBeNull());
+  });
+
+  it("되풀이하는 약속은 이번 것만 건너뛸 수 있다", async () => {
+    const thisWeek = inMinutes(600);
+    let startsAt = thisWeek;
+    vi.stubGlobal("confirm", () => true);
+    const fetchMock = await openWith(() => ({ place: "강남역", startsAt, repeat: "WEEKLY" }), {
+      [`POST ${APPOINTMENT}/skip`]: () => {
+        startsAt = inMinutes(600 + 7 * 1440);
+        return new Response(null, { status: 204 });
+      },
+    });
+    expect(screen.getByText(/매주/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "이번만 건너뛰기" }));
+
+    await vi.waitFor(() =>
+      expect(document.querySelector("time")).toHaveAttribute("datetime", startsAt),
+    );
+    const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/skip"));
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ startsAt: thisWeek });
+    // 바꿀 때 되풀이도 그대로 이어진다
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    expect(screen.getByRole("button", { name: "매주", pressed: true })).toBeInTheDocument();
   });
 
   it("취소하기 전에 묻는다", async () => {

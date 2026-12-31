@@ -35,6 +35,7 @@ import java.sql.Timestamp
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -244,6 +245,59 @@ class AppointmentFlowTests {
     }
 
     @Test
+    fun repeatsUntilItIsCancelled() {
+        val startsAt = after(Duration.ofDays(1))
+        set(owner, "강남역", startsAt, repeat = "WEEKLY")
+        assertThat(appointment(friend)!!["repeat"].asString()).isEqualTo("WEEKLY")
+        answer(friend, "강남역", startsAt, going = true)
+
+        // 끝나면 스케줄러가 넘기기 전에도 다음 것이 보이고, 답은 새로 받는다
+        val over = startAt(after(Duration.ofHours(-3)))
+        val next = over + Duration.ofDays(7)
+        assertThat(startsAt()).isEqualTo(next)
+        assertThat(answers(owner)).isEmpty()
+        assertThat(answer(friend, "강남역", over, going = true)).isEqualTo(409)
+
+        startAt(over)
+        do {
+            val more = followAppointmentsUseCase.repeatNext()
+        } while (more)
+        followAppointmentsUseCase.forgetOver()
+        assertThat(stored()).isEqualTo(1)
+        assertThat(startsAt()).isEqualTo(next)
+        assertThat(answers(owner)).isEmpty()
+
+        // 넘어간 것도 시작 전에 알린다
+        startAt(after(Duration.ofMinutes(20)))
+        remindAll()
+        assertThat(reminders()).hasSize(1)
+
+        call(HttpMethod.DELETE, owner)
+        assertThat(stored()).isZero()
+    }
+
+    @Test
+    fun skipsOnlyTheOneTheySaw() {
+        val startsAt = after(Duration.ofDays(1))
+        set(owner, "강남역", startsAt)
+        assertThat(skip(friend, startsAt)).isEqualTo(409)
+
+        // 되풀이만 바꾸면 답은 그대로다
+        answer(friend, "강남역", startsAt, going = true)
+        set(owner, "강남역", startsAt, repeat = "DAILY")
+        assertThat(answers(owner)).isEqualTo(mapOf(friend to true))
+
+        assertThat(skip(friend, startsAt)).isEqualTo(204)
+        assertThat(skip(owner, startsAt)).isEqualTo(409)
+
+        assertThat(startsAt()).isEqualTo(startsAt + Duration.ofDays(1))
+        assertThat(answers(owner)).isEmpty()
+        assertThat(messages().last()).startsWith("📅 이번 약속은 건너뛰어요. 다음 약속: ").endsWith(", 강남역 (매일)")
+        assertThat(skip(testMembers.signUp(), startsAt)).isEqualTo(404)
+        assertThat(call(HttpMethod.POST, owner, "{}", path = "/skip").first).isEqualTo(400)
+    }
+
+    @Test
     fun disappearsWithTheRoom() {
         set(owner, "강남역", after(Duration.ofDays(1)))
         assertThat(stored()).isEqualTo(1)
@@ -260,7 +314,7 @@ class AppointmentFlowTests {
 
     /** 시간이 흐른 것처럼 시작을 당긴다. */
     private fun startAt(startsAt: Instant): Instant {
-        jdbcClient.sql("update appointments set starts_at = ? where room_id = ?").param(Timestamp.from(startsAt)).param(room.id).update()
+        jdbcClient.sql("update appointments set starts_at = ?, local_time = ? where room_id = ?").param(Timestamp.from(startsAt)).param(startsAt.atZone(ZoneId.of("Asia/Seoul")).toLocalTime()).param(room.id).update()
         return startsAt
     }
 
@@ -281,7 +335,11 @@ class AppointmentFlowTests {
         jsonMapper.readTree(body)["appointment"]
     }
 
-    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul"): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone"}""", roomId).first
+    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul", repeat: String? = null): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone","repeat":${repeat?.let { "\"$it\"" }}}""", roomId).first
+
+    private fun skip(member: UUID, startsAt: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt"}""", path = "/skip").first
+
+    private fun startsAt(): Instant = Instant.parse(appointment(owner)!!["startsAt"].asString())
 
     private fun answers(member: UUID): Map<UUID, Boolean> = appointment(member)!!["answers"].associate { UUID.fromString(it["memberId"].asString()) to it["going"].asBoolean() }
 

@@ -36,6 +36,7 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await page.getByRole("button", { name: "약속 정하기" }).click();
   await page.getByLabel("만날 곳").fill("홍대입구역 9번 출구");
   await page.getByLabel("만날 시각").fill(local.toISOString().slice(0, 16));
+  await page.getByRole("button", { name: "매주" }).click();
   await page.getByRole("button", { name: "정하기", exact: true }).click();
   const friendAppointment = friend.getByRole("region", { name: "약속" });
   await expect(friendAppointment).toContainText("홍대입구역 9번 출구");
@@ -43,6 +44,11 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   await friend.getByRole("button", { name: "못 가요" }).click();
   await expect(page.getByRole("list", { name: "약속에 오는 사람" })).toContainText("못 가요: 친구");
   await expect(friendAppointment).not.toContainText("위치를 공유할까요?");
+  // 이번만 건너뛰면 다음 주 것이 되고 다시 묻는다
+  await expect(friendAppointment).toContainText("매주");
+  friend.once("dialog", (dialog) => dialog.accept());
+  await friend.getByRole("button", { name: "이번만 건너뛰기" }).click();
+  await expect(page.getByRole("list", { name: "약속에 오는 사람" })).not.toContainText("못 가요");
   friend.once("dialog", (dialog) => dialog.accept());
   await friend.getByRole("button", { name: "약속 취소" }).click();
   await expect(page.getByRole("button", { name: "약속 정하기" })).toBeVisible();
