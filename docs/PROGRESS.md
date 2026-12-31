@@ -42,7 +42,7 @@
 
 지금은 아래 "다음 기능 후보"를 위에서부터 만든다. 나머지는 사람이 정하거나 준비해야 해서 미뤄 두었다.
 
-- **첫 배포(7단계)**. 기능을 더 만든 뒤에 한다. AWS 계정이 있는 사람이 [infra/aws](../infra/aws/README.md) 를 따라 한다. 리전은 서울, 주소는 `eodiya.klmin.dev`. 배포한 뒤 auth-service 에 클라이언트를 등록해야 로그인된다. 등록 PR 은 배포가 끝나고 사용자가 승인하면 commerce-saga 쪽에서 만든다
+- **첫 배포(7단계)**. 기능을 더 만든 뒤에 한다. AWS 계정이 있는 사람이 [infra/aws](../infra/aws/README.md) 를 따라 한다. 리전은 서울, 주소는 `eodiya.klmin.dev`. auth-service 에 클라이언트가 등록돼 있어야 로그인된다. 등록은 commerce-saga 쪽에서 하고, 배포와 어느 것이 먼저여도 된다
 - **신고**. 누가 받아 처리할지 정한 뒤에 만든다 (ADR 0013)
 - **앱 푸시(FCM·APNs)**. Firebase 와 Apple 개발자 계정이 있어야 한다
 
@@ -64,7 +64,7 @@
 모두 [configuration.md](configuration.md) 에 설명이 있다. 값은 저장소에 넣지 않는다.
 
 - 꼭 필요: AWS 계정, 도메인. 나머지 비밀값과 VAPID 키, 사진 버킷은 `infra/aws/setup.sh` 가 만든다
-- 기능별: `KAKAO_REST_API_KEY`(장소 검색)
+- 기능별: `KAKAO_REST_API_KEY`(장소 검색). 카카오 앱의 제품 설정에서 카카오맵도 켜야 한다. 꺼져 있으면 403 이 온다
 - GitHub: Code scanning 의 CSRF 경고는 이유를 PR 에 남겨 둔 오탐이다. 권한이 있는 사람이 확인하고 닫는다
 
 ### 아직 확인하지 못한 것
