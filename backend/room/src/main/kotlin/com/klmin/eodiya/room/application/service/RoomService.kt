@@ -205,8 +205,8 @@ class RoomService(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun countReactionChange(roomId: UUID) {
-        saveRoomPort.update((loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()).reactionChanged())
+    override fun countMessageChange(roomId: UUID) {
+        saveRoomPort.update((loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()).messageChanged())
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

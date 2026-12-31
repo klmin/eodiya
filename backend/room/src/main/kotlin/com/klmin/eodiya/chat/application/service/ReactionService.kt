@@ -27,8 +27,8 @@ class ReactionService(
         val message = findShown(roomId, seq, memberId)
         val changed = if (reaction == null) reactionPort.delete(roomId, seq, memberId) else reactionPort.save(roomId, seq, memberId, reaction)
         if (!changed) return message
-        messageSequenceUseCase.countReactionChange(roomId)
-        publishMessagePort.publishReactionsChanged(roomId)
+        messageSequenceUseCase.countMessageChange(roomId)
+        publishMessagePort.publishChanged(roomId)
         return findShown(roomId, seq, memberId)
     }
 

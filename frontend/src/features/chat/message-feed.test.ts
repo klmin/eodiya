@@ -21,6 +21,7 @@ const page = (
     deleted: deleted.includes(seq),
     text: deleted.includes(seq) ? "" : `${seq}`,
     photo: false,
+    edited: false,
     reactions: [],
     sentAt: "2026-12-30T00:00:00Z",
   })),

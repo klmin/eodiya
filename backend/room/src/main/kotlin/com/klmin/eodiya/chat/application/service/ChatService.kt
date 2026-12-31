@@ -5,6 +5,8 @@ import com.klmin.eodiya.chat.application.MessageNotFoundException
 import com.klmin.eodiya.chat.application.port.`in`.ChatListResult
 import com.klmin.eodiya.chat.application.port.`in`.ChatSummaryResult
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
+import com.klmin.eodiya.chat.application.port.`in`.EditMessageCommand
+import com.klmin.eodiya.chat.application.port.`in`.EditMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListChatsUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
@@ -50,6 +52,7 @@ class ChatService(
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
+    EditMessageUseCase,
     ReadMessagesUseCase,
     ListChatsUseCase {
 
@@ -93,6 +96,20 @@ class ChatService(
         message.photoId?.let { photoTrashPort.put(it, clock.instant()) }
         messageSequenceUseCase.countDeleted(roomId)
         publishMessagePort.publishDeleted(deleted)
+    }
+
+    // 지우기처럼 방을 먼저 잠근다. 겹친 지우기가 끝난 뒤에 되살리지 않는다
+    @Transactional
+    override fun edit(command: EditMessageCommand): MessageResult = with(command) {
+        val joinedSeq = messageSequenceUseCase.hold(roomId, requesterId).joinedSeq
+        val message = findVisible(roomId, seq, joinedSeq).takeUnless { it.deleted } ?: throw MessageNotFoundException()
+        val edited = message.edit(requesterId, text, clock.instant())
+        if (edited !== message) {
+            chatMessagePort.update(edited)
+            messageSequenceUseCase.countMessageChange(roomId)
+            publishMessagePort.publishChanged(roomId)
+        }
+        listOf(edited).withReplies(roomId, requesterId, joinedSeq).single()
     }
 
     // 참여자인지 본 뒤에 나갔다면, 그 뒤의 메시지는 읽히지 않아야 한다

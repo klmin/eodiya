@@ -42,7 +42,7 @@ class Room private constructor(
     fun messageDeleted(): Room = with(deletedMessageCount = deletedMessageCount + 1)
 
     /** 메시지 하나의 반응이 바뀌었다. 열려 있는 화면은 이 수로 알아챈다. */
-    fun reactionChanged(): Room = with(reactionChangeCount = reactionChangeCount + 1)
+    fun messageChanged(): Room = with(reactionChangeCount = reactionChangeCount + 1)
 
     /** 볼 수 있는 메시지 가운데 readSeq 뒤의 것. 방을 읽은 뒤에 readSeq 를 읽어 더 클 수도 있다. */
     fun unreadCount(memberId: UUID, readSeq: Long): Long = (lastMessageSeq - maxOf(readSeq, joinedSeq(memberId))).coerceAtLeast(0)

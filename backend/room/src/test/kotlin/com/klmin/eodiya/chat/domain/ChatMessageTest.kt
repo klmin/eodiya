@@ -1,5 +1,6 @@
 package com.klmin.eodiya.chat.domain
 
+import com.klmin.eodiya.common.error.ConflictException
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.ForbiddenException
 import org.assertj.core.api.Assertions.assertThat
@@ -36,6 +37,28 @@ class ChatMessageTest {
         assertThat(deleted.requestId).isEqualTo(message.requestId)
         assertThat(deleted.seq).isEqualTo(message.seq)
         assertThat(deleted.delete(sender)).isSameAs(deleted)
+    }
+
+    @Test
+    fun onlyTheSenderEditsForAWhile() {
+        val message = send("7시에 바요")
+        assertThatThrownBy { message.edit(UUID.randomUUID(), "7시에 봐요", Instant.EPOCH) }.isInstanceOf(ForbiddenException::class.java)
+        assertThatThrownBy { message.edit(sender, " ", Instant.EPOCH) }.isInstanceOf(DomainValidationException::class.java)
+        val tooLate = Instant.EPOCH + ChatMessage.EDITABLE_FOR
+        assertThatThrownBy { message.edit(sender, "7시에 봐요", tooLate) }.isInstanceOf(ConflictException::class.java)
+
+        val edited = message.edit(sender, " 7시에 봐요 ", tooLate.minusSeconds(1))
+
+        assertThat(edited.text to edited.edited).isEqualTo("7시에 봐요" to true)
+        assertThat(edited.sentAt to edited.seq).isEqualTo(message.sentAt to message.seq)
+        // 응답을 받지 못해 늦게 다시 보낸 것은 이미 고친 것이다
+        assertThat(edited.edit(sender, "7시에 봐요", tooLate)).isSameAs(edited)
+        assertThat(edited.delete(sender).edited).isFalse()
+
+        val photo = ChatMessage.send(UUID.randomUUID(), UUID.randomUUID(), 1, sender, ChatMessage.PHOTO_TEXT, Instant.EPOCH, photoId = UUID.randomUUID())
+        listOf(photo, message.delete(sender)).forEach {
+            assertThatThrownBy { it.edit(sender, "글", Instant.EPOCH) }.isInstanceOf(DomainValidationException::class.java)
+        }
     }
 
     @Test

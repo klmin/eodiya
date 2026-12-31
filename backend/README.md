@@ -173,6 +173,7 @@ docker run -p 8090:8090 \
 - `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)
 - `GET /api/rooms/{id}/messages?before=&after=&size=50`, `POST /api/rooms/{id}/messages`, `DELETE /api/rooms/{id}/messages/{seq}` - 대화 읽기, 보내기(`replyToSeq` 를 주면 답장, 같은 `requestId` 로 다시 보내면 하나만 남는다), 내 메시지 지우기
 - `GET /api/rooms/{id}/notice`, `PUT·DELETE /api/rooms/{id}/messages/{seq}/notice` - 공지 보기, 걸기·내리기
+- `PUT /api/rooms/{id}/messages/{seq}` - 내가 보낸 글 고치기 (보낸 지 15분 안에, 지났으면 409)
 - `PUT·DELETE /api/rooms/{id}/messages/{seq}/reaction` - 메시지에 반응하기(하나를 고른다), 거두기
 - `POST /api/rooms/{id}/photos`(본문은 JPEG), `GET /api/rooms/{id}/messages/{seq}/photo` - 사진 보내기, 보기
 - `GET`·`PUT`·`DELETE /api/rooms/{id}/appointment` - 방의 약속 보기, 정하기·바꾸기, 취소 (참여자 누구나). `PUT /api/rooms/{id}/appointment/answer` - 가는지 답하기 (본 약속이 바뀌었으면 409). `POST /api/rooms/{id}/appointment/skip` - 되풀이하는 약속의 이번 것만 건너뛰기

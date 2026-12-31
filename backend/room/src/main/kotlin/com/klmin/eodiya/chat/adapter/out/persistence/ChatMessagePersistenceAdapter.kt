@@ -21,7 +21,7 @@ internal class ChatMessagePersistenceAdapter(
 
     // id 를 앱이 만들어서 repository.save() 는 먼저 SELECT 를 한다. 새 메시지가 확실하므로 바로 persist 한다
     override fun save(message: ChatMessage) = entityManager.persist(
-        with(message) { ChatMessageJpaEntity(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId) },
+        with(message) { ChatMessageJpaEntity(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId, edited) },
     )
 
     override fun find(roomId: UUID, seq: Long): ChatMessage? = repository.findByRoomIdAndSeq(roomId, seq)?.toDomain()
@@ -35,7 +35,7 @@ internal class ChatMessagePersistenceAdapter(
         dsl.selectFrom(this).where(row(ROOM_ID, SEQ).`in`(seqs.map { (roomId, seq) -> row(roomId, seq) })).fetch { it.toDomain() }
     }
 
-    override fun update(message: ChatMessage) = checkNotNull(repository.findByIdOrNull(message.id)) { "message not found: ${message.id}" }.update(message.text, message.deleted, message.photoId, message.replyToSeq)
+    override fun update(message: ChatMessage) = checkNotNull(repository.findByIdOrNull(message.id)) { "message not found: ${message.id}" }.update(message.text, message.deleted, message.photoId, message.replyToSeq, message.edited)
 
     override fun findBefore(roomId: UUID, before: Long?, after: Long, limit: Int): List<ChatMessage> = repository.findBefore(roomId, before ?: Long.MAX_VALUE, after, Limit.of(limit)).map { it.toDomain() }
 
@@ -49,7 +49,7 @@ internal class ChatMessagePersistenceAdapter(
             .fetch { it.toDomain() }
     }
 
-    private fun ChatMessagesRecord.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt.toInstant(), deleted!!, photoId, replyToSeq, requestId)
+    private fun ChatMessagesRecord.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt.toInstant(), deleted!!, photoId, replyToSeq, requestId, edited!!)
 
-    private fun ChatMessageJpaEntity.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId)
+    private fun ChatMessageJpaEntity.toDomain() = ChatMessage.restore(id, roomId, seq, senderId, text, sentAt, deleted, photoId, replyToSeq, requestId, edited)
 }

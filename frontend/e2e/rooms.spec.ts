@@ -207,6 +207,15 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await theirs.getByRole("button", { name: "확인" }).click();
   await expect(page.getByRole("button", { name: "확인: 친구" })).toHaveText("👌 1");
 
+  // 고치면 상대의 화면과 공지에서도 바뀐다
+  const mine = page.getByRole("log").getByRole("listitem").filter({ hasText: "다 왔어" }).first();
+  await mine.getByRole("button", { name: "고치기" }).click();
+  await page.getByLabel("고칠 글").fill("다 왔어요");
+  await page.getByRole("button", { name: "고치기", exact: true }).last().click();
+  await expect(friend.getByRole("log")).toContainText("다 왔어요");
+  await expect(friend.getByText(/ · 고침/)).toBeVisible();
+  await expect(notice).toContainText("다 왔어요");
+
   // 지우면 친구의 열린 화면에서도, 답장과 찾은 것, 공지에서도 사라진다
   page.once("dialog", (dialog) => dialog.accept());
   await page

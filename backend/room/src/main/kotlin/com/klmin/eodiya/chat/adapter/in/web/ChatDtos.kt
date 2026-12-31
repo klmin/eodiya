@@ -32,6 +32,13 @@ data class SendMessageRequest(
     override fun toString() = "SendMessageRequest(****)"
 }
 
+data class EditMessageRequest(
+    @field:NotBlank @field:Size(max = ChatMessage.TEXT_MAX_LENGTH)
+    val text: String?,
+) {
+    override fun toString() = "EditMessageRequest(****)"
+}
+
 data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED, description = "방 안에서의 순서") val seq: Long,
     @field:Schema(requiredMode = REQUIRED) val senderId: UUID,
@@ -39,6 +46,7 @@ data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED) val text: String,
     @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 메시지. 내용은 비어 있다") val blocked: Boolean,
     @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
+    @field:Schema(requiredMode = REQUIRED, description = "보낸 뒤에 고친 메시지") val edited: Boolean,
     @field:Schema(requiredMode = REQUIRED, description = "사진을 보낸 메시지. 사진은 따로 받는다") val photo: Boolean,
     @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
@@ -60,6 +68,7 @@ data class MessageResponse(
                 result.shownText,
                 result.blocked,
                 deleted,
+                edited && !result.blocked,
                 photoId != null && !result.blocked,
                 sentAt,
                 result.replyTo?.takeUnless { result.blocked }?.let(MessagePreviewResponse::from),
@@ -106,7 +115,7 @@ data class MessageListResponse(
     @field:Schema(requiredMode = REQUIRED, description = "오래된 것부터") val messages: List<MessageResponse>,
     @field:Schema(types = ["integer", "null"], format = "int64", description = "같은 방향으로 더 있으면 다음에 넘길 값") val nextCursor: Long?,
     @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 지운 메시지의 수. 방의 현재 상태에 온 수가 더 크면 다시 읽는다") val deletedMessageCount: Long,
-    @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 반응이 바뀐 횟수. deletedMessageCount 처럼 쓴다") val reactionChangeCount: Long,
+    @field:Schema(requiredMode = REQUIRED, description = "이 답에 반영된, 방에서 메시지의 반응이나 글이 바뀐 횟수. deletedMessageCount 처럼 쓴다") val reactionChangeCount: Long,
 ) {
     companion object {
         fun from(result: MessageListResult) = MessageListResponse(result.messages.map(MessageResponse::from), result.nextCursor, result.deletedMessageCount, result.reactionChangeCount)

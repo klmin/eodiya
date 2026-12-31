@@ -2,6 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useNow } from "@/features/location/use-now";
+import type { ActionState } from "@/lib/action-state";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
 import {
@@ -12,8 +14,10 @@ import {
   setReaction,
 } from "@/lib/api/messages";
 
+import { submitEdit } from "./actions";
 import { hiddenNotice } from "./hidden-notice";
 import { LinkedText } from "./linked-text";
+import { EDITABLE_MS, MessageEditForm } from "./message-edit-form";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
 import { MessageReactions } from "./message-reactions";
@@ -86,6 +90,7 @@ export function ChatSection({
     ([...messages, ...latestMessages].find((m) => m.seq === reply.message.seq) ??
       (reply.deletedMessageCount === deletedMessageCount ? reply.message : null));
 
+  const now = useNow(30_000);
   useMarkRead(roomId, latestMessages.at(-1)?.seq);
 
   useEffect(() => {
@@ -193,6 +198,13 @@ export function ChatSection({
                     ? null
                     : () => changeNotice.mutate({ seq: message.seq, pinned: true })
                 }
+                onEdit={
+                  message.senderId === myId &&
+                  !message.photo &&
+                  now < Date.parse(message.sentAt) + EDITABLE_MS
+                    ? (text) => submitEdit(roomId, message.seq, text, [latest, past])
+                    : null
+                }
                 onDelete={() => confirmRemove(message.seq)}
               />
             ))}
@@ -263,6 +275,7 @@ function MessageItem({
   onReact,
   onReply,
   onPin,
+  onEdit,
   onDelete,
 }: {
   roomId: string;
@@ -278,10 +291,14 @@ function MessageItem({
   onReply: () => void;
   /** 이미 걸려 있으면 null */
   onPin: (() => void) | null;
+  /** 고칠 수 없으면 null */
+  onEdit: ((text: string) => Promise<ActionState>) | null;
   onDelete: () => void;
 }) {
   const notice = hiddenNotice(message);
   const { replyTo } = message;
+  // 쓰는 사이에 고칠 수 있는 시간이 지나도 쓴 글은 남긴다. 저장은 서버가 거절한다
+  const [save, setSave] = useState<typeof onEdit>(null);
   const item = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!spot) return;
@@ -297,6 +314,7 @@ function MessageItem({
     >
       <span className="text-xs text-muted-foreground">
         {isMine ? "나" : message.senderNickname} · {sentAtLabel(message)}
+        {message.edited && " · 고침"}
       </span>
       {replyTo && (
         <button
@@ -308,7 +326,9 @@ function MessageItem({
           {replyTo.senderNickname}: {hiddenNotice(replyTo) ?? replyTo.text}
         </button>
       )}
-      {message.photo && !notice ? (
+      {save && !notice ? (
+        <MessageEditForm text={message.text} onSave={save} onClose={() => setSave(null)} />
+      ) : message.photo && !notice ? (
         // 높이를 미리 잡아 두어, 사진이 늦게 와도 보던 자리가 밀리지 않는다
         <a href={photoUrl(roomId, message.seq)} target="_blank" rel="noreferrer" className="h-48">
           <img
@@ -336,6 +356,11 @@ function MessageItem({
           {onPin && (
             <button type="button" className={ACTION_STYLE} onClick={onPin}>
               공지
+            </button>
+          )}
+          {onEdit && !save && (
+            <button type="button" className={ACTION_STYLE} onClick={() => setSave(() => onEdit)}>
+              고치기
             </button>
           )}
           {isMine && (
