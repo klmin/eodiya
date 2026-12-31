@@ -24,6 +24,8 @@ COPY ${SERVICE}/build/otel/opentelemetry-javaagent.jar otel-agent.properties ./o
 ENV MAIL_PROVIDER=""
 # 마찬가지로, 서비스끼리 쓰는 열쇠를 정하지 않으면 member, room, location 이 시작하지 않는다
 ENV INTERNAL_API_KEY=""
+# room 이 사진을 둘 버킷. 정하지 않으면 사진 보내기만 꺼진다 (기본값은 로컬 전용)
+ENV PHOTO_BUCKET="" PHOTO_ENDPOINT=""
 ENV OTEL_SERVICE_NAME=${SERVICE}
 USER app
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-javaagent:/app/otel/opentelemetry-javaagent.jar", "-Dotel.javaagent.configuration-file=/app/otel/otel-agent.properties", "org.springframework.boot.loader.launch.JarLauncher"]

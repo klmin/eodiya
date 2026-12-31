@@ -32,3 +32,17 @@ export function markRead(roomId: string, seq: number): Promise<void> {
 export function sendMessage(roomId: string, text: string): Promise<Message> {
   return request<Message>(messagesPath(roomId), { method: "POST", body: JSON.stringify({ text }) });
 }
+
+/** photo 는 shrinkPhoto 로 줄인 JPEG. 느린 회선에서도 올라가게 오래 기다린다. */
+export function sendPhoto(roomId: string, photo: Blob): Promise<Message> {
+  if (!isRoomId(roomId)) throw new Error("invalid room id");
+  return request<Message>(
+    `/api/rooms/${roomId}/photos`,
+    { method: "POST", body: photo, headers: { "Content-Type": "image/jpeg" } },
+    60_000,
+  );
+}
+
+export function photoUrl(roomId: string, seq: number): string {
+  return `${messagesPath(roomId)}/${seq}/photo`;
+}

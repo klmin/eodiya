@@ -122,9 +122,10 @@ class RoomService(
         log.info("room deleted: id={}", roomId)
     }
 
+    // 메시지는 방과 함께 지워지므로, 거기 딸린 것을 찾을 수 있게 먼저 알린다
     private fun close(room: Room) {
-        saveRoomPort.delete(room)
         localEvents.publishEvent(RoomClosed(room.id))
+        saveRoomPort.delete(room)
     }
 
     @Transactional

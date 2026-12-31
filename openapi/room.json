@@ -243,6 +243,44 @@
         }
       }
     },
+    "/api/rooms/{roomId}/photos" : {
+      "post" : {
+        "tags" : [ "photo-controller" ],
+        "operationId" : "sendPhoto",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "image/jpeg" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/messages" : {
       "get" : {
         "tags" : [ "chat-controller" ],
@@ -458,6 +496,42 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/messages/{seq}/photo" : {
+      "get" : {
+        "tags" : [ "photo-controller" ],
+        "operationId" : "viewPhoto",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -713,17 +787,6 @@
         },
         "required" : [ "id", "inviteCode", "muted", "name", "ownerId", "participants" ]
       },
-      "SendMessageRequest" : {
-        "type" : "object",
-        "properties" : {
-          "text" : {
-            "type" : "string",
-            "maxLength" : 1000,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "text" ]
-      },
       "MessageResponse" : {
         "type" : "object",
         "properties" : {
@@ -750,12 +813,27 @@
             "type" : "boolean",
             "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
           },
+          "photo" : {
+            "type" : "boolean",
+            "description" : "사진을 보낸 메시지. 사진은 따로 받는다"
+          },
           "sentAt" : {
             "type" : "string",
             "format" : "date-time"
           }
         },
-        "required" : [ "blocked", "deleted", "senderId", "senderNickname", "sentAt", "seq", "text" ]
+        "required" : [ "blocked", "deleted", "photo", "senderId", "senderNickname", "sentAt", "seq", "text" ]
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "text" ]
       },
       "RenameRoomRequest" : {
         "type" : "object",

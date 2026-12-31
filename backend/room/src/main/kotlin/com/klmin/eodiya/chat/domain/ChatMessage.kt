@@ -14,6 +14,8 @@ class ChatMessage private constructor(
     val text: String,
     val sentAt: Instant,
     val deleted: Boolean,
+    /** 사진을 보낸 메시지면 그 사진의 이름. 이때 text 는 알림과 목록에 보일 말이다. */
+    val photoId: UUID? = null,
 ) {
     /** 보낸 사람만 지운다. 내용은 남기지 않고 자리만 남긴다. 이미 지웠으면 그대로다. */
     fun delete(requesterId: UUID): ChatMessage {
@@ -23,10 +25,11 @@ class ChatMessage private constructor(
 
     companion object {
         const val TEXT_MAX_LENGTH = 1000
+        const val PHOTO_TEXT = "📷 사진"
 
-        fun send(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, now: Instant) = ChatMessage(id, roomId, seq, senderId, validateText(text), now, deleted = false)
+        fun send(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, now: Instant, photoId: UUID? = null) = ChatMessage(id, roomId, seq, senderId, validateText(text), now, deleted = false, photoId)
 
-        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean) = ChatMessage(id, roomId, seq, senderId, text, sentAt, deleted)
+        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean, photoId: UUID?) = ChatMessage(id, roomId, seq, senderId, text, sentAt, deleted, photoId)
 
         private fun validateText(text: String): String {
             // PostgreSQL 은 NUL 문자를 저장하지 못한다
