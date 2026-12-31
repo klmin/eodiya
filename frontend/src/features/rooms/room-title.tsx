@@ -54,7 +54,12 @@ export function RoomTitle({ room, isOwner }: { room: Room; isOwner: boolean }) {
         <Button type="submit" disabled={pending}>
           저장
         </Button>
-        <Button variant="outline" disabled={pending} onClick={() => setEditing(false)}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={() => setEditing(false)}
+        >
           취소
         </Button>
       </div>
