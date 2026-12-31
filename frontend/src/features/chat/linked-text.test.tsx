@@ -14,6 +14,7 @@ it.each([
   ["https://a.kr에서 만나", ["https://a.kr"]],
   ["(https://a.kr/b). 그리고 http://c.kr!", ["https://a.kr/b", "http://c.kr"]],
   ["https://ko.wikipedia.org/wiki/A_(B)", ["https://ko.wikipedia.org/wiki/A_(B)"]],
+  ["(https://ko.wikipedia.org/wiki/A_(B)).", ["https://ko.wikipedia.org/wiki/A_(B)"]],
   ["javascript:alert(1) data:text/html,x a.kr https://", []],
 ])("%s", (text, expected) => {
   expect(links(text)).toEqual(expected);

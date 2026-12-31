@@ -691,13 +691,15 @@ describe("대화", () => {
     });
     renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
     const input = await screen.findByRole("textbox", { name: "메시지" });
-    await userEvent.type(input, "쓰던 글");
+    await userEvent.type(input, "어디야?");
 
     await userEvent.click(screen.getByRole("button", { name: "어디야?" }));
 
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ text: "어디야?" }]);
-    expect(input).toHaveValue("쓰던 글");
+    // 쓰던 글이 마침 같은 말이어도 지우지 않는다
+    expect(await screen.findByRole("button", { name: "어디야?" })).toBeEnabled();
+    expect(input).toHaveValue("어디야?");
   });
 
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {

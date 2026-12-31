@@ -19,16 +19,16 @@ export function MessageForm({
 }) {
   const [text, setText] = useState("");
   const send = useMutation({
-    mutationFn: (sent: string) => sendMessage(roomId, sent),
-    onSuccess: (message, sent) => {
-      // 보내는 사이에 새로 쓴 글은 지우지 않는다
-      setText((current) => (current === sent ? "" : current));
+    mutationFn: ({ sent }: { sent: string; quick?: boolean }) => sendMessage(roomId, sent),
+    onSuccess: (message, { sent, quick }) => {
+      // 보내는 사이에 새로 쓴 글은 지우지 않는다. 바로 보내기는 쓰던 글과 상관없다
+      if (!quick) setText((current) => (current === sent ? "" : current));
       onSent(message);
     },
   });
 
   function submit() {
-    if (text.trim() && !send.isPending) send.mutate(text);
+    if (text.trim() && !send.isPending) send.mutate({ sent: text });
   }
 
   return (
@@ -47,7 +47,7 @@ export function MessageForm({
             size="sm"
             variant="outline"
             disabled={send.isPending}
-            onClick={() => send.mutate(quick)}
+            onClick={() => send.mutate({ sent: quick, quick: true })}
           >
             {quick}
           </Button>

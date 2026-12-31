@@ -17,5 +17,6 @@ export function splitLinks(text: string): { value: string; link: boolean }[] {
 // 문장 부호와, 주소 안에서 열지 않은 닫는 괄호는 문장의 것이다
 function trimEnd(url: string): string {
   const trimmed = url.replace(TRAILING, "");
-  return trimmed.endsWith(")") && !trimmed.includes("(") ? trimEnd(trimmed.slice(0, -1)) : trimmed;
+  const unopened = trimmed.split(")").length > trimmed.split("(").length;
+  return trimmed.endsWith(")") && unopened ? trimEnd(trimmed.slice(0, -1)) : trimmed;
 }
