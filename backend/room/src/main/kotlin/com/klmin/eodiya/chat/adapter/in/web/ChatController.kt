@@ -1,5 +1,6 @@
 package com.klmin.eodiya.chat.adapter.`in`.web
 
+import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
@@ -11,6 +12,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -27,6 +29,7 @@ import java.util.UUID
 class ChatController(
     private val sendMessageUseCase: SendMessageUseCase,
     private val readMessagesUseCase: ReadMessagesUseCase,
+    private val deleteMessageUseCase: DeleteMessageUseCase,
 ) {
 
     @RateLimited("send-message", limit = 60, periodSeconds = 60)
@@ -50,6 +53,14 @@ class ChatController(
         if (before != null && after != null) throw DomainValidationException("before 와 after 는 함께 쓸 수 없습니다.")
         val cursor = after?.let(MessageCursor::After) ?: MessageCursor.Before(before)
         return MessageListResponse.from(readMessagesUseCase.list(ListMessagesQuery(roomId, memberId, cursor, size)))
+    }
+
+    /** 내가 보낸 것만. 내용은 모두에게서 지워지고 자리는 남는다. */
+    @RateLimited("delete-message", limit = 60, periodSeconds = 60)
+    @DeleteMapping("/{seq}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteMessage(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @PathVariable seq: Long) {
+        deleteMessageUseCase.delete(roomId, seq, memberId)
     }
 
     /** 안 읽은 수를 세는 기준. 앞 번호를 보내도 되돌아가지 않는다. */

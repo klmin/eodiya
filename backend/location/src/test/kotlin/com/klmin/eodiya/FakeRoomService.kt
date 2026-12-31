@@ -10,6 +10,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /** location 이 room 에 기대는 것: 방에 있는 사람, 도착 메시지. */
 class FakeRoomService {
@@ -17,6 +18,7 @@ class FakeRoomService {
         val participants = ConcurrentHashMap<UUID, Instant>()
         val blocks = CopyOnWriteArrayList<Pair<UUID, UUID>>()
         val messages = CopyOnWriteArrayList<String>()
+        val deletedMessageCount = AtomicLong()
     }
 
     val rooms = ConcurrentHashMap<UUID, Room>()
@@ -46,7 +48,7 @@ class FakeRoomService {
             what == "presence" -> {
                 val participants = room.participants.entries.sortedBy { it.value }.joinToString { (id, joinedAt) -> """{"memberId":"$id","joinedAt":"$joinedAt"}""" }
                 val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
-                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"latestMessageSeq":${room.messages.size}}""")
+                exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount}}""")
             }
 
             else -> {

@@ -4,8 +4,13 @@ import java.util.UUID
 
 /** 방의 메시지 번호. 참여자가 아니면 RoomNotFoundException. */
 interface MessageSequenceUseCase {
-    /** 이 번호 뒤의 메시지만 이 참여자에게 보인다. */
-    fun getJoinedSeq(roomId: UUID, memberId: UUID): Long
+    fun getRange(roomId: UUID, memberId: UUID): MessageRangeResult
+
+    /** getRange 와 같고, 부르는 쪽 트랜잭션이 끝날 때까지 방을 잠근다. */
+    fun hold(roomId: UUID, memberId: UUID): MessageRangeResult
+
+    /** 메시지 하나를 지웠다고 센다. hold 로 잠근 방에만 부른다. */
+    fun countDeleted(roomId: UUID)
 
     /**
      * 다음 번호를 매긴다. 부르는 쪽 트랜잭션이 끝날 때까지 방을 잠그므로 번호 순서와 커밋 순서가 같고,
@@ -16,6 +21,9 @@ interface MessageSequenceUseCase {
     /** 이 번호까지 읽었다. 더 뒤를 이미 읽었으면 그대로다. */
     fun markRead(roomId: UUID, memberId: UUID, seq: Long)
 }
+
+/** joinedSeq 뒤의 메시지만 이 참여자에게 보인다. deletedMessageCount 는 방에서 지금까지 지운 수다. */
+data class MessageRangeResult(val joinedSeq: Long, val deletedMessageCount: Long)
 
 /** recipientIds 는 이 메시지를 볼 수 있는 사람에서 보낸 사람을 뺀 것이다. */
 data class NextMessageResult(val seq: Long, val roomName: String, val recipientIds: List<UUID>)

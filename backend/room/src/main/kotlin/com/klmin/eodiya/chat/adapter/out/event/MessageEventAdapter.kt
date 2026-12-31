@@ -11,13 +11,15 @@ import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.UUID
 
-/** 형식은 events/message-sent.v1.json */
+/** 형식은 events/message-sent.v1.json, events/message-deleted.v1.json */
 @Component
 internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessagePort {
 
     override fun publish(message: ChatMessage, roomName: String, senderNickname: String, recipientIds: List<UUID>) = with(message) {
         outbox.append(CHANNEL, roomId, "message-sent.v1", MessageSentEvent(roomId, roomName, seq, senderId, senderNickname, recipientIds, preview()))
     }
+
+    override fun publishDeleted(message: ChatMessage) = outbox.append(CHANNEL, message.roomId, "message-deleted.v1", MessageDeletedEvent(message.roomId, message.seq))
 
     // 알림에 쓰는 만큼만 밖으로 보낸다. 이모지 가운데가 잘리면 깨진 글자가 남으므로 뺀다
     private fun ChatMessage.preview() = text.take(PREVIEW_LENGTH).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
@@ -33,6 +35,8 @@ internal class MessageEventAdapter(private val outbox: Outbox) : PublishMessageP
     ) {
         override fun toString() = "MessageSentEvent(roomId=$roomId, seq=$seq)"
     }
+
+    private data class MessageDeletedEvent(val roomId: UUID, val seq: Long)
 
     private companion object {
         const val CHANNEL = "chat"

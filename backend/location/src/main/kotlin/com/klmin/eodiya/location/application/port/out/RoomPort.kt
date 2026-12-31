@@ -13,4 +13,4 @@ interface RoomPort {
 }
 
 /** 방이 없으면 participants 가 비어 있다. blocks 에 기본값을 두지 않는다. 빠진 답을 차단이 없는 것으로 읽으면 안 된다. */
-data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val latestMessageSeq: Long)
+data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val latestMessageSeq: Long, val deletedMessageCount: Long)

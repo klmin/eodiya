@@ -9,7 +9,7 @@ import java.util.UUID
 
 @Entity
 @Table(name = "chat_messages")
-internal class ChatMessageJpaEntity(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant) {
+internal class ChatMessageJpaEntity(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean) {
 
     @Id
     var id: UUID = id
@@ -34,4 +34,13 @@ internal class ChatMessageJpaEntity(id: UUID, roomId: UUID, seq: Long, senderId:
     @Column(name = "sent_at", nullable = false)
     var sentAt: Instant = sentAt
         protected set
+
+    @Column(nullable = false)
+    var deleted: Boolean = deleted
+        protected set
+
+    fun update(text: String, deleted: Boolean) {
+        this.text = text
+        this.deleted = deleted
+    }
 }

@@ -8,6 +8,7 @@ import kotlin.io.path.readText
 /** events/ 의 예시에서 id 만 바꾼다. 보내는 쪽과 받는 쪽 테스트가 같이 쓴다. */
 object EventExamples {
     private val messageSent = read("message-sent.v1.json")
+    private val messageDeleted = read("message-deleted.v1.json")
     private val loginEnded = read("login-ended.v1.json")
     private val participantJoined = read("participant-joined.v1.json")
     private val memberSaved = read("member-saved.v1.json")
@@ -21,6 +22,10 @@ object EventExamples {
         .replace("\"019b0000-0000-7000-8000-000000000003\"", recipients.joinToString { "\"$it\"" })
         .replace("\"seq\": 12", "\"seq\": $seq")
         .replace("어디야?", preview)
+
+    fun messageDeleted(roomId: UUID, seq: Long = 12): String = messageDeleted
+        .replace("019b0000-0000-7000-8000-000000000001", roomId.toString())
+        .replace("\"seq\": 12", "\"seq\": $seq")
 
     fun loginEnded(memberId: UUID, loginIds: List<String>): String = loginEnded
         .replace("019b0000-0000-7000-8000-000000000003", memberId.toString())

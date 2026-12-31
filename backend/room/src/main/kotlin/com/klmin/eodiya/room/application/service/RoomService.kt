@@ -11,6 +11,7 @@ import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.MessageRangeResult
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.NextMessageResult
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
@@ -133,14 +134,22 @@ class RoomService(
     // 참여자를 읽은 뒤에 탈퇴가 끼어들면, 사람은 보이는데 그 사람이 한 차단은 없는 답이 나간다. 한 시점의 것만 읽는다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun getPresence(roomId: UUID): PresenceResult {
-        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), 0)
-        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.lastMessageSeq)
+        val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), 0, 0)
+        return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.lastMessageSeq, room.deletedMessageCount)
     }
 
     @Transactional
     override fun refreshShared(memberId: UUID, otherId: UUID) = loadRoomPort.findIdsByMember(memberId).intersect(loadRoomPort.findIdsByMember(otherId).toSet()).forEach(events::visibilityChanged)
 
-    override fun getJoinedSeq(roomId: UUID, memberId: UUID): Long = loadRoomPort.findById(roomId).visibleTo(memberId).participants.first { it.memberId == memberId }.joinedSeq
+    override fun getRange(roomId: UUID, memberId: UUID): MessageRangeResult = loadRoomPort.findById(roomId).visibleTo(memberId).rangeFor(memberId)
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun hold(roomId: UUID, memberId: UUID): MessageRangeResult = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).rangeFor(memberId)
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun countDeleted(roomId: UUID) {
+        saveRoomPort.update((loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()).messageDeleted())
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun next(roomId: UUID, memberId: UUID): NextMessageResult {
@@ -159,6 +168,8 @@ class RoomService(
         val readSeqs = loadRoomPort.findReadSeqs(memberId, map { it.id })
         return map { RoomSummaryResult(it, it.unreadCount(memberId, readSeqs[it.id] ?: 0)) }
     }
+
+    private fun Room.rangeFor(memberId: UUID) = MessageRangeResult(participants.first { it.memberId == memberId }.joinedSeq, deletedMessageCount)
 
     private fun Room?.visibleTo(memberId: UUID): Room = this?.takeIf { it.hasParticipant(memberId) } ?: throw RoomNotFoundException()
 

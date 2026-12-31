@@ -1,6 +1,7 @@
 package com.klmin.eodiya.chat.domain
 
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.common.error.ForbiddenException
 import java.time.Instant
 import java.util.UUID
 
@@ -12,13 +13,20 @@ class ChatMessage private constructor(
     val senderId: UUID,
     val text: String,
     val sentAt: Instant,
+    val deleted: Boolean,
 ) {
+    /** 보낸 사람만 지운다. 내용은 남기지 않고 자리만 남긴다. 이미 지웠으면 그대로다. */
+    fun delete(requesterId: UUID): ChatMessage {
+        if (senderId != requesterId) throw ForbiddenException("내가 보낸 메시지만 지울 수 있습니다.")
+        return if (deleted) this else ChatMessage(id, roomId, seq, senderId, "", sentAt, deleted = true)
+    }
+
     companion object {
         const val TEXT_MAX_LENGTH = 1000
 
-        fun send(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, now: Instant) = ChatMessage(id, roomId, seq, senderId, validateText(text), now)
+        fun send(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, now: Instant) = ChatMessage(id, roomId, seq, senderId, validateText(text), now, deleted = false)
 
-        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant) = ChatMessage(id, roomId, seq, senderId, text, sentAt)
+        fun restore(id: UUID, roomId: UUID, seq: Long, senderId: UUID, text: String, sentAt: Instant, deleted: Boolean) = ChatMessage(id, roomId, seq, senderId, text, sentAt, deleted)
 
         private fun validateText(text: String): String {
             // PostgreSQL 은 NUL 문자를 저장하지 못한다
