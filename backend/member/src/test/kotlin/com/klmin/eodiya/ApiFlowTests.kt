@@ -2,6 +2,7 @@ package com.klmin.eodiya
 
 import com.klmin.eodiya.member.application.port.`in`.SignUpCommand
 import com.klmin.eodiya.member.application.port.`in`.SignUpUseCase
+import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -120,6 +122,45 @@ class ApiFlowTests {
             header { exists("Set-Cookie") }
         }
     }
+
+    @Test
+    fun changingPasswordKeepsOnlyThisDevice() {
+        val email = "${UUID.randomUUID()}@example.com"
+        testMembers.signUp(email = email)
+        fun login(password: String) = mockMvc.post("/api/session") { json("""{"email":"$email","password":"$password"}""") }.andReturn().response
+        val (mine, other) = List(2) { checkNotNull(login(PASSWORD).getCookie("EODIYA_SESSION")) }
+        fun change(current: String, new: String) = mockMvc.put("/api/me/password") {
+            cookie(mine)
+            json("""{"currentPassword":"$current","newPassword":"$new"}""")
+        }.andReturn().response.status
+
+        assertThat(change("wrong-password", "new-password")).isEqualTo(400)
+        assertThat(change(PASSWORD, "short")).isEqualTo(400)
+        assertThat(statusOfMe(other)).isEqualTo(200)
+
+        assertThat(change(PASSWORD, "new-password")).isEqualTo(204)
+
+        assertThat(statusOfMe(mine) to statusOfMe(other)).isEqualTo(200 to 401)
+        assertThat(login(PASSWORD).status to login("new-password").status).isEqualTo(401 to 200)
+    }
+
+    @Test
+    fun logsOutOnlyMyOtherDevices() {
+        val stranger = "${UUID.randomUUID()}@example.com".also { testMembers.signUp(email = it) }
+        val email = "${UUID.randomUUID()}@example.com".also { testMembers.signUp(email = it) }
+        fun login(who: String) = checkNotNull(mockMvc.post("/api/session") { json("""{"email":"$who","password":"$PASSWORD"}""") }.andReturn().response.getCookie("EODIYA_SESSION"))
+        val (mine, second, third) = List(3) { login(email) }
+        val strangers = login(stranger)
+
+        mockMvc.delete("/api/me/other-sessions") {
+            cookie(mine)
+            with(csrf())
+        }.andExpect { status { isNoContent() } }
+
+        assertThat(listOf(mine, second, third, strangers).map(::statusOfMe)).containsExactly(200, 401, 401, 200)
+    }
+
+    private fun statusOfMe(device: Cookie) = mockMvc.get("/api/me") { cookie(device) }.andReturn().response.status
 
     @Test
     fun withdrawingLogsOutEverywhereAndFreesTheEmail() {

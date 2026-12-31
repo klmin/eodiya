@@ -1,5 +1,5 @@
 import { errorMessage } from "@/lib/api/client";
-import { type Me, rename, withdraw } from "@/lib/api/members";
+import { changePassword, type Me, rename, withdraw } from "@/lib/api/members";
 
 export type NicknameState = { me?: Me; error?: string; nickname?: string };
 
@@ -9,6 +9,20 @@ export async function submitNickname(formData: FormData): Promise<NicknameState>
     return { me: await rename(nickname) };
   } catch (e) {
     return { error: errorMessage(e), nickname };
+  }
+}
+
+export type PasswordState = { done?: boolean; error?: string };
+
+export async function submitPassword(formData: FormData): Promise<PasswordState> {
+  try {
+    await changePassword({
+      currentPassword: String(formData.get("currentPassword") ?? ""),
+      newPassword: String(formData.get("newPassword") ?? ""),
+    });
+    return { done: true };
+  } catch (e) {
+    return { error: errorMessage(e) };
   }
 }
 

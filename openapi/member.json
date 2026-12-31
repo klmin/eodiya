@@ -8,6 +8,27 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/me/password" : {
+      "put" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/nickname" : {
       "put" : {
         "tags" : [ "account-controller" ],
@@ -181,10 +202,37 @@
           }
         }
       }
+    },
+    "/api/me/other-sessions" : {
+      "delete" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "closeOtherSessions",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
     }
   },
   "components" : {
     "schemas" : {
+      "ChangePasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "currentPassword", "newPassword" ]
+      },
       "RenameRequest" : {
         "type" : "object",
         "properties" : {

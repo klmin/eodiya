@@ -5,6 +5,7 @@ import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.MemberNotFoundException
 import com.klmin.eodiya.member.application.port.`in`.AuthenticateUseCase
+import com.klmin.eodiya.member.application.port.`in`.ChangePasswordCommand
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
 import com.klmin.eodiya.member.application.port.`in`.ResetPasswordCommand
@@ -74,15 +75,28 @@ class MemberService(
     }
 
     @Transactional
+    override fun changePassword(command: ChangePasswordCommand) {
+        val hash = passwordHashPort.hash(RawPassword(command.newPassword).value)
+        val member = activeForUpdate(command.memberId)
+        member.requirePassword(command.currentPassword)
+        saveMemberPort.updatePasswordHash(member.id, hash)
+        log.info("password changed: id={}", member.id)
+    }
+
+    @Transactional
     override fun withdraw(command: WithdrawCommand) {
         val member = activeForUpdate(command.memberId)
-        if (!passwordHashPort.matches(command.password, member.passwordHash)) throw DomainValidationException("비밀번호가 맞지 않습니다.")
+        member.requirePassword(command.password)
         saveMemberPort.update(member.withdraw(clock.instant()))
         events.withdrawn(member.id)
         log.info("member withdrawn: id={}", member.id)
     }
 
     private fun activeForUpdate(id: UUID) = loadMemberPort.findActiveForUpdate(id) ?: throw MemberNotFoundException()
+
+    private fun Member.requirePassword(password: String) {
+        if (!passwordHashPort.matches(password, passwordHash)) throw DomainValidationException("비밀번호가 맞지 않습니다.")
+    }
 
     private fun requireCode(email: String, purpose: EmailCodePurpose, code: String) {
         if (!emailCodePort.consume(email, purpose, code)) throw wrongCode()

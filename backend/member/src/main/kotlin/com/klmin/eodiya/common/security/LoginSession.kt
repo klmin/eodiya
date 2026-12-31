@@ -34,8 +34,14 @@ class LoginSession(
     }
 
     /** 이 회원이 로그인한 모든 기기를 로그아웃시킨다. 열려 있는 WebSocket 은 다음 점검 때 닫힌다. */
-    fun closeAll(memberId: UUID) {
-        val sessionIds = sessionRepository.findByPrincipalName(memberId.toString()).keys
+    fun closeAll(memberId: UUID) = close(memberId, idsOf(memberId))
+
+    /** keep 만 남기고 로그아웃시킨다. */
+    fun closeOthers(memberId: UUID, keep: String) = close(memberId, idsOf(memberId) - keep)
+
+    private fun idsOf(memberId: UUID): Set<String> = sessionRepository.findByPrincipalName(memberId.toString()).keys
+
+    private fun close(memberId: UUID, sessionIds: Set<String>) {
         loginEvents.ending(memberId, sessionIds)
         sessionIds.forEach(sessionRepository::deleteById)
     }
