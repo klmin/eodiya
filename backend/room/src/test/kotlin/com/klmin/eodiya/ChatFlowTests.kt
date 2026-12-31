@@ -15,6 +15,7 @@ import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ReadResult
 import com.klmin.eodiya.room.domain.Room
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -196,6 +197,22 @@ class ChatFlowTests {
 
         assertThat(markRead(room.id, friend, -1)).isEqualTo(400)
         assertThat(markRead(room.id, member(), 1)).isEqualTo(404)
+    }
+
+    // 들어오기 전의 메시지는 볼 수 없으므로 읽은 것으로도 세지 않는다
+    @Test
+    fun tellsHowFarEachParticipantHasRead() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        repeat(2) { send(room, owner, "들어오기 전") }
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        fun reads() = getPresenceUseCase.getPresence(room.id).reads
+        assertThat(reads()).containsExactlyInAnyOrder(ReadResult(owner, 0, 2), ReadResult(friend, 2, 2))
+
+        repeat(2) { send(room, owner, "안녕") }
+        markRead(room.id, friend, 3)
+        assertThat(reads()).containsExactlyInAnyOrder(ReadResult(owner, 0, 4), ReadResult(friend, 2, 3))
     }
 
     @Test

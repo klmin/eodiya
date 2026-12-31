@@ -148,6 +148,11 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(friend.getByRole("log")).toContainText("다 왔어");
   await expect(friend.getByRole("log")).not.toContainText("혼잣말");
 
+  // 친구의 화면이 열려 있으므로 바로 읽은 것으로 보인다
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "다 왔어" }).getByText("읽음", { exact: true }),
+  ).toBeVisible();
+
   // 답장에는 원래 메시지가 같이 보인다
   await friend
     .getByRole("listitem")

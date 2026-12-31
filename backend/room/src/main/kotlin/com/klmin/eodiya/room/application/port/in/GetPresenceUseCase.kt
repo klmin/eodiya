@@ -5,9 +5,12 @@ import com.klmin.eodiya.room.domain.Participant
 import java.util.UUID
 
 interface GetPresenceUseCase {
-    /** 지금 참여 중인 회원, 방장, 방 이름, 마지막 메시지 번호, 지운 메시지의 수. 방이 없으면 아무도 없는 것으로 답한다. */
+    /** 지금 참여 중인 회원, 방장, 방 이름, 마지막 메시지 번호, 지운 메시지의 수, 각자 읽은 곳. 방이 없으면 아무도 없는 것으로 답한다. */
     fun getPresence(roomId: UUID): PresenceResult
 }
 
 /** blocks 는 참여자끼리의 차단. */
-data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val ownerId: UUID?, val roomName: String, val latestMessageSeq: Long, val deletedMessageCount: Long)
+data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val ownerId: UUID?, val roomName: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val reads: List<ReadResult>)
+
+/** after 뒤부터 upTo 까지 읽었다. after 는 들어온 때의 번호라, 그 앞의 메시지는 읽은 것으로 세지 않는다. */
+data class ReadResult(val memberId: UUID, val after: Long, val upTo: Long)

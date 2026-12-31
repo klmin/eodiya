@@ -80,7 +80,9 @@ class ChatService(
     }
 
     @Transactional
-    override fun markRead(roomId: UUID, memberId: UUID, seq: Long) = messageSequenceUseCase.markRead(roomId, memberId, seq)
+    override fun markRead(roomId: UUID, memberId: UUID, seq: Long) {
+        if (messageSequenceUseCase.markRead(roomId, memberId, seq)) publishMessagePort.publishRead(roomId)
+    }
 
     private fun findVisible(roomId: UUID, seq: Long, joinedSeq: Long): ChatMessage = chatMessagePort.find(roomId, seq)?.takeIf { seq > joinedSeq } ?: throw MessageNotFoundException()
 

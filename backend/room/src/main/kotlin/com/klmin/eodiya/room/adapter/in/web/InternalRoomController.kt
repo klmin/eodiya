@@ -1,6 +1,7 @@
 package com.klmin.eodiya.room.adapter.`in`.web
 
 import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
+import com.klmin.eodiya.room.application.port.`in`.ReadResult
 import io.swagger.v3.oas.annotations.Hidden
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -15,11 +16,11 @@ class InternalRoomController(private val getPresenceUseCase: GetPresenceUseCase)
 
     @GetMapping("/internal/rooms/{roomId}/presence")
     fun presence(@PathVariable roomId: UUID): PresenceResponse = with(getPresenceUseCase.getPresence(roomId)) {
-        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, blocks.map { BlockResponse(it.blockerId, it.blockedId) }, ownerId, roomName, latestMessageSeq, deletedMessageCount)
+        PresenceResponse(participants.map { PresentResponse(it.memberId, it.joinedAt) }, blocks.map { BlockResponse(it.blockerId, it.blockedId) }, ownerId, roomName, latestMessageSeq, deletedMessageCount, reads)
     }
 }
 
-data class PresenceResponse(val participants: List<PresentResponse>, val blocks: List<BlockResponse>, val ownerId: UUID?, val roomName: String, val latestMessageSeq: Long, val deletedMessageCount: Long)
+data class PresenceResponse(val participants: List<PresentResponse>, val blocks: List<BlockResponse>, val ownerId: UUID?, val roomName: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val reads: List<ReadResult>)
 
 data class BlockResponse(val blockerId: UUID, val blockedId: UUID)
 

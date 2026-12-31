@@ -18,8 +18,8 @@ interface MessageSequenceUseCase {
      */
     fun next(roomId: UUID, memberId: UUID): NextMessageResult
 
-    /** 이 번호까지 읽었다. 더 뒤를 이미 읽었으면 그대로다. */
-    fun markRead(roomId: UUID, memberId: UUID, seq: Long)
+    /** 이 번호까지 읽었다. 더 뒤를 이미 읽었으면 그대로 두고 false. */
+    fun markRead(roomId: UUID, memberId: UUID, seq: Long): Boolean
 }
 
 /** joinedSeq 뒤의 메시지만 이 참여자에게 보인다. deletedMessageCount 는 방에서 지금까지 지운 수다. */

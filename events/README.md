@@ -7,6 +7,7 @@
 |---|---|---|---|---|---|
 | [`message-sent.v1`](message-sent.v1.json) | `eodiya.chat` (1시간 보관) | 방 id | chat | push, location | 메시지가 저장됐다. `recipientIds` 는 그 순간의 참여자에서 보낸 사람, 보낸 사람을 차단한 사람, 이 방의 알림을 끈 사람을 뺀 것, `preview` 는 앞 100자 |
 | [`message-deleted.v1`](message-deleted.v1.json) | `eodiya.chat` | 방 id | chat | location | 보낸 사람이 메시지를 지웠다. 열려 있는 화면이 다시 읽게 한다. 이미 지운 것을 다시 지우면 알리지 않는다 |
+| [`messages-read.v1`](messages-read.v1.json) | `eodiya.chat` | 방 id | chat | location | 참여자가 새로 읽었다. 열려 있는 화면의 읽은 수를 바꾼다. 누가 어디까지 읽었는지는 싣지 않는다. 이미 읽은 곳을 다시 읽은 것은 알리지 않는다 |
 | [`appointment-soon.v1`](appointment-soon.v1.json) | `eodiya.appointment` (1시간 보관) | 방 id | appointment | push | 약속이 30분 안에 시작한다. 약속마다 한 번이고, 시각을 바꾸면 다시 알린다. `recipientIds` 는 그 순간의 참여자에서 이 방의 알림을 끈 사람과 못 간다고 답한 사람을 뺀 것, `place` 는 사람이 쓴 글이다 |
 | [`login-ended.v1`](login-ended.v1.json) | `eodiya.login` (14일 보관) | 회원 id | member | push, location | 로그아웃, 비밀번호 변경, 탈퇴, 같은 브라우저에서 다시 로그인으로 로그인이 끝난다. 그냥 오래 쓰지 않아 끝난 것은 알리지 않는다. `loginIds` 는 신원 토큰의 `sid` 와 같은 값 |
 | [`member-saved.v1`](member-saved.v1.json) | `eodiya.member` (회원마다 마지막 것만) | 회원 id | member | room | 가입했거나 닉네임을 바꿨다. 이름의 사본을 맞춘다 |

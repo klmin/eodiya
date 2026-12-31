@@ -428,6 +428,13 @@
             "format" : "int64",
             "description" : "방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다"
           },
+          "reads" : {
+            "type" : "array",
+            "description" : "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다",
+            "items" : {
+              "$ref" : "#/components/schemas/ReadResponse"
+            }
+          },
           "participants" : {
             "type" : "array",
             "items" : {
@@ -435,7 +442,7 @@
             }
           }
         },
-        "required" : [ "deletedMessageCount", "latestMessageSeq", "participants", "roomName", "sharing" ]
+        "required" : [ "deletedMessageCount", "latestMessageSeq", "participants", "reads", "roomName", "sharing" ]
       },
       "LocationResponse" : {
         "type" : "object",
@@ -463,6 +470,22 @@
           }
         },
         "required" : [ "accuracy", "expiresAt", "latitude", "longitude", "receivedAt" ]
+      },
+      "ReadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "after" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "들어온 때의 번호. 이 뒤의 메시지만 볼 수 있다"
+          },
+          "upTo" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "이 번호까지 읽었다"
+          }
+        },
+        "required" : [ "after", "upTo" ]
       },
       "SharingListResponse" : {
         "type" : "object",
