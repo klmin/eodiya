@@ -12,6 +12,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails
 import software.amazon.awssdk.services.sesv2.SesV2Client
+import software.amazon.awssdk.services.sesv2.model.AttachmentContentTransferEncoding
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest
 import software.amazon.awssdk.services.sesv2.model.SendEmailResponse
 import software.amazon.awssdk.services.sesv2.model.SesV2Exception
@@ -39,7 +40,9 @@ class SesReportAdapterTest {
         assertThat(sent.destination().toAddresses()).containsExactly(EMAIL)
         val mail = sent.content().simple()
         assertThat(mail.subject().data() to mail.body().text().data()).isEqualTo(report.subject to report.describe())
-        assertThat(mail.attachments().single().rawContent().asByteArray()).isEqualTo(photo)
+        val attachment = mail.attachments().single()
+        assertThat(attachment.rawContent().asByteArray()).isEqualTo(photo)
+        assertThat(attachment.contentTransferEncoding()).isEqualTo(AttachmentContentTransferEncoding.BASE64)
     }
 
     @Test

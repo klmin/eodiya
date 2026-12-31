@@ -12,6 +12,7 @@ import software.amazon.awssdk.core.SdkBytes
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.services.sesv2.SesV2Client
 import software.amazon.awssdk.services.sesv2.model.Attachment
+import software.amazon.awssdk.services.sesv2.model.AttachmentContentTransferEncoding
 import java.util.Base64
 
 private const val PHOTO_NAME = "photo.jpg"
@@ -39,7 +40,13 @@ internal class SesReportAdapter(private val client: SesV2Client, private val ema
         }
     }
 
-    private fun attach(photo: ByteArray): Attachment = Attachment.builder().fileName(PHOTO_NAME).contentType(MediaType.IMAGE_JPEG_VALUE).rawContent(SdkBytes.fromByteArray(photo)).build()
+    // 전송 인코딩을 정하지 않으면 7비트로 보내 사진이 깨진다
+    private fun attach(photo: ByteArray): Attachment = Attachment.builder()
+        .fileName(PHOTO_NAME)
+        .contentType(MediaType.IMAGE_JPEG_VALUE)
+        .contentTransferEncoding(AttachmentContentTransferEncoding.BASE64)
+        .rawContent(SdkBytes.fromByteArray(photo))
+        .build()
 }
 
 /** 로컬과 E2E. 밖으로 보내지 않고 화면(http://localhost:8025)에서 본다. */
