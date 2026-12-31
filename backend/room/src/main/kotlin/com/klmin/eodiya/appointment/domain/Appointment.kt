@@ -21,7 +21,7 @@ class Appointment private constructor(
     val reminded: Boolean,
     /** 한 번뿐이면 null. */
     val repeat: Repeat?,
-    /** 정한 사람의 시간대. */
+    /** 때를 정한 사람의 시간대. */
     val zone: ZoneId,
     /** 되풀이할 시각. 서머타임으로 없는 시각이라 하루 밀려도, 그다음 날은 이 시각으로 돌아온다. */
     val localTime: LocalTime,
@@ -66,9 +66,9 @@ class Appointment private constructor(
             if (trimmed.isEmpty() || trimmed.length > PLACE_MAX_LENGTH) throw DomainValidationException("장소는 1~${PLACE_MAX_LENGTH}자여야 합니다.")
             if (startsAt <= now && startsAt != before?.startsAt) throw DomainValidationException("지난 시각으로 약속을 정할 수 없습니다.")
             if (startsAt > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
-            // 밀린 날에 장소만 바꿨으면 되풀이할 시각은 밀리기 전의 것 그대로다
-            val localTime = before?.takeIf { it.startsAt == startsAt && it.zone == zone }?.localTime ?: startsAt.atZone(zone).toLocalTime()
-            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, zone, localTime)
+            // 때를 바꾸지 않았으면 처음 정한 사람의 시간대와 시각을 이어받는다. 다른 시간대의 사람이나 서머타임에 밀린 날에 장소만 바꿔도 다음 약속이 달라지지 않는다
+            val (setZone, localTime) = before?.takeIf { it.startsAt == startsAt }?.let { it.zone to it.localTime } ?: (zone to startsAt.atZone(zone).toLocalTime())
+            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime)
         }
 
         fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime)

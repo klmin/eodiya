@@ -98,6 +98,17 @@ class AppointmentTest {
         assertThat(changed(Instant.parse("2026-03-08T08:00:00Z"))).isEqualTo(Instant.parse("2026-03-09T08:00:00Z"))
     }
 
+    // 서울의 금요일 00:30 은 로스앤젤레스의 목요일이다
+    @Test
+    fun changingOnlyThePlaceFromAnotherZoneKeepsTheRepeat() {
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        val friday = Appointment.set(UUID.randomUUID(), "역", Instant.parse("2026-01-01T15:30:00Z"), Repeat.WEEKDAYS, SEOUL, NOW)
+        fun change(startsAt: Instant) = Appointment.set(friday.roomId, "공원", startsAt, Repeat.WEEKDAYS, losAngeles, NOW, friday)
+
+        assertThat(change(friday.startsAt).next(NOW)!!.startsAt).isEqualTo(friday.startsAt + Duration.ofDays(3))
+        assertThat(change(friday.startsAt.plusSeconds(60)).zone).isEqualTo(losAngeles)
+    }
+
     private fun set(place: String = "강남역", after: Duration = Duration.ofHours(1), repeat: Repeat? = null) = Appointment.set(UUID.randomUUID(), place, NOW + after, repeat, SEOUL, NOW)
 
     private companion object {
