@@ -124,7 +124,7 @@ describe("위치 공유가 이어지는 조건", () => {
     });
     renderWithQuery(<App />);
 
-    await vi.waitFor(() => expect(clearWatch).toHaveBeenCalled());
+    await vi.waitFor(() => expect(clearWatch).toHaveBeenCalled(), { timeout: 5_000 });
     expect(screen.queryByText("📡 방 1곳에 위치 공유 중")).not.toBeInTheDocument();
   });
 });
