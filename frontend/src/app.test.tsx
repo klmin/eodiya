@@ -64,6 +64,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const bodies = (fetchMock: ReturnType<typeof stubApi>, method: string) =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method === method)
+    .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
 describe("위치 공유가 이어지는 조건", () => {
   const sharing = () => Response.json({ sharings: [{ roomId: ROOM_ID }] });
   const stubPosition = () => {
@@ -355,10 +360,6 @@ describe("방 설정", () => {
     await screen.findByRole("heading", { name: "우리 가족" });
     return fetchMock;
   };
-  const bodies = (fetchMock: ReturnType<typeof stubApi>, method: string) =>
-    fetchMock.mock.calls
-      .filter(([, init]) => init?.method === method)
-      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
 
   it("방장이 이름을 바꾸고, 실패하면 쓴 이름을 남긴다", async () => {
     let fail = true;
@@ -735,6 +736,34 @@ describe("대화", () => {
     // 쓰던 글이 마침 같은 말이어도 지우지 않는다
     expect(await screen.findByRole("button", { name: "어디야?" })).toBeEnabled();
     expect(input).toHaveValue("어디야?");
+  });
+
+  it("메시지를 골라 답장하고, 보내거나 취소하면 보통 메시지로 돌아간다", async () => {
+    const original = { seq: 1, senderNickname: "친구", text: "어디야", blocked: false };
+    const replied = { ...message(2, ME.id, "강남역"), replyTo: { ...original, deleted: false } };
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () => Response.json({ messages: [message(1, FRIEND, "어디야")] }),
+      [`GET ${MESSAGES}?after=1`]: () => Response.json({ messages: [replied] }),
+      [`POST ${MESSAGES}`]: () => Response.json(replied, { status: 201 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    const button = await screen.findByRole("button", { name: "답장" });
+
+    await userEvent.click(button);
+    expect(screen.getByText("친구에게 답장: 어디야")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "답장 취소" }));
+    expect(screen.queryByText("친구에게 답장: 어디야")).toBeNull();
+
+    await userEvent.click(button);
+    const input = screen.getByRole("textbox", { name: "메시지" });
+    expect(input).toHaveFocus();
+    await userEvent.type(input, "강남역{Enter}");
+
+    expect(await screen.findByText("친구: 어디야")).toBeInTheDocument();
+    expect(screen.queryByText("친구에게 답장: 어디야")).toBeNull();
+    expect(bodies(fetchMock, "POST")).toEqual([{ text: "강남역", replyToSeq: 1 }]);
   });
 
   it("Enter 로 보내되 한글 조합 중에는 보내지 않고, 실패하면 쓴 글을 남긴다", async () => {

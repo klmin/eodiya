@@ -41,7 +41,8 @@ class ChatService(
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
         val next = messageSequenceUseCase.next(command.roomId, command.senderId)
-        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId)
+        val replyTo = command.replyToSeq?.let { findVisible(command.roomId, it, next.joinedSeq) }
+        val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId, replyTo?.seq)
         // 너무 늦어 이미 지웠으면 없는 사진을 가리키지 않게 보내지 않는다
         message.photoId?.let { if (!photoTrashPort.remove(it)) throw UnavailableException("사진을 보내지 못했습니다. 다시 시도해 주세요.", "photo expired") }
         chatMessagePort.save(message)
@@ -49,14 +50,14 @@ class ChatService(
         // 차단한 사람에게는 알림이 가지 않게 뺀다
         val recipientIds = next.recipientIds - getBlocksUseCase.getBlockersOf(command.senderId, next.recipientIds)
         publishMessagePort.publish(message, next.roomName, nickname, recipientIds)
-        return MessageResult(message, nickname)
+        return MessageResult(message, nickname, replyTo = replyTo?.let { listOf(it).shownTo(command.senderId).single() })
     }
 
     // 방을 먼저 잠근다. 보내기와 방 없애기도 방, 메시지 순서로 잠근다
     @Transactional
     override fun delete(roomId: UUID, seq: Long, requesterId: UUID) {
         val joinedSeq = messageSequenceUseCase.hold(roomId, requesterId).joinedSeq
-        val message = chatMessagePort.find(roomId, seq)?.takeIf { seq > joinedSeq } ?: throw MessageNotFoundException()
+        val message = findVisible(roomId, seq, joinedSeq)
         val deleted = message.delete(requesterId)
         if (deleted === message) return
         chatMessagePort.update(deleted)
@@ -75,11 +76,20 @@ class ChatService(
             is MessageCursor.After -> chatMessagePort.findAfter(roomId, maxOf(cursor.seq, joinedSeq), size + 1)
         }
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.shownTo(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
+        MessageListResult(page.sortedBy { it.seq }.withReplies(roomId, memberId, joinedSeq), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount)
     }
 
     @Transactional
     override fun markRead(roomId: UUID, memberId: UUID, seq: Long) = messageSequenceUseCase.markRead(roomId, memberId, seq)
+
+    private fun findVisible(roomId: UUID, seq: Long, joinedSeq: Long): ChatMessage = chatMessagePort.find(roomId, seq)?.takeIf { seq > joinedSeq } ?: throw MessageNotFoundException()
+
+    // 답장이 가리키는 메시지도 직접 읽을 때와 똑같이 거른다. 들어오기 전의 것은 붙이지 않는다
+    private fun List<ChatMessage>.withReplies(roomId: UUID, viewerId: UUID, joinedSeq: Long): List<MessageResult> {
+        val replyToSeqs = mapNotNull { it.replyToSeq }.filter { it > joinedSeq }.toSet()
+        val shown = (this + chatMessagePort.findAll(roomId, replyToSeqs)).distinctBy { it.seq }.shownTo(viewerId).associateBy { it.message.seq }
+        return map { message -> shown.getValue(message.seq).copy(replyTo = message.replyToSeq?.let(shown::get)) }
+    }
 
     // 방을 나간 사람의 메시지도 남으므로 참여자 목록이 아니라 회원에서 이름을 찾는다
     private fun List<ChatMessage>.shownTo(viewerId: UUID): List<MessageResult> {

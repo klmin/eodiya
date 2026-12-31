@@ -1,5 +1,6 @@
 package com.klmin.eodiya.chat.adapter.`in`.web
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
@@ -8,13 +9,20 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.util.UUID
 
-data class SendMessageRequest(@field:NotBlank @field:Size(max = ChatMessage.TEXT_MAX_LENGTH) val text: String?) {
-    fun toCommand(roomId: UUID, senderId: UUID) = SendMessageCommand(roomId, senderId, text!!)
+data class SendMessageRequest(
+    @field:NotBlank @field:Size(max = ChatMessage.TEXT_MAX_LENGTH)
+    val text: String?,
+    @field:Positive
+    @field:Schema(types = ["integer", "null"], format = "int64", description = "답장할 메시지의 번호. 내가 볼 수 없는 메시지면 404")
+    val replyToSeq: Long? = null,
+) {
+    fun toCommand(roomId: UUID, senderId: UUID) = SendMessageCommand(roomId, senderId, text!!, replyToSeq = replyToSeq)
 
     override fun toString() = "SendMessageRequest(****)"
 }
@@ -28,15 +36,44 @@ data class MessageResponse(
     @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
     @field:Schema(requiredMode = REQUIRED, description = "사진을 보낸 메시지. 사진은 따로 받는다") val photo: Boolean,
     @field:Schema(requiredMode = REQUIRED) val sentAt: Instant,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다")
+    val replyTo: RepliedMessageResponse?,
 ) {
     override fun toString() = "MessageResponse(seq=$seq)"
 
     companion object {
         fun from(result: MessageResult) = with(result.message) {
-            MessageResponse(seq, senderId, result.senderNickname, if (result.blocked) "" else text, result.blocked, deleted, photoId != null && !result.blocked, sentAt)
+            MessageResponse(
+                seq,
+                senderId,
+                result.senderNickname,
+                result.shownText,
+                result.blocked,
+                deleted,
+                photoId != null && !result.blocked,
+                sentAt,
+                result.replyTo?.takeUnless { result.blocked }?.let(RepliedMessageResponse::from),
+            )
         }
     }
 }
+
+data class RepliedMessageResponse(
+    @field:Schema(requiredMode = REQUIRED) val seq: Long,
+    @field:Schema(requiredMode = REQUIRED) val senderNickname: String,
+    @field:Schema(requiredMode = REQUIRED) val text: String,
+    @field:Schema(requiredMode = REQUIRED, description = "내가 차단한 사람의 메시지. 내용은 비어 있다") val blocked: Boolean,
+    @field:Schema(requiredMode = REQUIRED, description = "보낸 사람이 지운 메시지. 내용은 비어 있다") val deleted: Boolean,
+) {
+    override fun toString() = "RepliedMessageResponse(seq=$seq)"
+
+    companion object {
+        fun from(result: MessageResult) = RepliedMessageResponse(result.message.seq, result.senderNickname, result.shownText, result.blocked, result.message.deleted)
+    }
+}
+
+private val MessageResult.shownText get() = if (blocked) "" else message.text
 
 data class MessageListResponse(
     @field:Schema(requiredMode = REQUIRED, description = "오래된 것부터") val messages: List<MessageResponse>,

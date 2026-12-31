@@ -8,6 +8,8 @@ interface ChatMessagePort {
 
     fun find(roomId: UUID, seq: Long): ChatMessage?
 
+    fun findAll(roomId: UUID, seqs: Collection<Long>): List<ChatMessage>
+
     /** find 로 읽은 메시지의 바뀐 값을 반영한다. */
     fun update(message: ChatMessage)
 

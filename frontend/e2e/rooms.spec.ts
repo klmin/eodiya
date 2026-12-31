@@ -148,7 +148,16 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect(friend.getByRole("log")).toContainText("다 왔어");
   await expect(friend.getByRole("log")).not.toContainText("혼잣말");
 
-  // 지우면 친구의 열린 화면에서도 사라진다
+  // 답장에는 원래 메시지가 같이 보인다
+  await friend
+    .getByRole("listitem")
+    .filter({ hasText: "다 왔어" })
+    .getByRole("button", { name: "답장" })
+    .click();
+  await send(friend, "나도");
+  await expect(page.getByRole("log")).toContainText("방장: 다 왔어");
+
+  // 지우면 친구의 열린 화면에서도, 답장에서도 사라진다
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("listitem")

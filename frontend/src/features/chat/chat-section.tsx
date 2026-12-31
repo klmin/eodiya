@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
 import { deleteMessage, type Message, photoUrl } from "@/lib/api/messages";
 
+import { hiddenNotice } from "./hidden-notice";
 import { LinkedText } from "./linked-text";
 import { MessageFeed } from "./message-feed";
 import { MessageForm } from "./message-form";
@@ -18,6 +19,9 @@ const timeFormat = new Intl.DateTimeFormat("ko", {
   hour: "numeric",
   minute: "2-digit",
 });
+
+const ACTION_STYLE =
+  "text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50";
 
 /** 방이 바뀌면 새로 만들어야 한다 (key 로 방 id 를 준다). */
 export function ChatSection({
@@ -34,6 +38,10 @@ export function ChatSection({
     feed.subscribe,
     feed.getState,
   );
+
+  // 답장을 쓰는 사이에 원래 메시지를 지우면 보통 메시지로 돌아간다
+  const [replySeq, setReplySeq] = useState<number | null>(null);
+  const replyTo = messages.find((m) => m.seq === replySeq && hiddenNotice(m) === null);
 
   useMarkRead(roomId, messages.at(-1)?.seq);
 
@@ -80,6 +88,7 @@ export function ChatSection({
                 message={message}
                 isMine={message.senderId === myId}
                 deleting={remove.isPending}
+                onReply={() => setReplySeq(message.seq)}
                 onDelete={() => confirmRemove(message.seq)}
               />
             ))}
@@ -101,7 +110,16 @@ export function ChatSection({
           {errorMessage(remove.error, "지우지 못했습니다. 다시 시도해 주세요.")}
         </p>
       )}
-      <MessageForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
+      <MessageForm
+        roomId={roomId}
+        replyTo={replyTo}
+        onCancelReply={() => setReplySeq(null)}
+        onSent={(message, replied) => {
+          // 보내는 사이에 다른 메시지를 골랐으면 그대로 둔다
+          setReplySeq((current) => (current === replied ? null : current));
+          void feed.sync(message.seq);
+        }}
+      />
       <PhotoForm roomId={roomId} onSent={(message) => void feed.sync(message.seq)} />
     </section>
   );
@@ -112,24 +130,28 @@ function MessageItem({
   message,
   isMine,
   deleting,
+  onReply,
   onDelete,
 }: {
   roomId: string;
   message: Message;
   isMine: boolean;
   deleting: boolean;
+  onReply: () => void;
   onDelete: () => void;
 }) {
-  const notice = message.blocked
-    ? "차단한 사람의 메시지예요."
-    : message.deleted
-      ? "지운 메시지예요."
-      : null;
+  const notice = hiddenNotice(message);
+  const { replyTo } = message;
   return (
     <li className={`flex flex-col gap-1 ${isMine ? "items-end" : "items-start"}`}>
       <span className="text-xs text-muted-foreground">
         {isMine ? "나" : message.senderNickname} · {timeFormat.format(new Date(message.sentAt))}
       </span>
+      {replyTo && (
+        <p className="line-clamp-2 max-w-[85%] border-l-2 pl-2 text-xs wrap-anywhere text-muted-foreground">
+          {replyTo.senderNickname}: {hiddenNotice(replyTo) ?? replyTo.text}
+        </p>
+      )}
       {message.photo && !notice ? (
         // 높이를 미리 잡아 두어, 사진이 늦게 와도 보던 자리가 밀리지 않는다
         <a href={photoUrl(roomId, message.seq)} target="_blank" rel="noreferrer" className="h-48">
@@ -149,15 +171,17 @@ function MessageItem({
           {notice ?? <LinkedText text={message.text} />}
         </p>
       )}
-      {isMine && !notice && (
-        <button
-          type="button"
-          className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
-          disabled={deleting}
-          onClick={onDelete}
-        >
-          지우기
-        </button>
+      {!notice && (
+        <div className="flex gap-3">
+          <button type="button" className={ACTION_STYLE} onClick={onReply}>
+            답장
+          </button>
+          {isMine && (
+            <button type="button" className={ACTION_STYLE} disabled={deleting} onClick={onDelete}>
+              지우기
+            </button>
+          )}
+        </div>
       )}
     </li>
   );

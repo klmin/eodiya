@@ -171,7 +171,7 @@ docker run -p 8090:8090 \
 - `PATCH`·`DELETE /api/rooms/{id}`, `POST /api/rooms/{id}/invite-code` - 이름 바꾸기, 방 없애기, 초대 링크 새로 만들기 (방장만)
 - `PUT /api/rooms/{id}/notifications` - 나에게 오는 이 방의 알림 끄기·켜기
 - `DELETE /api/rooms/{id}/participants/me` - 나가기 (방장이 나가면 다음 사람이 방장)
-- `GET /api/rooms/{id}/messages?before=&after=&size=50`, `POST /api/rooms/{id}/messages`, `DELETE /api/rooms/{id}/messages/{seq}` - 대화 읽기, 보내기, 내 메시지 지우기
+- `GET /api/rooms/{id}/messages?before=&after=&size=50`, `POST /api/rooms/{id}/messages`, `DELETE /api/rooms/{id}/messages/{seq}` - 대화 읽기, 보내기(`replyToSeq` 를 주면 답장), 내 메시지 지우기
 - `POST /api/rooms/{id}/photos`(본문은 JPEG), `GET /api/rooms/{id}/messages/{seq}/photo` - 사진 보내기, 보기
 - `GET`·`PUT`·`DELETE /api/rooms/{id}/appointment` - 방의 약속 보기, 정하기·바꾸기, 취소 (참여자 누구나). `PUT /api/rooms/{id}/appointment/answer` - 가는지 답하기 (본 약속이 바뀌었으면 409)
 - `GET /api/me/blocks?cursor=&size=20`, `PUT`·`DELETE /api/me/blocks/{memberId}` - 차단한 사람 목록, 차단하기·풀기

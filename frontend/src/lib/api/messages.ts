@@ -29,8 +29,11 @@ export function markRead(roomId: string, seq: number): Promise<void> {
   });
 }
 
-export function sendMessage(roomId: string, text: string): Promise<Message> {
-  return request<Message>(messagesPath(roomId), { method: "POST", body: JSON.stringify({ text }) });
+export function sendMessage(roomId: string, text: string, replyToSeq?: number): Promise<Message> {
+  return request<Message>(messagesPath(roomId), {
+    method: "POST",
+    body: JSON.stringify({ text, replyToSeq }),
+  });
 }
 
 /** photo 는 shrinkPhoto 로 줄인 JPEG. 느린 회선에서도 올라가게 오래 기다린다. */

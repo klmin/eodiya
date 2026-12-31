@@ -358,9 +358,26 @@ export interface components {
             photo: boolean;
             /** Format: date-time */
             sentAt: string;
+            /** @description 답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다 */
+            replyTo?: components["schemas"]["RepliedMessageResponse"];
+        };
+        RepliedMessageResponse: {
+            /** Format: int64 */
+            seq: number;
+            senderNickname: string;
+            text: string;
+            /** @description 내가 차단한 사람의 메시지. 내용은 비어 있다 */
+            blocked: boolean;
+            /** @description 보낸 사람이 지운 메시지. 내용은 비어 있다 */
+            deleted: boolean;
         };
         SendMessageRequest: {
             text: string;
+            /**
+             * Format: int64
+             * @description 답장할 메시지의 번호. 내가 볼 수 없는 메시지면 404
+             */
+            replyToSeq?: number | null;
         };
         RenameRoomRequest: {
             name: string;

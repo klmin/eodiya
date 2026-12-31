@@ -914,9 +914,37 @@
           "sentAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "replyTo" : {
+            "$ref" : "#/components/schemas/RepliedMessageResponse",
+            "description" : "답장이면 원래 메시지. 들어오기 전의 메시지에 한 답장이면 없다"
           }
         },
         "required" : [ "blocked", "deleted", "photo", "senderId", "senderNickname", "sentAt", "seq", "text" ]
+      },
+      "RepliedMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderNickname" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "blocked" : {
+            "type" : "boolean",
+            "description" : "내가 차단한 사람의 메시지. 내용은 비어 있다"
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "보낸 사람이 지운 메시지. 내용은 비어 있다"
+          }
+        },
+        "required" : [ "blocked", "deleted", "senderNickname", "seq", "text" ]
       },
       "SendMessageRequest" : {
         "type" : "object",
@@ -925,6 +953,12 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "replyToSeq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "답장할 메시지의 번호. 내가 볼 수 없는 메시지면 404",
+            "exclusiveMinimum" : 0
           }
         },
         "required" : [ "text" ]
