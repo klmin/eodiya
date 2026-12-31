@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/rooms/{roomId}/poll/{pollId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["vote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages/{seq}/reaction": {
         parameters: {
             query?: never;
@@ -142,6 +158,22 @@ export interface paths {
         get: operations["list"];
         put?: never;
         post: operations["open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPoll"];
+        put?: never;
+        post: operations["openPoll"];
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/poll/{pollId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["closePoll"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/messages/{seq}": {
         parameters: {
             query?: never;
@@ -376,6 +424,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VoteRequest: {
+            /** @description 고른 options 의 자리(0부터). 비어 있으면 거둔다 */
+            choices: number[];
+        };
         ReactRequest: {
             /** @enum {string} */
             reaction: "THUMBS_UP" | "OK" | "HEART" | "LAUGH" | "SAD";
@@ -475,6 +527,10 @@ export interface components {
         OpenRoomRequest: {
             name: string;
         };
+        OpenPollRequest: {
+            question: string;
+            options: string[];
+        };
         SendMessageRequest: {
             text: string;
             /**
@@ -544,6 +600,21 @@ export interface components {
             /** @description 마지막 메시지. 들어온 뒤에 온 것이 없으면 없다 */
             lastMessage?: components["schemas"]["MessagePreviewResponse"];
         };
+        PollOptionResponse: {
+            text: string;
+            /** @description 이것을 고른, 지금 방에 있는 사람 */
+            memberIds: string[];
+        };
+        PollResponse: {
+            /** Format: uuid */
+            id: string;
+            question: string;
+            options: components["schemas"]["PollOptionResponse"][];
+        };
+        RoomPollResponse: {
+            /** @description 하고 있는 투표가 없으면 없다 */
+            poll?: components["schemas"]["PollResponse"];
+        };
         RoomNoticeResponse: {
             /** @description 걸어 둔 메시지. 없거나 나에게 보이지 않는 메시지면 없다 */
             notice?: components["schemas"]["MessageResponse"];
@@ -595,6 +666,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    vote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoteRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     react: {
         parameters: {
             query?: never;
@@ -938,6 +1034,52 @@ export interface operations {
             };
         };
     };
+    getPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomPollResponse"];
+                };
+            };
+        };
+    };
+    openPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenPollRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sendPhoto: {
         parameters: {
             query?: {
@@ -1267,6 +1409,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationResponse"];
                 };
+            };
+        };
+    };
+    closePoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,0 +1,19 @@
+package com.klmin.eodiya.poll.application.port.out
+
+import com.klmin.eodiya.poll.domain.Poll
+import java.util.UUID
+
+interface PollPort {
+    fun find(roomId: UUID): Poll?
+
+    fun save(poll: Poll)
+
+    /** 고른 것도 함께 지운다. */
+    fun delete(roomId: UUID)
+
+    /** 고른 사람마다 고른 것의 자리. */
+    fun findVotes(pollId: UUID): Map<UUID, Set<Int>>
+
+    /** 앞서 고른 것을 모두 바꾼다. 비어 있으면 지운다. */
+    fun saveVote(pollId: UUID, memberId: UUID, choices: Set<Int>)
+}
