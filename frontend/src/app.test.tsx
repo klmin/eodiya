@@ -432,7 +432,7 @@ describe("약속", () => {
     const fetchMock = stubApi({
       ...loggedIn,
       [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
-      [`GET ${APPOINTMENT}`]: () => Response.json({ appointment: get() }),
+      [`GET ${APPOINTMENT}`]: () => Response.json({ appointment: get() ?? undefined }),
       ...extra,
     });
     renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });

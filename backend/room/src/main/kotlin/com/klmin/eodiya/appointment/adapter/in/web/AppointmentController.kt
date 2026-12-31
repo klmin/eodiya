@@ -1,5 +1,6 @@
 package com.klmin.eodiya.appointment.adapter.`in`.web
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
 import com.klmin.eodiya.appointment.domain.Appointment
@@ -58,7 +59,10 @@ data class SetAppointmentRequest(
 }
 
 data class RoomAppointmentResponse(
-    @field:Schema(description = "정한 약속이 없으면 없다") val appointment: AppointmentResponse?,
+    // $ref 로 나가는 객체는 스키마에 null 을 적을 수 없어, 없으면 필드를 뺀다
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "정한 약속이 없으면 없다")
+    val appointment: AppointmentResponse?,
 )
 
 data class AppointmentResponse(

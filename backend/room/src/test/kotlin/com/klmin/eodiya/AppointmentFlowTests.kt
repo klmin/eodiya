@@ -99,7 +99,8 @@ class AppointmentFlowTests {
     @Test
     fun anyoneInTheRoomSetsChangesAndCancels() {
         val startsAt = after(Duration.ofDays(1))
-        assertThat(appointment(owner)).isNull()
+        // 없으면 null 이 아니라 필드가 없다
+        assertThat(String(call(HttpMethod.GET, owner).second)).isEqualTo("{}")
 
         repeat(2) { assertThat(set(owner, "강남역", startsAt)).isEqualTo(204) }
         assertThat(appointment(friend)!!["place"].asString()).isEqualTo("강남역")
@@ -223,7 +224,7 @@ class AppointmentFlowTests {
 
     private fun appointment(member: UUID): JsonNode? = call(HttpMethod.GET, member).let { (status, body) ->
         assertThat(status).isEqualTo(200)
-        jsonMapper.readTree(body)["appointment"]?.takeUnless { it.isNull }
+        jsonMapper.readTree(body)["appointment"]
     }
 
     private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul"): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone"}""", roomId).first
