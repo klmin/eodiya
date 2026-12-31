@@ -35,6 +35,7 @@ import java.sql.Timestamp
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -313,7 +314,7 @@ class AppointmentFlowTests {
 
     /** 시간이 흐른 것처럼 시작을 당긴다. */
     private fun startAt(startsAt: Instant): Instant {
-        jdbcClient.sql("update appointments set starts_at = ? where room_id = ?").param(Timestamp.from(startsAt)).param(room.id).update()
+        jdbcClient.sql("update appointments set starts_at = ?, local_time = ? where room_id = ?").param(Timestamp.from(startsAt)).param(startsAt.atZone(ZoneId.of("Asia/Seoul")).toLocalTime()).param(room.id).update()
         return startsAt
     }
 

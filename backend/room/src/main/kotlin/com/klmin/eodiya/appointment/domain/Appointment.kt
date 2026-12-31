@@ -3,6 +3,7 @@ package com.klmin.eodiya.appointment.domain
 import com.klmin.eodiya.common.error.DomainValidationException
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -22,6 +23,8 @@ class Appointment private constructor(
     val repeat: Repeat?,
     /** 정한 사람의 시간대. */
     val zone: ZoneId,
+    /** 되풀이할 시각. 서머타임으로 없는 시각이라 하루 밀려도, 그다음 날은 이 시각으로 돌아온다. */
+    val localTime: LocalTime,
 ) {
 
     fun isSameAs(other: Appointment): Boolean = isSameMeeting(other) && repeat == other.repeat
@@ -37,15 +40,15 @@ class Appointment private constructor(
     /** 방에 남길 말. 시각은 정한 사람의 시간대로 쓴다. */
     fun describe(): String = "${TIME.withZone(zone).format(startsAt)}, $place${repeat?.let { " (${it.label})" }.orEmpty()}"
 
-    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone)
+    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone, localTime)
 
     /** 지금 보여 줄 약속. 끝났으면 되풀이하는 다음 것이고, 되풀이하지 않으면 null. */
     fun at(now: Instant): Appointment? = if (isOver(now)) next(now) else this
 
     /** 이번 것을 건너뛴 다음 약속. 되풀이하지 않으면 null. */
     fun next(now: Instant): Appointment? = repeat?.let { repeat ->
-        generateSequence(repeat.after(startsAt.atZone(zone)), repeat::after)
-            .map { Appointment(roomId, place, it.toInstant(), isTooLateToRemind(it.toInstant(), now), repeat, zone) }
+        generateSequence(repeat.after(startsAt.atZone(zone).toLocalDate()), repeat::after)
+            .map { Appointment(roomId, place, it.atTime(localTime).atZone(zone).toInstant(), reminded = false, repeat, zone, localTime) }
             .first { !it.isOver(now) }
     }
 
@@ -63,11 +66,9 @@ class Appointment private constructor(
             if (trimmed.isEmpty() || trimmed.length > PLACE_MAX_LENGTH) throw DomainValidationException("장소는 1~${PLACE_MAX_LENGTH}자여야 합니다.")
             if (startsAt <= now && startsAt != before?.startsAt) throw DomainValidationException("지난 시각으로 약속을 정할 수 없습니다.")
             if (startsAt > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
-            return Appointment(roomId, trimmed, startsAt, isTooLateToRemind(startsAt, now), repeat, zone)
+            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, zone, startsAt.atZone(zone).toLocalTime())
         }
 
-        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId) = Appointment(roomId, place, startsAt, reminded, repeat, zone)
-
-        private fun isTooLateToRemind(startsAt: Instant, now: Instant) = startsAt - REMIND_BEFORE <= now
+        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime)
     }
 }

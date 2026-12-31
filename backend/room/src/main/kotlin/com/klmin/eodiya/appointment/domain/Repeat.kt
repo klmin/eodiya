@@ -1,7 +1,7 @@
 package com.klmin.eodiya.appointment.domain
 
 import java.time.DayOfWeek
-import java.time.ZonedDateTime
+import java.time.LocalDate
 
 enum class Repeat(val label: String) {
     DAILY("매일"),
@@ -9,10 +9,10 @@ enum class Repeat(val label: String) {
     WEEKLY("매주"),
     ;
 
-    fun after(time: ZonedDateTime): ZonedDateTime = when (this) {
-        DAILY -> time.plusDays(1)
-        WEEKDAYS -> generateSequence(time.plusDays(1)) { it.plusDays(1) }.first { it.dayOfWeek !in WEEKEND }
-        WEEKLY -> time.plusWeeks(1)
+    fun after(date: LocalDate): LocalDate = when (this) {
+        DAILY -> date.plusDays(1)
+        WEEKDAYS -> generateSequence(date.plusDays(1)) { it.plusDays(1) }.first { it.dayOfWeek !in WEEKEND }
+        WEEKLY -> date.plusWeeks(1)
     }
 
     private companion object {

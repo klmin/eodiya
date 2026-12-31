@@ -65,6 +65,8 @@ class AppointmentTest {
         assertThat(next.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(7))
         assertThat(next.place).isEqualTo(weekly.place)
         assertThat(next.reminded).isFalse()
+        // 시작 직전에 넘어가도 아직 알리지 않은 것이다. 넘어간 것은 방에 말하지 않아 알림이 처음이다
+        assertThat(weekly.at(next.startsAt - Duration.ofMinutes(5))!!.reminded).isFalse()
         // 오래 멈춰 있었으면 지나간 것은 건너뛴다
         assertThat(weekly.at(weekly.startsAt + Duration.ofDays(20))!!.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(21))
     }
@@ -85,6 +87,11 @@ class AppointmentTest {
         val before = Instant.parse("2026-03-07T23:00:00Z")
         val next = Appointment.set(UUID.randomUUID(), "역", before, Repeat.DAILY, newYork, NOW).next(NOW)!!
         assertThat(next.startsAt.atZone(newYork).toLocalTime()).isEqualTo(before.atZone(newYork).toLocalTime())
+
+        // 8일 02:30 은 없는 시각이라 그날만 밀린다
+        val missing = Appointment.set(UUID.randomUUID(), "역", Instant.parse("2026-03-07T07:30:00Z"), Repeat.DAILY, newYork, NOW).next(NOW)!!
+        assertThat(missing.startsAt).isEqualTo(Instant.parse("2026-03-08T07:30:00Z"))
+        assertThat(missing.next(NOW)!!.startsAt).isEqualTo(Instant.parse("2026-03-09T06:30:00Z"))
     }
 
     private fun set(place: String = "강남역", after: Duration = Duration.ofHours(1), repeat: Repeat? = null) = Appointment.set(UUID.randomUUID(), place, NOW + after, repeat, SEOUL, NOW)
