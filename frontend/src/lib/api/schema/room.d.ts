@@ -750,9 +750,11 @@ export interface components {
              * @description 마감을 정하지 않았으면 없다
              */
             closesAt?: string;
+            /** @description 마쳐서 더 고를 수 없다 */
+            closed: boolean;
         };
         RoomPollResponse: {
-            /** @description 하고 있는 투표가 없으면 없다 */
+            /** @description 하고 있거나 마친 지 하루가 안 된 투표가 없으면 없다 */
             poll?: components["schemas"]["PollResponse"];
         };
         RoomNoticeResponse: {

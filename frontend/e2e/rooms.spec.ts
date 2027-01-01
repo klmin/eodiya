@@ -69,7 +69,12 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "투표 마치기" }).click();
   await expect(friend.getByRole("log")).toContainText("피자 1명");
-  await expect(friend.getByRole("button", { name: "투표 열기" })).toBeVisible();
+  // 결과에서 가장 많이 고른 것을 약속 장소로 쓴다
+  await friend.getByRole("button", { name: "피자 약속 장소로" }).click();
+  await expect(friend.getByLabel("만날 곳")).toHaveValue("피자");
+  await friend.getByLabel("만날 시각").fill(local.toISOString().slice(0, 16));
+  await friend.getByRole("button", { name: "정하기", exact: true }).click();
+  await expect(page.getByRole("region", { name: "약속" })).toContainText("피자");
 
   // 방장이 방을 없애면 친구는 더 볼 수 없다
   page.once("dialog", (dialog) => dialog.accept());

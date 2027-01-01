@@ -15,22 +15,25 @@ import { PollForm } from "./poll-form";
 // 고르는 것은 방에 말하지 않아 신호가 없다. 투표하는 동안에만 다시 읽는다
 const REFRESH_MS = 10_000;
 
-/** 방에서 하고 있는 투표. 마치면 결과가 대화에 남는다. */
+/** 방에서 하고 있는 투표. 마치면 결과가 대화에 남고, 여기에도 하루 동안 보인다. */
 export function PollCard({
   room,
   myId,
   live,
+  onPlace,
 }: {
   room: Room;
   myId: string;
   live: LiveRoom | null;
+  /** 결과에서 고른 것을 약속 장소로 쓴다 */
+  onPlace: (place: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [opening, setOpening] = useState(false);
   const { data, error } = useQuery({
     queryKey: roomKeys.poll(room.id),
     queryFn: ({ signal }) => getPoll(room.id, signal),
-    refetchInterval: ({ state }) => (state.data ? REFRESH_MS : false),
+    refetchInterval: ({ state }) => (state.data && !state.data.closed ? REFRESH_MS : false),
   });
 
   const latestMessageSeq = live?.latestMessageSeq;
@@ -44,10 +47,12 @@ export function PollCard({
   if (data === undefined && !error) return null;
   return (
     <section aria-label="투표" className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      {data ? (
+      {data && !data.closed ? (
         <Ballot key={data.id} room={room} myId={myId} poll={data} />
       ) : opening ? (
         <PollForm roomId={room.id} onClose={() => setOpening(false)} />
+      ) : data ? (
+        <Result poll={data} onPlace={onPlace} onOpen={() => setOpening(true)} />
       ) : data === null ? (
         <div className="flex items-center justify-between gap-4">
           <p>어디로 갈지, 언제 볼지 골라 볼까요?</p>
@@ -62,6 +67,47 @@ export function PollCard({
         </p>
       )}
     </section>
+  );
+}
+
+function Result({
+  poll,
+  onPlace,
+  onOpen,
+}: {
+  poll: Poll;
+  onPlace: (place: string) => void;
+  onOpen: () => void;
+}) {
+  const most = Math.max(...poll.options.map(({ memberIds }) => memberIds.length));
+  return (
+    <>
+      <p className="font-medium wrap-anywhere">🗳️ {poll.question}</p>
+      <ul aria-label="투표 결과" className="flex flex-col gap-2">
+        {[...poll.options]
+          .sort((a, b) => b.memberIds.length - a.memberIds.length)
+          .map(({ text, memberIds }) => (
+            <li key={text} className="flex items-center justify-between gap-4">
+              <span className="min-w-0 wrap-anywhere">
+                {text} <span className="text-muted-foreground">{memberIds.length}명</span>
+              </span>
+              {most > 0 && memberIds.length === most && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`${text} 약속 장소로`}
+                  onClick={() => onPlace(text)}
+                >
+                  약속 장소로
+                </Button>
+              )}
+            </li>
+          ))}
+      </ul>
+      <Button size="sm" variant="ghost" className="self-start" onClick={onOpen}>
+        새 투표 열기
+      </Button>
+    </>
   );
 }
 

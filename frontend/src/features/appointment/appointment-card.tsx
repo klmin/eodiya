@@ -35,10 +35,15 @@ export function AppointmentCard({
   room,
   myId,
   live,
+  place,
+  onPlaceDone,
 }: {
   room: Room;
   myId: string;
   live: LiveRoom | null;
+  /** 있으면 이 장소로 정하는 폼을 연다 */
+  place: string | null;
+  onPlaceDone: () => void;
 }) {
   const roomId = room.id;
   const queryClient = useQueryClient();
@@ -67,7 +72,18 @@ export function AppointmentCard({
   const declined = data?.answers.some((a) => a.memberId === myId && !a.going);
   return (
     <section aria-label="약속" className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      {editing === "once" && data ? (
+      {data !== undefined && place !== null ? (
+        <AppointmentForm
+          key={place}
+          roomId={roomId}
+          appointment={data}
+          place={place}
+          onClose={() => {
+            setEditing(null);
+            onPlaceDone();
+          }}
+        />
+      ) : editing === "once" && data ? (
         <MoveForm roomId={roomId} appointment={data} onClose={() => setEditing(null)} />
       ) : editing ? (
         <AppointmentForm
@@ -132,7 +148,7 @@ export function AppointmentCard({
           </Button>
         </div>
       ) : null}
-      {!editing && (change.error ?? error) && (
+      {!editing && place === null && (change.error ?? error) && (
         <p role="alert" className="text-destructive">
           {errorMessage(change.error ?? error)}
         </p>

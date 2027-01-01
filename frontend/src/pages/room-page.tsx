@@ -59,6 +59,8 @@ function RoomDetail({ id }: { id: string }) {
 // 위치와 대화가 연결 하나를 같이 쓴다
 function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
+  // 투표 결과에서 고른 약속 장소
+  const [place, setPlace] = useState<string | null>(null);
   const chat = useRef<HTMLDivElement>(null);
   const [reported, setReported] = useState<{ memberId: string; nickname: string } | null>(null);
   // 차단이 바뀌면 이미 읽은 대화에서도 가리거나 다시 보여야 하므로 처음부터 읽는다
@@ -82,8 +84,14 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
         >
           대화로 가기 ↓
         </Button>
-        <AppointmentCard room={room} myId={myId} live={live} />
-        <PollCard room={room} myId={myId} live={live} />
+        <AppointmentCard
+          room={room}
+          myId={myId}
+          live={live}
+          place={place}
+          onPlaceDone={() => setPlace(null)}
+        />
+        <PollCard room={room} myId={myId} live={live} onPlace={setPlace} />
         <LiveSection
           room={room}
           myId={myId}

@@ -5,7 +5,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** 방에서 여럿 가운데 고르는 투표. 불변이고, 방마다 하나다. 한 사람이 여러 개를 골라도 된다. 생성은 open(새로 엶) / restore(저장된 것) 로만 한다. */
+/** 방에서 여럿 가운데 고르는 투표. 불변이고, 방마다 하나다. 마친 것은 새로 열 때까지 하루 동안 결과로 남는다. 한 사람이 여러 개를 골라도 된다. 생성은 open(새로 엶) / restore(저장된 것) 로만 한다. */
 class Poll private constructor(
     val id: UUID,
     val roomId: UUID,
@@ -15,9 +15,17 @@ class Poll private constructor(
     val openedBy: UUID?,
     /** 이때 저절로 마친다. 없으면 누군가 마칠 때까지 이어진다. */
     val closesAt: Instant?,
+    /** 마친 때. 하고 있으면 null. */
+    val closedAt: Instant? = null,
 ) {
+    val isClosed: Boolean get() = closedAt != null
 
-    fun isDue(now: Instant): Boolean = closesAt != null && closesAt <= now
+    fun isDue(now: Instant): Boolean = !isClosed && closesAt != null && closesAt <= now
+
+    fun close(now: Instant) = Poll(id, roomId, question, options, openedBy, closesAt, closedAt = now)
+
+    /** 마친 것은 하루 동안만 보여 준다. */
+    fun isOver(now: Instant): Boolean = closedAt != null && closedAt + KEPT_AFTER_CLOSE <= now
 
     /** 고른 것이 이 투표에 있는지 본다. */
     fun validate(choices: Set<Int>) {
@@ -35,6 +43,7 @@ class Poll private constructor(
         const val OPTION_MAX_LENGTH = 50
         const val MIN_OPTIONS = 2
         const val MAX_OPTIONS = 10
+        val KEPT_AFTER_CLOSE: Duration = Duration.ofDays(1)
         private val MAX_AHEAD: Duration = Duration.ofDays(365)
 
         fun open(id: UUID, roomId: UUID, question: String, options: List<String>, openedBy: UUID, closesAt: Instant?, now: Instant): Poll {
@@ -48,7 +57,7 @@ class Poll private constructor(
             return Poll(id, roomId, asked, trimmed, openedBy, closesAt)
         }
 
-        fun restore(id: UUID, roomId: UUID, question: String, options: List<String>, openedBy: UUID?, closesAt: Instant?) = Poll(id, roomId, question, options, openedBy, closesAt)
+        fun restore(id: UUID, roomId: UUID, question: String, options: List<String>, openedBy: UUID?, closesAt: Instant?, closedAt: Instant?) = Poll(id, roomId, question, options, openedBy, closesAt, closedAt)
 
         // PostgreSQL 은 NUL 문자를 저장하지 못한다
         private fun clean(text: String) = text.replace("\u0000", "").trim()

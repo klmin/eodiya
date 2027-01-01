@@ -16,8 +16,12 @@ class PollScheduler(private val pollUseCase: PollUseCase) {
         if (closed > 0) log.info("polls closed at the deadline: count={}", closed)
     }
 
+    @Scheduled(fixedDelay = FORGET_EVERY_MS)
+    fun forgetOver() = pollUseCase.forgetOver()
+
     private companion object {
         private val log = LoggerFactory.getLogger(PollScheduler::class.java)
         const val EVERY_MS = 10_000L
+        const val FORGET_EVERY_MS = 600_000L
     }
 }

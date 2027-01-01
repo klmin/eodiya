@@ -105,13 +105,15 @@ class PollFlowTests {
         // 둘이 같이 마쳐도 한 번만 말한다
         Executors.newFixedThreadPool(2).use { pool -> pool.invokeAll(listOf(owner, friend).map { Callable { close(it, id) } }).forEach { assertThat(it.get()).isEqualTo(204) } }
 
-        assertThat(poll(owner)).isNull()
+        assertThat(poll(owner)!!["closed"].asBoolean()).isTrue()
+        assertThat(votes()).containsExactly(emptySet(), setOf(owner, friend))
         assertThat(messages().drop(1)).containsExactly("🗳️ 투표를 마쳤어요: 어디서 볼까\n· 홍대 2명\n· 강남 0명")
         assertThat(vote(friend, id, 0)).isEqualTo(409)
-        assertThat(storedVotes(id)).isZero()
 
-        // 새로 연 투표는 앞의 것과 섞이지 않는다
-        open(friend)
+        // 새로 열면 결과는 지워지고, 앞의 것과 섞이지 않는다
+        assertThat(open(friend)).isEqualTo(204)
+        assertThat(poll(owner)!!["closed"].asBoolean()).isFalse()
+        assertThat(storedVotes(id)).isZero()
         assertThat(vote(owner, id, 0)).isEqualTo(409)
         close(owner, id)
         assertThat(votes()).containsExactly(emptySet(), emptySet())
@@ -134,7 +136,7 @@ class PollFlowTests {
         val readBefore = readSeq(friend)
         Executors.newFixedThreadPool(4).use { pool -> pool.invokeAll(List(4) { Callable { closeAllDue() } }).forEach { it.get() } }
 
-        assertThat(poll(owner)).isNull()
+        assertThat(poll(owner)!!["closed"].asBoolean()).isTrue()
         val result = lastMessage()
         assertThat(messages()).hasSize(2)
         assertThat(result.message.text).isEqualTo("🗳️ 투표가 마감됐어요: 어디서 볼까\n· 강남 0명\n· 홍대 0명")
@@ -147,6 +149,21 @@ class PollFlowTests {
         leaveRoomUseCase.leave(room.id, friend)
         closeAllDue()
         assertThat(lastMessage().message.senderId).isEqualTo(owner)
+    }
+
+    @Test
+    fun forgetsTheResultAfterADay() {
+        open(owner)
+        val id = poll(owner)!!["id"].asString()
+        vote(owner, id, 0)
+        close(owner, id)
+        pollUseCase.forgetOver()
+        assertThat(storedVotes(id)).isOne()
+
+        jdbcClient.sql("update polls set closed_at = now() - interval '1 day' where room_id = ?").param(room.id).update()
+        assertThat(poll(owner)).isNull()
+        pollUseCase.forgetOver()
+        assertThat(storedVotes(id)).isZero()
     }
 
     @Test

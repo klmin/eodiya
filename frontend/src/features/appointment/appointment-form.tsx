@@ -9,7 +9,12 @@ import { type Appointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
 import { timeText, toLocalInput } from "@/lib/local-time";
 import { type Repeat, REPEAT_LABELS, repeatText } from "./repeat";
 
-type Props = { roomId: string; appointment: Appointment | null; onClose: () => void };
+type Props = {
+  roomId: string;
+  appointment: Appointment | null;
+  /** 미리 채울 만날 곳 */ place?: string;
+  onClose: () => void;
+};
 
 const CHOICES: { value: Repeat | undefined; label: string }[] = [
   { value: undefined, label: "한 번만" },
@@ -19,7 +24,7 @@ const CHOICES: { value: Repeat | undefined; label: string }[] = [
   })),
 ];
 
-export function AppointmentForm({ roomId, appointment, onClose }: Props) {
+export function AppointmentForm({ roomId, appointment, place: proposed, onClose }: Props) {
   const queryClient = useQueryClient();
   const [opened] = useState(appointment);
   const changed =
@@ -27,7 +32,7 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
     opened?.startsAt !== appointment?.startsAt ||
     opened?.repeat !== appointment?.repeat ||
     opened?.until !== appointment?.until;
-  const [place, setPlace] = useState(appointment?.place ?? "");
+  const [place, setPlace] = useState(proposed ?? appointment?.place ?? "");
   const [time, setTime] = useState(appointment ? toLocalInput(new Date(appointment.startsAt)) : "");
   const [repeat, setRepeat] = useState(appointment?.repeat);
   const [until, setUntil] = useState(appointment?.until ?? "");
@@ -63,6 +68,7 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
       />
       <Input
         aria-label="만날 시각"
+        autoFocus={proposed !== undefined}
         type="datetime-local"
         required
         value={time}

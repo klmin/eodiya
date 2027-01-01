@@ -12,7 +12,7 @@ import java.util.UUID
 
 @Entity
 @Table(name = "polls")
-internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: List<String>, openedBy: UUID?, closesAt: Instant?) {
+internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: List<String>, openedBy: UUID?, closesAt: Instant?, closedAt: Instant?) {
 
     @Id
     @Column(name = "room_id")
@@ -37,6 +37,10 @@ internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: 
 
     @Column(name = "closes_at")
     var closesAt: Instant? = closesAt
+        protected set
+
+    @Column(name = "closed_at")
+    var closedAt: Instant? = closedAt
         protected set
 }
 

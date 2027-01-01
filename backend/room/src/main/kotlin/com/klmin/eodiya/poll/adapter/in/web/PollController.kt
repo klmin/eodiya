@@ -50,7 +50,7 @@ class PollController(private val pollUseCase: PollUseCase) {
         pollUseCase.vote(VoteCommand(roomId, pollId, memberId, request.choices!!.filterNotNull().toSet()))
     }
 
-    /** 마치고 결과를 방에 남긴다. */
+    /** 마치고 결과를 방에 남긴다. 투표는 하루 동안 결과로 남는다. */
     @RateLimited("change-poll", limit = 20, periodSeconds = 600)
     @DeleteMapping("/{pollId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -78,7 +78,7 @@ data class VoteRequest(
 
 data class RoomPollResponse(
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
-    @field:Schema(description = "하고 있는 투표가 없으면 없다")
+    @field:Schema(description = "하고 있거나 마친 지 하루가 안 된 투표가 없으면 없다")
     val poll: PollResponse?,
 )
 
@@ -88,12 +88,13 @@ data class PollResponse(
     @field:Schema(requiredMode = REQUIRED) val options: List<PollOptionResponse>,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "마감을 정하지 않았으면 없다") val closesAt: Instant?,
+    @field:Schema(requiredMode = REQUIRED, description = "마쳐서 더 고를 수 없다") val closed: Boolean,
 ) {
     override fun toString() = "PollResponse(****)"
 
     companion object {
         fun from(result: PollResult) = with(result) {
-            PollResponse(poll.id, poll.question, poll.options.mapIndexed { index, text -> PollOptionResponse(text, votes.filterValues { index in it }.keys) }, poll.closesAt)
+            PollResponse(poll.id, poll.question, poll.options.mapIndexed { index, text -> PollOptionResponse(text, votes.filterValues { index in it }.keys) }, poll.closesAt, poll.isClosed)
         }
     }
 }
