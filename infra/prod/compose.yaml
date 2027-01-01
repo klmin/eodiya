@@ -94,7 +94,8 @@ services:
   room:
     <<: *service
     image: ${IMAGE_REPOSITORY}:room-${VERSION}
-    mem_limit: 704m
+    # 다섯 서비스 가운데 가장 많이 쓴다. 704MB 로는 부하가 있을 때 92% 까지 찼다
+    mem_limit: 896m
     environment:
       <<: [*app-env, *db]
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/room
