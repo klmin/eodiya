@@ -625,6 +625,26 @@ describe("약속", () => {
     await vi.waitFor(() => expect(sent()).not.toHaveProperty("until"));
   });
 
+  // 다른 시간대에서 정했으면 여기서는 끝나는 날이 약속 날보다 앞설 수 있다
+  it("끝나는 날이 이 기기의 약속 날보다 앞서도 장소를 바꿀 수 있다", async () => {
+    const startsAt = new Date("2030-01-03T16:00").toISOString();
+    const fetchMock = await openWith(
+      () => ({ place: "강남역", startsAt, repeat: "DAILY", until: "2030-01-02" }),
+      { [`PUT ${APPOINTMENT}`]: () => new Response(null, { status: 204 }) },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    await userEvent.type(screen.getByLabelText("만날 곳"), " 앞");
+    await userEvent.click(screen.getByRole("button", { name: "정하기" }));
+
+    await vi.waitFor(() => {
+      const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({
+        place: "강남역 앞",
+        until: "2030-01-02",
+      });
+    });
+  });
+
   it("취소하기 전에 묻는다", async () => {
     let appointment: object | null = { place: "강남역", startsAt: inMinutes(600) };
     const confirm = vi.fn(() => false);

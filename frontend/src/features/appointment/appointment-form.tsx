@@ -88,7 +88,6 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
           <Input
             type="date"
             className="w-auto"
-            min={time.slice(0, 10)}
             value={until}
             onChange={(event) => setUntil(event.target.value)}
           />
