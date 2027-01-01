@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { startTransition, useActionState } from "react";
 
-import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/action-state";
 import { type Reminder, type Room, roomKeys } from "@/lib/api/rooms";
 
@@ -23,21 +22,24 @@ export function ReminderChoice({ room }: { room: Room }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label="나에게 알릴 때" className="flex flex-wrap items-center gap-2">
-        <span>{room.muted ? "🔕" : "🔔"}</span>
-        {REMINDERS.map(({ value, label }) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={room.reminder === value ? "default" : "outline"}
-            aria-pressed={room.reminder === value}
-            disabled={pending}
-            onClick={() => room.reminder !== value && startTransition(() => choose(value))}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <label className="flex flex-wrap items-center gap-2">
+        <span>{room.muted ? "🔕" : "🔔"} 나에게 알릴 때</span>
+        <select
+          className="h-8 rounded-md border border-input bg-background px-2 text-base md:text-sm"
+          value={room.reminder}
+          disabled={pending}
+          onChange={(event) => {
+            const reminder = event.target.value as Reminder;
+            startTransition(() => choose(reminder));
+          }}
+        >
+          {REMINDERS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-xs text-muted-foreground">
         {room.muted
           ? "이 방의 알림을 꺼서 약속 알림도 오지 않아요."

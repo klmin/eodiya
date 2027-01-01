@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo } from "react";
 
+import { More } from "@/components/more";
 import { SharedMap } from "@/features/nearby/shared-map";
 import { type LiveParticipant, type LiveRoom, sharingKey } from "@/lib/api/live";
 import { type Room, roomKeys } from "@/lib/api/rooms";
@@ -20,7 +21,7 @@ export function LiveSection({
   myId: string;
   live: LiveRoom | null;
   connected: boolean;
-  /** 참여자 줄 끝에 놓을 버튼 */
+  /** 나 말고 다른 참여자에게 할 수 있는 일 */
   renderAction?: (participant: Room["participants"][number]) => ReactNode;
 }) {
   const now = useNow();
@@ -78,23 +79,22 @@ export function LiveSection({
         )}
         <ul className="flex flex-col divide-y rounded-lg border" aria-label="참여자">
           {room.participants.map((p) => (
-            <li
-              key={p.memberId}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
-            >
-              <span>
-                {p.nickname}
-                {p.memberId === myId && " (나)"}
-                {p.memberId === room.ownerId && (
-                  <span className="ml-2 text-xs text-muted-foreground">방장</span>
-                )}
-              </span>
-              <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <li key={p.memberId} className="flex flex-col gap-1 p-3">
+              <div className="flex items-center justify-between gap-4">
                 <span>
+                  {p.nickname}
+                  {p.memberId === myId && " (나)"}
+                  {p.memberId === room.ownerId && (
+                    <span className="ml-2 text-xs text-muted-foreground">방장</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {p.blocked ? "차단함" : statusText(states.get(p.memberId), sharing, now)}
                 </span>
-                {renderAction?.(p)}
-              </span>
+              </div>
+              {p.memberId !== myId && renderAction && (
+                <More label={`${p.nickname} 관리`}>{renderAction(p)}</More>
+              )}
             </li>
           ))}
         </ul>

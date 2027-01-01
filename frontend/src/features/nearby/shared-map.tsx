@@ -82,8 +82,9 @@ export function SharedMap({
         error={error}
         onPickingChange={setPicking}
         onClear={() => change(null)}
-      />
-      {!destination && !picking && <MeetingPlace roomId={roomId} onDestination={pick} />}
+      >
+        <MeetingPlace roomId={roomId} onDestination={pick} />
+      </DestinationControl>
       {destination && me && myAccuracy !== undefined && (
         <ArrivalEstimate
           roomId={roomId}

@@ -169,7 +169,7 @@ export function ChatSection({
       {/* 뒤집힌 flex 는 스크롤이 맨 아래에서 시작하고, 위에 지난 대화를 붙여도 보던 자리에 머문다 */}
       <div
         key={past ? "past" : "latest"}
-        className="flex h-80 flex-col-reverse overflow-y-auto rounded-lg border p-3"
+        className="flex h-80 flex-col-reverse overflow-y-auto rounded-lg border p-3 lg:h-[60dvh]"
       >
         <div className="mb-auto flex flex-col gap-3">
           {olderCursor !== null && (
@@ -357,7 +357,9 @@ function MessageItem({
         </p>
       )}
       {!notice && (
-        <div className="flex gap-3 text-xs text-muted-foreground">
+        <div
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground ${isMine ? "justify-end" : ""}`}
+        >
           {readLabel && <span>{readLabel}</span>}
           <button type="button" className={ACTION_STYLE} onClick={onReply}>
             답장
@@ -382,10 +384,8 @@ function MessageItem({
               지우기
             </button>
           )}
+          <MessageReactions reactions={message.reactions ?? []} busy={reacting} onReact={onReact} />
         </div>
-      )}
-      {!notice && (
-        <MessageReactions reactions={message.reactions ?? []} busy={reacting} onReact={onReact} />
       )}
       {reporting && !notice && (
         <ReportForm

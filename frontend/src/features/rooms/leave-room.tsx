@@ -35,8 +35,9 @@ export function LeaveRoom({ room, isOwner }: { room: Room; isOwner: boolean }) {
         </Button>
         {isOwner && (
           <Button
-            variant="destructive"
+            variant="ghost"
             size="sm"
+            className="text-destructive"
             disabled={isPending}
             onClick={() => confirmThen("delete", "방을 없애면 모두 나가게 됩니다. 없앨까요?")}
           >
