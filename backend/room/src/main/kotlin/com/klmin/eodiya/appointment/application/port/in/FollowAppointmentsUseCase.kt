@@ -7,7 +7,7 @@ interface FollowAppointmentsUseCase {
     /** 곧 시작하는 약속 하나를 알린다. 알릴 것이 없으면 false. 여러 서버가 같이 불러도 한 번만 알린다. */
     fun remindNext(): Boolean
 
-    /** 끝난 되풀이 약속 하나를 다음 것으로 넘긴다. 넘길 것이 없으면 false. */
+    /** 끝난 되풀이 약속 하나를 다음 것으로 넘긴다. 마지막이었으면 지운다. 넘길 것이 없으면 false. */
     fun repeatNext(): Boolean
 
     /** 끝난 약속을 지운다. 되풀이하는 것은 남긴다. */

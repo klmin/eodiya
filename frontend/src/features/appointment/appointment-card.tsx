@@ -17,7 +17,7 @@ import {
 import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
 import { timeText } from "./local-time";
-import { REPEAT_LABELS } from "./repeat";
+import { repeatText } from "./repeat";
 
 const MINUTE_MS = 60_000;
 const SOON_MS = 30 * MINUTE_MS;
@@ -138,7 +138,7 @@ function Details({ appointment, notSharing }: { appointment: Appointment; notSha
         <p className="font-medium wrap-anywhere">📅 {appointment.place}</p>
         <p className="text-muted-foreground">
           <time dateTime={appointment.startsAt}>{timeText(appointment.startsAt)}</time>
-          {appointment.repeat && ` · ${REPEAT_LABELS[appointment.repeat]}`}
+          {appointment.repeat && ` · ${repeatText(appointment)}`}
           {" · "}
           <a
             className="underline"

@@ -70,7 +70,7 @@ export async function getAppointment(
 /** null 이면 취소한다. */
 export function saveAppointment(
   id: string,
-  appointment: Pick<Appointment, "place" | "startsAt" | "repeat"> | null,
+  appointment: Pick<Appointment, "place" | "startsAt" | "repeat" | "until"> | null,
 ): Promise<void> {
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return request<void>(
