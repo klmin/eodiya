@@ -9,18 +9,22 @@ import org.springframework.http.HttpHeaders
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.requiredBody
 
-/** 카카오 로컬 API 의 카테고리 검색. 국내만 찾는다. */
+/** 카카오 로컬 API 의 카테고리 검색과 이름 검색. 국내만 찾는다. */
 internal class KakaoPlaceAdapter(private val restClient: RestClient, private val apiKey: String) : FindPlacesPort {
 
-    override fun find(center: Point, category: PlaceCategory): List<Place>? = orNull("kakao local") {
+    override fun find(center: Point, category: PlaceCategory): List<Place>? = get(
+        "category.json?category_group_code={code}&x={x}&y={y}&radius={radius}&sort=distance&size=15",
+        category.code,
+        center.longitude,
+        center.latitude,
+        RADIUS_METERS,
+    )
+
+    override fun search(name: String): List<Place>? = get("keyword.json?query={name}&size=5", name)
+
+    private fun get(path: String, vararg values: Any): List<Place>? = orNull("kakao local") {
         restClient.get()
-            .uri(
-                "https://dapi.kakao.com/v2/local/search/category.json?category_group_code={code}&x={x}&y={y}&radius={radius}&sort=distance&size=15",
-                category.code,
-                center.longitude,
-                center.latitude,
-                RADIUS_METERS,
-            )
+            .uri("https://dapi.kakao.com/v2/local/search/$path", *values)
             .header(HttpHeaders.AUTHORIZATION, "KakaoAK $apiKey")
             .retrieve()
             .requiredBody<KakaoResponse>()
@@ -36,7 +40,7 @@ internal class KakaoPlaceAdapter(private val restClient: RestClient, private val
 
     private data class KakaoResponse(val documents: List<KakaoPlace>)
 
-    /** x 는 경도, y 는 위도. 숫자도 모두 문자열로 온다. */
+    /** x 는 경도, y 는 위도. 숫자도 모두 문자열로 온다. 이름으로 찾으면 distance 가 비어 있다. */
     private data class KakaoPlace(
         val id: String,
         @JsonProperty("place_name") val placeName: String,
@@ -45,7 +49,7 @@ internal class KakaoPlaceAdapter(private val restClient: RestClient, private val
         @JsonProperty("road_address_name") val roadAddressName: String,
         val x: Double,
         val y: Double,
-        val distance: Int,
+        val distance: Int?,
     ) {
         // category_name 은 "음식점 > 한식 > 국밥" 처럼 온다
         fun toPlace() = Place(

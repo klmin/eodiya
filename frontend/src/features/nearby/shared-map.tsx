@@ -9,6 +9,7 @@ import { useDestination } from "@/features/location/use-destination";
 import type { Destination } from "@/lib/api/live";
 import { getNearby, type PlaceCategory } from "@/lib/api/nearby";
 
+import { MeetingPlace } from "./meeting-place";
 import { NearbyPanel } from "./nearby-panel";
 
 // 지도 라이브러리가 커서 위치를 볼 때만 받는다
@@ -82,6 +83,7 @@ export function SharedMap({
         onPickingChange={setPicking}
         onClear={() => change(null)}
       />
+      {!destination && !picking && <MeetingPlace roomId={roomId} onDestination={pick} />}
       {destination && me && myAccuracy !== undefined && (
         <ArrivalEstimate
           roomId={roomId}

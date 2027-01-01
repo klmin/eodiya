@@ -40,7 +40,7 @@ spring:
             - id: location
               uri: ${LOCATION_URL:http://localhost:8110}
               predicates:
-                - Path=/api/ws/**,/api/rooms/*/live,/api/rooms/*/sharing/**,/api/rooms/*/nearby,/api/me/sharings,/api/me/location
+                - Path=/api/ws/**,/api/rooms/*/live,/api/rooms/*/sharing/**,/api/rooms/*/nearby,/api/rooms/*/places/**,/api/me/sharings,/api/me/location
               filters:
                 - Identity
             # 위의 두 서비스가 가져가지 않은 방의 경로

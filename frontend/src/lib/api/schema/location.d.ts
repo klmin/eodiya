@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/nearby": {
         parameters: {
             query?: never;
@@ -140,6 +156,28 @@ export interface components {
             /** Format: double */
             accuracy: number;
         };
+        SearchPlacesRequest: {
+            name: string;
+        };
+        PlaceListResponse: {
+            /** @description 지금 찾을 수 없으면 없다. 맞는 곳이 없으면 빈 목록 */
+            places?: components["schemas"]["PlaceResponse"][];
+        };
+        PlaceResponse: {
+            name: string;
+            category: string;
+            address: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /**
+             * Format: int32
+             * @description 가운데 지점에서의 미터. 이름으로 찾았으면 null
+             */
+            distance?: number | null;
+            url: string;
+        };
         NearbyResponse: {
             /** Format: double */
             latitude: number;
@@ -154,21 +192,6 @@ export interface components {
             weather?: components["schemas"]["WeatherResponse"];
             /** @description 지금 찾을 수 없으면 없다. 주변에 없으면 빈 목록 */
             places?: components["schemas"]["PlaceResponse"][];
-        };
-        PlaceResponse: {
-            name: string;
-            category: string;
-            address: string;
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /**
-             * Format: int32
-             * @description 미터
-             */
-            distance: number;
-            url: string;
         };
         WeatherResponse: {
             /** @enum {string} */
@@ -367,6 +390,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchPlacesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceListResponse"];
+                };
             };
         };
     };

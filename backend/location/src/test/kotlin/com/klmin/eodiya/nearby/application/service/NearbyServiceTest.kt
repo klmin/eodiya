@@ -8,6 +8,7 @@ import com.klmin.eodiya.location.domain.LiveView
 import com.klmin.eodiya.location.domain.RoomState
 import com.klmin.eodiya.location.domain.VisibleParticipant
 import com.klmin.eodiya.nearby.application.port.`in`.FindNearbyQuery
+import com.klmin.eodiya.nearby.application.port.`in`.SearchPlacesQuery
 import com.klmin.eodiya.nearby.application.port.out.FindPlacesPort
 import com.klmin.eodiya.nearby.application.port.out.GetWeatherPort
 import com.klmin.eodiya.nearby.domain.PlaceCategory
@@ -75,6 +76,17 @@ class NearbyServiceTest {
             emptyList()
         }
         assertThatThrownBy { service.find(query) }.isInstanceOf(ConflictException::class.java)
+    }
+
+    @Test
+    fun searchesByNameOnlyWhileSharing() {
+        every { places.search("강남역") } returns emptyList()
+        visible(sharing = true, null)
+        assertThat(service.search(SearchPlacesQuery(query.roomId, query.memberId, " 강남역 "))).isEmpty()
+
+        visible(sharing = false, null)
+        assertThatThrownBy { service.search(SearchPlacesQuery(query.roomId, query.memberId, "강남역")) }.isInstanceOf(ConflictException::class.java)
+        verify(exactly = 1) { places.search(any()) }
     }
 
     private val friends = List(2) { UUID.randomUUID() }
