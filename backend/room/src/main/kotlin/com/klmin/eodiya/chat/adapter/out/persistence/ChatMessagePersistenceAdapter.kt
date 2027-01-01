@@ -5,6 +5,7 @@ import com.klmin.eodiya.chat.domain.ChatMessage
 import com.klmin.eodiya.common.jooq.tables.records.ChatMessagesRecord
 import com.klmin.eodiya.common.jooq.tables.references.CHAT_MESSAGES
 import jakarta.persistence.EntityManager
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.row
 import org.springframework.data.domain.Limit
@@ -41,9 +42,13 @@ internal class ChatMessagePersistenceAdapter(
 
     override fun findAfter(roomId: UUID, after: Long, limit: Int): List<ChatMessage> = repository.findAfter(roomId, after, Limit.of(limit)).map { it.toDomain() }
 
-    override fun search(roomId: UUID, text: String, excludedSenderIds: Collection<UUID>, before: Long?, after: Long, limit: Int): List<ChatMessage> = with(CHAT_MESSAGES) {
+    override fun search(roomId: UUID, text: String, excludedSenderIds: Collection<UUID>, before: Long?, after: Long, limit: Int): List<ChatMessage> = findLatest(roomId, excludedSenderIds, before, after, limit, CHAT_MESSAGES.TEXT.containsIgnoreCase(text))
+
+    override fun findPhotos(roomId: UUID, excludedSenderIds: Collection<UUID>, before: Long?, after: Long, limit: Int): List<ChatMessage> = findLatest(roomId, excludedSenderIds, before, after, limit, CHAT_MESSAGES.PHOTO_ID.isNotNull)
+
+    private fun findLatest(roomId: UUID, excludedSenderIds: Collection<UUID>, before: Long?, after: Long, limit: Int, condition: Condition): List<ChatMessage> = with(CHAT_MESSAGES) {
         dsl.selectFrom(this)
-            .where(ROOM_ID.eq(roomId), SEQ.gt(after), SEQ.lt(before ?: Long.MAX_VALUE), DELETED.isFalse, SENDER_ID.notIn(excludedSenderIds), TEXT.containsIgnoreCase(text))
+            .where(ROOM_ID.eq(roomId), SEQ.gt(after), SEQ.lt(before ?: Long.MAX_VALUE), DELETED.isFalse, SENDER_ID.notIn(excludedSenderIds), condition)
             .orderBy(SEQ.desc())
             .limit(limit)
             .fetch { it.toDomain() }

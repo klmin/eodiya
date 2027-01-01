@@ -34,6 +34,17 @@ export function searchMessages(
   });
 }
 
+/** 방의 사진을 최근 것부터. */
+export function listPhotos(
+  roomId: string,
+  before: number | null,
+  signal?: AbortSignal,
+): Promise<MessagePage> {
+  if (!isRoomId(roomId)) throw new Error("invalid room id");
+  const query = before === null ? "" : `?${new URLSearchParams({ before: String(before) })}`;
+  return request<MessagePage>(`/api/rooms/${roomId}/photos${query}`, { signal });
+}
+
 /** 내가 보낸 지 얼마 되지 않은 글만. 고친 메시지를 돌려받는다. 늦었으면 409 로 실패한다. */
 export function editMessage(roomId: string, seq: number, text: string): Promise<Message> {
   return request<Message>(`${messagesPath(roomId)}/${seq}`, {
