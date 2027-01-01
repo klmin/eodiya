@@ -90,7 +90,7 @@ function Report({ report }: { report: ReportEntry }) {
           done="이용을 막았어요."
           action={async () => {
             const state = await submitSuspension(reportedId, true);
-            await queryClient.invalidateQueries({ queryKey: operatorKeys.suspended });
+            await queryClient.invalidateQueries({ queryKey: operatorKeys.members });
             return state;
           }}
         />

@@ -1,6 +1,7 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.chat.application.MessageNotFoundException
+import com.klmin.eodiya.chat.application.port.`in`.CountChatUseCase
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.ListSentMessagesQuery
@@ -87,6 +88,9 @@ class ChatFlowTests {
     private lateinit var listSentMessagesUseCase: ListSentMessagesUseCase
 
     @Autowired
+    private lateinit var countChatUseCase: CountChatUseCase
+
+    @Autowired
     private lateinit var getPresenceUseCase: GetPresenceUseCase
 
     @Autowired
@@ -127,6 +131,27 @@ class ChatFlowTests {
             assertThat(it.messages.single().id).isEqualTo(messages[1].id)
             assertThat(it.nextCursor).isNull()
         })
+    }
+
+    // 다른 테스트와 데이터베이스를 같이 쓰므로 늘어난 만큼만 본다
+    @Test
+    fun countsMessagesByTheDayInKorea() {
+        val (owner, friend) = List(2) { member() }
+        val rooms = List(2) { room(owner) }
+        joinRoomUseCase.join(rooms[0].inviteCode.value, friend)
+        val before = countChatUseCase.countDaily()
+        send(rooms[0], owner, "하나")
+        send(rooms[0], friend, "둘")
+        send(rooms[1], owner, "셋")
+        send(rooms[1], owner, "어제 것")
+        jdbcClient.sql("update chat_messages set sent_at = (date_trunc('day', now() at time zone 'Asia/Seoul') - interval '1 minute') at time zone 'Asia/Seoul' where room_id = ? and seq = 2").param(rooms[1].id).update()
+
+        val grown = countChatUseCase.countDaily().zip(before) { now, then ->
+            assertThat(now.date).isEqualTo(then.date)
+            listOf(now.messages - then.messages, now.senders - then.senders, now.rooms - then.rooms)
+        }
+        assertThat(grown).hasSize(14)
+        assertThat(grown.take(3)).containsExactly(listOf(3, 2, 2), listOf(1, 1, 1), listOf(0, 0, 0))
     }
 
     @Test

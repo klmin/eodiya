@@ -7,7 +7,10 @@ export type ReportEntry = RoomApi["schemas"]["ReportResponse"];
 
 export const operatorKeys = {
   reports: ["operator", "reports"] as const,
-  suspended: ["operator", "suspended"] as const,
+  /** 막거나 풀면 바뀌는 것 */
+  members: ["operator", "members"] as const,
+  suspended: ["operator", "members", "suspended"] as const,
+  stats: ["operator", "members", "stats"] as const,
 };
 
 const page = (path: string, cursor: string | null) =>
@@ -42,4 +45,18 @@ export function setSuspended(memberId: string, suspended: boolean): Promise<void
   return request<void>(`/api/operator/suspended-members/${memberId}`, {
     method: suspended ? "PUT" : "DELETE",
   });
+}
+
+/** 회원과 대화의 수. 서비스가 나뉘어 있어 둘을 따로 읽는다. 둘 다 같은 날들을 최근 날부터 준다. */
+export async function getStats(signal?: AbortSignal) {
+  const [members, chat] = await Promise.all([
+    request<MemberApi["schemas"]["MemberStatsResponse"]>("/api/operator/member-stats", { signal }),
+    request<RoomApi["schemas"]["ChatStatsResponse"]>("/api/operator/chat-stats", { signal }),
+  ]);
+  const joined = new Map(members.joined.map(({ date, count }) => [date, count]));
+  return {
+    members: members.members,
+    suspended: members.suspended,
+    days: chat.days.map((day) => ({ ...day, joined: joined.get(day.date) ?? 0 })),
+  };
 }

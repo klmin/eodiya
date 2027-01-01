@@ -4,8 +4,10 @@ import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.common.security.LoginSession
 import com.klmin.eodiya.common.security.Operators
+import com.klmin.eodiya.member.application.port.`in`.CountMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.SuspendMemberUseCase
 import com.klmin.eodiya.member.application.port.`in`.SuspendedListResult
+import com.klmin.eodiya.member.domain.MemberStats
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED
 import org.slf4j.LoggerFactory
@@ -19,12 +21,22 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** 운영자만 부를 수 있다. 권한은 SecurityConfig 가 확인한다 (ADR 0047). */
 @RestController
 @RequestMapping("/api/operator")
-class OperatorMemberController(private val suspendMemberUseCase: SuspendMemberUseCase, private val loginSession: LoginSession, private val operators: Operators) {
+class OperatorMemberController(
+    private val suspendMemberUseCase: SuspendMemberUseCase,
+    private val countMembersUseCase: CountMembersUseCase,
+    private val loginSession: LoginSession,
+    private val operators: Operators,
+) {
+
+    /** 수만 준다 (ADR 0048). */
+    @GetMapping("/member-stats")
+    fun count(): MemberStatsResponse = MemberStatsResponse.from(countMembersUseCase.count())
 
     /** 막힌 채 탈퇴한 계정은 나오지 않는다. 다시 가입하면 나온다. */
     @GetMapping("/suspended-members")
@@ -65,4 +77,19 @@ data class SuspendedMemberResponse(
     @field:Schema(requiredMode = REQUIRED) val memberId: UUID,
     @field:Schema(requiredMode = REQUIRED) val nickname: String,
     @field:Schema(requiredMode = REQUIRED) val suspendedAt: Instant,
+)
+
+data class MemberStatsResponse(
+    @field:Schema(requiredMode = REQUIRED) val members: Int,
+    @field:Schema(requiredMode = REQUIRED) val suspended: Int,
+    @field:Schema(requiredMode = REQUIRED, description = "최근 날부터") val joined: List<DailyJoinedResponse>,
+) {
+    companion object {
+        fun from(stats: MemberStats) = MemberStatsResponse(stats.members, stats.suspended, stats.joined.map { DailyJoinedResponse(it.date, it.count) })
+    }
+}
+
+data class DailyJoinedResponse(
+    @field:Schema(requiredMode = REQUIRED) val date: LocalDate,
+    @field:Schema(requiredMode = REQUIRED) val count: Int,
 )

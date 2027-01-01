@@ -3,6 +3,7 @@ package com.klmin.eodiya
 import com.klmin.eodiya.common.security.Identity
 import com.klmin.eodiya.common.security.InternalApiKey
 import com.klmin.eodiya.common.security.SsoClient
+import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
 import com.klmin.eodiya.member.domain.Terms
 import com.klmin.eodiya.testing.EventExamples
 import com.klmin.eodiya.testing.WalEvents
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request
 import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
@@ -47,6 +49,9 @@ class IdentityTests {
 
     @Autowired
     private lateinit var testMembers: TestMembers
+
+    @Autowired
+    private lateinit var manageAccountUseCase: ManageAccountUseCase
 
     @Autowired
     private lateinit var jdbcClient: JdbcClient
@@ -184,6 +189,26 @@ class IdentityTests {
         mockMvc.get("/api/me") { cookie(member) }.andExpect { status { isUnauthorized() } }
         assertThat(call(operator, HttpMethod.DELETE, memberId)).isEqualTo(204)
         assertThat(listed()).doesNotContain("$memberId")
+    }
+
+    // 다른 테스트와 데이터베이스를 같이 쓰므로 늘어난 만큼만 본다
+    @Test
+    fun countsMembersByTheDayTheyJoinedInKorea() {
+        testMembers.signUp(subject = TestcontainersConfiguration.OPERATOR)
+        val operator = browser.login(TestcontainersConfiguration.OPERATOR)
+        fun stats() = jsonMapper.readTree(mockMvc.get("/api/operator/member-stats") { cookie(operator) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
+        fun joined(stats: JsonNode) = stats["joined"].toList().map { it["count"].asInt() }
+        val before = stats()
+
+        val (_, yesterday, withdrawn) = List(3) { testMembers.signUp() }
+        // 한국의 오늘 0시 1분 전
+        jdbcClient.sql("update members set created_at = (date_trunc('day', now() at time zone 'Asia/Seoul') - interval '1 minute') at time zone 'Asia/Seoul' where id = ?").param(yesterday).update()
+        manageAccountUseCase.withdraw(withdrawn)
+
+        val after = stats()
+        assertThat(after["members"].asInt() - before["members"].asInt()).isEqualTo(2)
+        assertThat(joined(after)).hasSize(14)
+        assertThat(joined(after).zip(joined(before), Int::minus).take(3)).containsExactly(2, 1, 0)
     }
 
     @Test

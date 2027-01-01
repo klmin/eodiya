@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/member-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -180,6 +196,20 @@ export interface components {
             nickname: string;
             /** Format: date-time */
             suspendedAt: string;
+        };
+        DailyJoinedResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            count: number;
+        };
+        MemberStatsResponse: {
+            /** Format: int32 */
+            members: number;
+            /** Format: int32 */
+            suspended: number;
+            /** @description 최근 날부터 */
+            joined: components["schemas"]["DailyJoinedResponse"][];
         };
         AccountRecordResponse: {
             /** @description 로그인 서버의 계정 번호 */
@@ -364,6 +394,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuspendedListResponse"];
+                };
+            };
+        };
+    };
+    count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberStatsResponse"];
                 };
             };
         };
