@@ -6,14 +6,7 @@ import type { ActionState } from "@/lib/action-state";
 import type { ReportReason, ReportTarget } from "@/lib/api/reports";
 
 import { submitReport } from "./actions";
-
-const REASONS: Record<ReportReason, string> = {
-  ABUSE: "욕설·괴롭힘",
-  STALKING: "스토킹·협박",
-  SEXUAL: "음란물·성희롱",
-  SPAM: "광고·도배",
-  OTHER: "기타",
-};
+import { REPORT_REASONS } from "./reasons";
 
 export function ReportForm({
   roomId,
@@ -57,7 +50,7 @@ export function ReportForm({
         {"seq" in target && " 메시지 내용도 같이 보내요."}
       </p>
       <div role="group" aria-label="신고하는 이유" className="flex flex-wrap gap-2">
-        {(Object.keys(REASONS) as ReportReason[]).map((each) => (
+        {(Object.keys(REPORT_REASONS) as ReportReason[]).map((each) => (
           <Button
             key={each}
             type="button"
@@ -66,7 +59,7 @@ export function ReportForm({
             aria-pressed={reason === each}
             onClick={() => setReason(each)}
           >
-            {REASONS[each]}
+            {REPORT_REASONS[each]}
           </Button>
         ))}
       </div>

@@ -8,6 +8,7 @@ import com.klmin.eodiya.member.application.port.out.SaveMemberPort
 import com.klmin.eodiya.member.application.port.out.SuspensionPort
 import com.klmin.eodiya.member.domain.Account
 import com.klmin.eodiya.member.domain.Member
+import com.klmin.eodiya.member.domain.SuspendedMember
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -78,6 +79,8 @@ class MemberServiceTest {
     }
 
     private object NoSuspensions : SuspensionPort {
+        override fun findAll(before: UUID?, limit: Int) = emptyList<SuspendedMember>()
+
         override fun save(account: Account, suspendedAt: Instant) = Unit
         override fun delete(account: Account) = Unit
         override fun exists(memberId: UUID) = false

@@ -158,6 +158,35 @@ class IdentityTests {
     }
 
     @Test
+    fun letsOnlyOperatorsSuspendFromTheScreen() {
+        val memberId = testMembers.signUp("막힐 사람", subject)
+        val member = login()
+        val operatorId = testMembers.signUp(subject = TestcontainersConfiguration.OPERATOR)
+        val operator = browser.login(TestcontainersConfiguration.OPERATOR)
+        fun call(session: Cookie, method: HttpMethod, id: UUID) = mockMvc.request(method, "/api/operator/suspended-members/$id") {
+            cookie(session)
+            with(csrf())
+        }.andReturn().response.status
+        fun listed() = mockMvc.get("/api/operator/suspended-members") { cookie(operator) }.andReturn().response.contentAsString
+
+        assertThat(identityOf(operator).authorities.map { it.authority }).containsExactly("ROLE_OPERATOR")
+        assertThat(identityOf(member).authorities).isEmpty()
+        mockMvc.get("/api/me") { cookie(operator) }.andExpect { jsonPath("$.operator") { value(true) } }
+        mockMvc.get("/api/me") { cookie(member) }.andExpect { jsonPath("$.operator") { value(false) } }
+
+        mockMvc.get("/api/operator/suspended-members").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/api/operator/suspended-members") { cookie(member) }.andExpect { status { isForbidden() } }
+        assertThat(call(member, HttpMethod.PUT, operatorId)).isEqualTo(403)
+        assertThat(call(operator, HttpMethod.PUT, operatorId)).isEqualTo(400)
+
+        assertThat(call(operator, HttpMethod.PUT, memberId)).isEqualTo(204)
+        assertThat(listed()).contains("$memberId", "막힐 사람")
+        mockMvc.get("/api/me") { cookie(member) }.andExpect { status { isUnauthorized() } }
+        assertThat(call(operator, HttpMethod.DELETE, memberId)).isEqualTo(204)
+        assertThat(listed()).doesNotContain("$memberId")
+    }
+
+    @Test
     fun announcesEveryWayALoginEnds() {
         val memberId = testMembers.signUp(subject = subject)
 

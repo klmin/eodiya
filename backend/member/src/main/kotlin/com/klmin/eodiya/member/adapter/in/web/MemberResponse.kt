@@ -11,8 +11,10 @@ data class MemberResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val agreedToTerms: Boolean,
     /** 운영자가 이용을 막았는지. 그러면 로그아웃과 탈퇴만 할 수 있다. */
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val suspended: Boolean,
+    /** 운영 화면을 쓸 수 있는지. */
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val operator: Boolean,
 ) {
     companion object {
-        fun from(member: Member, agreedToTerms: Boolean, suspended: Boolean) = MemberResponse(member.id, member.nickname, agreedToTerms, suspended)
+        fun from(member: Member, agreedToTerms: Boolean, suspended: Boolean, operator: Boolean) = MemberResponse(member.id, member.nickname, agreedToTerms, suspended, operator)
     }
 }

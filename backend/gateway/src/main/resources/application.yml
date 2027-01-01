@@ -47,14 +47,14 @@ spring:
             - id: room
               uri: ${ROOM_URL:http://localhost:8120}
               predicates:
-                - Path=/api/rooms/**,/api/invitations/**,/api/me/blocks/**,/api/me/read-receipts,/api/me/messages
+                - Path=/api/rooms/**,/api/invitations/**,/api/me/blocks/**,/api/me/read-receipts,/api/me/messages,/api/operator/reports/**
               filters:
                 - Identity
             # 로그인하는 곳이라 세션 쿠키를 직접 확인한다
             - id: member
               uri: ${eodiya.member-url}
               predicates:
-                - Path=/api/session/**,/api/login/**,/api/me/**
+                - Path=/api/session/**,/api/login/**,/api/me/**,/api/operator/**
 
 eodiya:
   # 신원을 물어볼 곳이기도 하다

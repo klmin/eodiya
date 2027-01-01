@@ -2,9 +2,11 @@ package com.klmin.eodiya.member.adapter.out.persistence
 
 import com.klmin.eodiya.member.application.port.out.SuspensionPort
 import com.klmin.eodiya.member.domain.Account
+import com.klmin.eodiya.member.domain.SuspendedMember
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -25,4 +27,16 @@ internal class SuspensionPersistenceAdapter(private val jdbcClient: JdbcClient) 
         .param(memberId)
         .query(Boolean::class.java)
         .single()
+
+    override fun findAll(before: UUID?, limit: Int): List<SuspendedMember> = jdbcClient.sql(
+        """
+        select id, nickname, suspended_at from suspensions join members using (issuer, subject)
+        where cast(:before as uuid) is null or id < :before
+        order by id desc limit :limit
+        """,
+    )
+        .param("before", before)
+        .param("limit", limit)
+        .query { row, _ -> SuspendedMember(row.getObject("id", UUID::class.java), row.getString("nickname"), row.getObject("suspended_at", OffsetDateTime::class.java).toInstant()) }
+        .list()
 }

@@ -34,5 +34,13 @@ class TestcontainersConfiguration {
     fun ssoAddress(fakeSso: FakeSso) = DynamicPropertyRegistrar { it.add("eodiya.sso.issuer", fakeSso::issuer) }
 
     @Bean
+    fun operatorAccount() = DynamicPropertyRegistrar { it.add("eodiya.operator-accounts") { OPERATOR } }
+
+    @Bean
     fun testMembers(signInUseCase: SignInUseCase, agreeToTermsUseCase: AgreeToTermsUseCase, fakeSso: FakeSso) = TestMembers(signInUseCase, agreeToTermsUseCase, fakeSso)
+
+    companion object {
+        /** 운영자로 정해 둔 계정 번호. */
+        const val OPERATOR = "operator"
+    }
 }

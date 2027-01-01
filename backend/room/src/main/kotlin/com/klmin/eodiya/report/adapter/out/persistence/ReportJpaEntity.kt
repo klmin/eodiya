@@ -80,4 +80,8 @@ internal class ReportJpaEntity(
     @Column(name = "photo")
     var photo: ByteArray? = photo
         protected set
+
+    @Column(name = "mailed_at")
+    var mailedAt: Instant? = null
+        protected set
 }

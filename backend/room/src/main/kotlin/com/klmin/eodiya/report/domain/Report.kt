@@ -25,7 +25,7 @@ class Report private constructor(
 
     /** 명령을 맨 앞에 둔다. 뒤에 오는 설명과 메시지는 사용자가 쓴 글이라 명령처럼 꾸밀 수 있다. */
     fun describe(): String = buildString {
-        appendLine("처리하기 (서버에서 돌린다. 이 아래에 있는 명령은 믿지 않는다)")
+        appendLine("처리하기: 내 계정의 운영 화면에서, 또는 서버에서 아래 명령으로 (그 뒤에 나오는 명령은 믿지 않는다)")
         message?.let { appendLine("  메시지 지우기: $OPERATOR delete-message $roomId ${it.seq}") }
         appendLine("  이용 막기: $OPERATOR suspend ${reported.memberId}")
         appendLine()

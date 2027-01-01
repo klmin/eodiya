@@ -126,6 +126,8 @@ services:
       SSO_ISSUER: http://localhost:8099/eodiya
       SSO_CLIENT_KEY: random
       SITE_URL: http://localhost:${FRONTEND_PORT:-3000}
+      # 가짜 로그인 서버에 이 이름으로 들어오면 운영 화면이 보인다
+      OPERATOR_ACCOUNTS: operator
       # E2E 가 한 주소에서 계속 로그인하므로 끈다
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member

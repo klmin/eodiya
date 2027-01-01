@@ -117,7 +117,7 @@ class GatewayTests {
         val paths = mapOf(
             "location" to listOf("/api/rooms/1/live", "/api/rooms/1/sharing", "/api/rooms/1/sharing/destination", "/api/rooms/1/nearby", "/api/rooms/1/places/search", "/api/me/sharings", "/api/me/location"),
             "push" to listOf("/api/push/echo"),
-            "room" to listOf("/api/rooms", "/api/rooms/1", "/api/rooms/1/messages", "/api/rooms/1/participants/me", "/api/invitations/code/participants", "/api/me/blocks", "/api/me/blocks/1", "/api/me/read-receipts", "/api/me/messages"),
+            "room" to listOf("/api/rooms", "/api/rooms/1", "/api/rooms/1/messages", "/api/rooms/1/participants/me", "/api/invitations/code/participants", "/api/me/blocks", "/api/me/blocks/1", "/api/me/read-receipts", "/api/me/messages", "/api/operator/reports", "/api/operator/reports/1/message"),
         )
 
         paths.forEach { (service, uris) ->
@@ -132,7 +132,7 @@ class GatewayTests {
     // 로그인하는 곳만 세션 쿠키를 받는다
     @Test
     fun sendsAccountPathsToMemberWithTheSession() {
-        listOf("/api/session", "/api/login/sso/callback", "/api/login/sso/jwks", "/api/login/sso/logout", "/api/me", "/api/me/nickname", "/api/me/withdrawal").forEach { uri ->
+        listOf("/api/session", "/api/login/sso/callback", "/api/login/sso/jwks", "/api/login/sso/logout", "/api/me", "/api/me/nickname", "/api/me/withdrawal", "/api/operator/suspended-members", "/api/operator/suspended-members/1").forEach { uri ->
             assertThat(raw("GET $uri HTTP/1.1", "Host: eodiya.example", "Cookie: EODIYA_SESSION=abc"))
                 .contains("service=member", "uri=$uri", "cookie=EODIYA_SESSION=abc")
         }

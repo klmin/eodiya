@@ -8,6 +8,44 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/operator/suspended-members/{memberId}" : {
+      "put" : {
+        "tags" : [ "operator-member-controller" ],
+        "operationId" : "suspend",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "operator-member-controller" ],
+        "operationId" : "lift",
+        "parameters" : [ {
+          "name" : "memberId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/terms-agreement" : {
       "put" : {
         "tags" : [ "account-controller" ],
@@ -102,6 +140,33 @@
         }
       }
     },
+    "/api/operator/suspended-members" : {
+      "get" : {
+        "tags" : [ "operator-member-controller" ],
+        "operationId" : "listSuspended",
+        "parameters" : [ {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuspendedListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me" : {
       "get" : {
         "tags" : [ "account-controller" ],
@@ -189,9 +254,12 @@
           },
           "suspended" : {
             "type" : "boolean"
+          },
+          "operator" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "agreedToTerms", "id", "nickname", "suspended" ]
+        "required" : [ "agreedToTerms", "id", "nickname", "operator", "suspended" ]
       },
       "NextPageResponse" : {
         "type" : "object",
@@ -201,6 +269,39 @@
           }
         },
         "required" : [ "url" ]
+      },
+      "SuspendedListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SuspendedMemberResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "members" ]
+      },
+      "SuspendedMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "suspendedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "memberId", "nickname", "suspendedAt" ]
       },
       "AccountRecordResponse" : {
         "type" : "object",

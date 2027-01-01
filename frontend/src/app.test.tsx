@@ -13,6 +13,7 @@ const ME = {
   nickname: "민",
   agreedToTerms: true,
   suspended: false,
+  operator: false,
 };
 const FRIEND = "019b0000-0000-7000-8000-000000000002";
 const ROOM_ID = "019b0000-0000-7000-8000-0000000000aa";

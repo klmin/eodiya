@@ -19,6 +19,7 @@ class IdentitySecurityConfig {
     fun identityFilterChain(http: HttpSecurity, problems: SecurityProblems): SecurityFilterChain = http
         .authorizeHttpRequests {
             it.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error", "/actuator/**").permitAll()
+                .requestMatchers("/api/operator/**").hasRole(Identity.OPERATOR)
                 .anyRequest().authenticated()
         }
         .csrf { it.disable() }

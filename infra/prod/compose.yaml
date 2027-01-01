@@ -80,6 +80,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/member
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
       SITE_URL: https://${SITE_HOST}
+      OPERATOR_ACCOUNTS: ${OPERATOR_ACCOUNTS:-}
       SSO_ISSUER: ${SSO_ISSUER:-https://auth.klmin.dev}
       SSO_CLIENT_KEY: ${SSO_CLIENT_KEY:?}
     depends_on:

@@ -12,17 +12,22 @@ import java.util.UUID
 @Hidden
 @RestController
 @RequestMapping("/internal")
-class IdentityController(private val identityIssuer: IdentityIssuer, private val gates: List<IdentityGate>) {
+class IdentityController(private val identityIssuer: IdentityIssuer, private val gates: List<IdentityGate>, private val operators: Operators) {
 
     /** gateway 가 원래 요청과 같은 메서드로 부른다. 그래서 바꾸는 요청이면 CSRF 토큰도 여기서 확인된다. */
     @RequestMapping("/identity", produces = [MediaType.TEXT_PLAIN_VALUE])
     fun identity(@CurrentMemberId memberId: UUID, session: HttpSession): String {
         gates.forEach { it.check(memberId) }
-        return identityIssuer.issue(memberId, session.id)
+        return identityIssuer.issue(memberId, session.id, operators.contains(memberId))
     }
 
     @GetMapping("/jwks")
     fun publicKeys(): Map<String, Any> = identityIssuer.publicKeys
+}
+
+/** 운영자인 회원들. 설정으로만 정하고 화면에서 바꿀 수 없다 (ADR 0047). */
+fun interface Operators {
+    fun contains(memberId: UUID): Boolean
 }
 
 /** 다른 서비스를 써도 되는 회원인지 본다. 여럿이면 모두 지나야 한다. 아니면 예외를 던지고, gateway 는 그 답을 그대로 준다. */
