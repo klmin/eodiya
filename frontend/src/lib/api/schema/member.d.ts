@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/operator/suspended-members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["suspend"];
+        post?: never;
+        delete: operations["lift"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/terms-agreement": {
         parameters: {
             query?: never;
@@ -62,6 +78,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/suspended-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSuspended"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -132,9 +164,22 @@ export interface components {
             nickname: string;
             agreedToTerms: boolean;
             suspended: boolean;
+            operator: boolean;
         };
         NextPageResponse: {
             url: string;
+        };
+        SuspendedListResponse: {
+            members: components["schemas"]["SuspendedMemberResponse"][];
+            /** Format: uuid */
+            nextCursor?: string | null;
+        };
+        SuspendedMemberResponse: {
+            /** Format: uuid */
+            memberId: string;
+            nickname: string;
+            /** Format: date-time */
+            suspendedAt: string;
         };
         AccountRecordResponse: {
             /** @description 로그인 서버의 계정 번호 */
@@ -157,6 +202,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     agreeToTerms: {
         parameters: {
             query?: never;
@@ -258,6 +343,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listSuspended: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendedListResponse"];
+                };
             };
         };
     };

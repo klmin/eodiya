@@ -6,6 +6,7 @@ import { HomePage } from "@/pages/home-page";
 import { JoinPage } from "@/pages/join-page";
 import { LoginPage } from "@/pages/login-page";
 import { NotFoundPage } from "@/pages/not-found-page";
+import { OperatorPage } from "@/pages/operator-page";
 import { RoomPage } from "@/pages/room-page";
 import { TermsPage } from "@/pages/terms-page";
 
@@ -24,6 +25,7 @@ export function App() {
           path="account/terms/:name"
           element={<TermsPage back={{ to: "/account", label: "내 계정으로" }} />}
         />
+        <Route path="operator" element={<OperatorPage />} />
         <Route path="rooms/:id" element={<RoomPage />} />
         <Route path="join/:code" element={<JoinPage />} />
       </Route>

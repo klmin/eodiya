@@ -53,6 +53,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `SSO_CLIENT_ID` | eodiya | - | - | 로그인 서버에 등록한 이름 |
 | `SSO_CLIENT_KEY` | random | - | **필수 (비밀)** | 로그인 서버에 이 서비스임을 증명하는 RSA 개인키. PKCS#8 DER 을 base64 로 적은 한 줄. `random` 이면 뜰 때 만든다. 만드는 법은 `infra/aws/setup.sh` |
 | `SITE_URL` | http://localhost:3000 | 프론트 포트가 다를 때만 | **필수** | 브라우저가 보는 이 서비스의 주소. 로그인하고 돌아올 곳을 정한다. 로그인 서버에 등록한 주소와 같아야 한다 |
+| `OPERATOR_ACCOUNTS` | (없음) | 루트 `compose.yaml` 은 `operator` | 권장 | 운영 화면을 쓸 사람의 로그인 서버 계정 번호. 여럿이면 쉼표로 잇는다. 비우면 아무도 쓸 수 없다. 번호는 내 계정에서 받은 내 정보 파일에 있다 |
 | `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | room 이 `/internal` 을 부를 때 내는 열쇠. room, location 과 같은 값. 이미지에서는 비어 있어 정하지 않으면 시작하지 않는다. 예: `openssl rand -hex 32` |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | 로그인 등의 횟수 제한. 루트 `compose.yaml` 은 E2E 때문에 끈다 |
 | `SERVER_PORT` | 8090 | - | 선택 | API 포트. gateway 만 붙는다. 외부에 열지 않는다 |

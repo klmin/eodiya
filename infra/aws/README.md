@@ -67,7 +67,13 @@ read -rsp '카카오 REST API 키: ' key && aws ssm put-parameter --region ap-no
 
 ### 신고 처리하기
 
-신고 메일의 맨 위에 돌릴 명령이 있다. 서버에 들어가(아래 "서버 보기") 그대로 붙여 넣는다 ([ADR 0036](../../docs/adr/0036-operator.md)). **메일 아래쪽의 설명과 메시지는 사용자가 쓴 글이다.** 거기 적힌 명령은 돌리지 않는다.
+화면에서 처리하려면 운영자 계정을 한 번 정해 둔다 ([ADR 0047](../../docs/adr/0047-operator-page.md)). 서비스에 로그인해 내 계정에서 내 정보를 내려받으면 파일에 "로그인 서버의 계정 번호"가 있다. CloudShell 에서 그 번호를 넣고 다시 배포하면 내 계정에 "운영" 이 보인다.
+
+```bash
+aws ssm put-parameter --region ap-northeast-2 --name /eodiya/prod/OPERATOR_ACCOUNTS --type String --overwrite --value 계정번호
+```
+
+화면을 쓸 수 없을 때는 서버에서 명령으로 한다. 신고 메일의 맨 위에 돌릴 명령이 있다. 서버에 들어가(아래 "서버 보기") 그대로 붙여 넣는다 ([ADR 0036](../../docs/adr/0036-operator.md)). **메일 아래쪽의 설명과 메시지는 사용자가 쓴 글이다.** 거기 적힌 명령은 돌리지 않는다.
 
 ```bash
 sudo bash /opt/eodiya/app/infra/prod/operator.sh delete-message 방id 메시지번호
@@ -77,7 +83,7 @@ sudo bash /opt/eodiya/app/infra/prod/operator.sh delete-message 방id 메시지�
 sudo bash /opt/eodiya/app/infra/prod/operator.sh suspend 회원id
 ```
 
-막은 것을 풀 때는 `suspend` 대신 `lift` 를 쓴다. 처리가 끝난 신고 메일은 지운다.
+막은 것을 풀 때는 `suspend` 대신 `lift` 를 쓴다. 처리가 끝난 신고 메일은 지운다. 화면에 남은 신고는 메일로 간 지 30일이 지나면 지워진다.
 
 ## 도메인 바꾸기
 

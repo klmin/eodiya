@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
+import org.springframework.security.authorization.AuthorizationDecision
 import org.springframework.security.config.ObjectPostProcessor
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OAuth2LoginConfigurer
@@ -34,6 +35,7 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy
 import org.springframework.security.web.csrf.CsrfLogoutHandler
 import org.springframework.security.web.csrf.CsrfTokenRepository
 import org.springframework.security.web.savedrequest.NullRequestCache
+import java.util.UUID
 
 /**
  * 브라우저와 앱 화면은 httpOnly 세션 쿠키로 인증한다 (ADR 0002).
@@ -53,12 +55,14 @@ class SecurityConfig(private val problems: SecurityProblems) {
         loginSession: ObjectProvider<LoginSession>,
         sso: SsoClient,
         ssoResult: SsoLoginResult,
+        operators: ObjectProvider<Operators>,
     ): SecurityFilterChain = http
         .authorizeHttpRequests {
             it.requestMatchers(HttpMethod.POST, "/api/session", SsoProperties.LOGOUT_PATH).permitAll()
                 .requestMatchers(HttpMethod.GET, SsoProperties.JWKS_PATH).permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error", "/actuator/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/internal/jwks").permitAll()
+                .requestMatchers("/api/operator/**").access { login, _ -> AuthorizationDecision((login.get().principal as? UUID)?.let(operators.getObject()::contains) == true) }
                 .anyRequest().authenticated()
         }
         // 로그아웃 알림은 브라우저가 아니라 로그인 서버가 보내고, 서명으로 확인한다

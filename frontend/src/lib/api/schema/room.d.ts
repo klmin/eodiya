@@ -436,6 +436,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/reports/{reportId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["viewPhoto_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/messages": {
         parameters: {
             query?: never;
@@ -527,6 +559,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["leave"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["close"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/reports/{reportId}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeMessage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -803,6 +867,32 @@ export interface components {
         RoomAppointmentResponse: {
             /** @description 정한 약속이 없으면 없다 */
             appointment?: components["schemas"]["AppointmentResponse"];
+        };
+        ReportListResponse: {
+            reports: components["schemas"]["ReportResponse"][];
+            /** Format: uuid */
+            nextCursor?: string | null;
+        };
+        ReportResponse: {
+            /** Format: uuid */
+            id: string;
+            reporterNickname: string;
+            /** Format: uuid */
+            reportedId: string;
+            reportedNickname: string;
+            /** @enum {string} */
+            reason: "ABUSE" | "STALKING" | "SEXUAL" | "SPAM" | "OTHER";
+            detail: string;
+            /** Format: date-time */
+            reportedAt: string;
+            /** @description 신고한 때의 메시지. 사람을 신고했으면 없다 */
+            message?: components["schemas"]["ReportedMessageResponse"];
+        };
+        ReportedMessageResponse: {
+            text: string;
+            /** Format: date-time */
+            sentAt: string;
+            photo: boolean;
         };
         ReadReceiptsResponse: {
             enabled: boolean;
@@ -1781,6 +1871,50 @@ export interface operations {
             };
         };
     };
+    list_1: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportListResponse"];
+                };
+            };
+        };
+    };
+    viewPhoto_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
     listSent: {
         parameters: {
             query?: {
@@ -1898,6 +2032,46 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
             };
             cookie?: never;
         };

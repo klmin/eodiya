@@ -4,6 +4,7 @@ import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ViewPhotoUseCase
 import com.klmin.eodiya.common.error.DomainValidationException
 import com.klmin.eodiya.common.error.UnavailableException
+import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.report.application.ReportedMessageNotFoundException
 import com.klmin.eodiya.report.application.port.`in`.DeliverReportsUseCase
 import com.klmin.eodiya.report.application.port.`in`.ReportCommand
@@ -41,16 +42,16 @@ class ReportService(
             is ReportTarget.Message -> findMessage(roomId, target.seq, reporterId)
         }
         val reporter = Person(reporterId, nicknames.getValue(reporterId))
-        reportPort.save(Report.of(UUID.randomUUID(), roomId, reporter, reported, reason, detail, clock.instant(), message))
+        reportPort.save(Report.of(newId(), roomId, reporter, reported, reason, detail, clock.instant(), message))
     }
 
-    // 보내다 실패하면 남아 다음에 다시 한다. 보내고 지우기 전에 멈추면 두 번 갈 수 있다. 빠지는 것보다 낫다
+    // 보내다 실패하면 다음에 다시 한다. 보내고 적기 전에 멈추면 두 번 갈 수 있다. 빠지는 것보다 낫다
     @Transactional
     override fun deliverNext(): Boolean {
         if (!sendReportPort.enabled) return false
         val report = reportPort.findNextForUpdate() ?: return false
         sendReportPort.send(report)
-        reportPort.delete(report.id)
+        reportPort.markMailed(report.id, clock.instant())
         return true
     }
 

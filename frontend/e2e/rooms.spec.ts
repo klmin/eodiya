@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { signUp } from "./sign-up";
+import { login, signUp } from "./sign-up";
 
 // 루트 compose 의 Mailpit. 신고 메일이 밖으로 나가지 않고 여기에 모인다
 const MAILPIT = `http://localhost:${process.env.MAILPIT_PORT ?? 8025}`;
@@ -363,6 +363,29 @@ test("차단하면 메시지가 가려지고, 계정 화면에서 풀 수 있다
       { timeout: 20_000 },
     )
     .toEqual(["[어디야] 신고: 광고·도배"]);
+
+  // 운영자는 화면에서 신고를 보고 처리를 마친다. 다른 사람에게는 그 화면이 없다
+  const operatorContext = await browser.newContext();
+  const operator = await operatorContext.newPage();
+  await operator.goto("/operator");
+  await login(operator, "operator", "운영자");
+  const agreement = operator.getByRole("checkbox", { name: "모두 동의해요" });
+  await expect(agreement.or(operator.getByRole("heading", { name: "운영" }))).toBeVisible();
+  if (await agreement.isVisible()) {
+    await agreement.check();
+    await operator.getByRole("button", { name: "시작하기", exact: true }).click();
+  }
+  await expect(operator.getByRole("heading", { name: "운영" })).toBeVisible();
+  operator.on("dialog", (dialog) => dialog.accept());
+  const report = operator.getByRole("list", { name: "신고" }).getByRole("listitem").first();
+  await expect(report).toContainText("방장님이 친구님을 신고했어요.");
+  await expect(report).toContainText("안녕하세요");
+  await report.getByRole("button", { name: "처리 끝" }).click();
+  await expect(operator.getByText("처리할 신고가 없어요.")).toBeVisible();
+  await friend.goto("/operator");
+  await expect(friend.getByText("페이지를 찾을 수 없습니다")).toBeVisible();
+  await friend.goBack();
+  await operatorContext.close();
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByText("친구 관리").click();

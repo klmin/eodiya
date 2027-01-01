@@ -1236,6 +1236,61 @@
         }
       }
     },
+    "/api/operator/reports" : {
+      "get" : {
+        "tags" : [ "operator-report-controller" ],
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/operator/reports/{reportId}/photo" : {
+      "get" : {
+        "tags" : [ "operator-report-controller" ],
+        "operationId" : "viewPhoto_1",
+        "parameters" : [ {
+          "name" : "reportId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/messages" : {
       "get" : {
         "tags" : [ "sent-messages-controller" ],
@@ -1396,6 +1451,46 @@
         "operationId" : "leave",
         "parameters" : [ {
           "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/operator/reports/{reportId}" : {
+      "delete" : {
+        "tags" : [ "operator-report-controller" ],
+        "operationId" : "close",
+        "parameters" : [ {
+          "name" : "reportId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/operator/reports/{reportId}/message" : {
+      "delete" : {
+        "tags" : [ "operator-report-controller" ],
+        "operationId" : "removeMessage",
+        "parameters" : [ {
+          "name" : "reportId",
           "in" : "path",
           "required" : true,
           "schema" : {
@@ -2019,6 +2114,73 @@
             "description" : "정한 약속이 없으면 없다"
           }
         }
+      },
+      "ReportListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "reports" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "reports" ]
+      },
+      "ReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reporterNickname" : {
+            "type" : "string"
+          },
+          "reportedId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reportedNickname" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "ABUSE", "STALKING", "SEXUAL", "SPAM", "OTHER" ]
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "message" : {
+            "$ref" : "#/components/schemas/ReportedMessageResponse",
+            "description" : "신고한 때의 메시지. 사람을 신고했으면 없다"
+          }
+        },
+        "required" : [ "detail", "id", "reason", "reportedAt", "reportedId", "reportedNickname", "reporterNickname" ]
+      },
+      "ReportedMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "sentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "photo" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "photo", "sentAt", "text" ]
       },
       "ReadReceiptsResponse" : {
         "type" : "object",

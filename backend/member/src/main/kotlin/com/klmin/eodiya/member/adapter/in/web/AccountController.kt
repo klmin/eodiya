@@ -3,6 +3,7 @@ package com.klmin.eodiya.member.adapter.`in`.web
 import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.common.security.LoginSession
+import com.klmin.eodiya.common.security.Operators
 import com.klmin.eodiya.member.application.port.`in`.AgreeToTermsUseCase
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
@@ -33,6 +34,7 @@ class AccountController(
     private val agreeToTermsUseCase: AgreeToTermsUseCase,
     private val suspendMemberUseCase: SuspendMemberUseCase,
     private val loginSession: LoginSession,
+    private val operators: Operators,
 ) {
 
     @GetMapping
@@ -46,7 +48,7 @@ class AccountController(
     @PutMapping("/nickname")
     fun rename(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: RenameRequest): MemberResponse = manageAccountUseCase.rename(memberId, request.nickname!!).toResponse()
 
-    private fun Member.toResponse() = MemberResponse.from(this, agreeToTermsUseCase.hasAgreed(id), suspendMemberUseCase.isSuspended(id))
+    private fun Member.toResponse() = MemberResponse.from(this, agreeToTermsUseCase.hasAgreed(id), suspendMemberUseCase.isSuspended(id), operators.contains(id))
 
     @RateLimited("agree-to-terms", limit = 20, periodSeconds = 3600)
     @PutMapping("/terms-agreement")

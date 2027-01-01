@@ -30,11 +30,12 @@ class IdentityIssuer(private val clock: Clock) {
 
     val publicKeys: Map<String, Any> = JWKSet(key.toPublicJWK()).toJSONObject()
 
-    fun issue(memberId: UUID, sessionId: String): String {
+    fun issue(memberId: UUID, sessionId: String, operator: Boolean): String {
         val now = clock.instant()
         val claims = JwtClaimsSet.builder()
             .subject(memberId.toString())
             .claim(Identity.LOGIN_ID_CLAIM, loginIdOf(sessionId))
+            .claim(Identity.OPERATOR_CLAIM, operator)
             .issuedAt(now)
             .expiresAt(now + LIFETIME)
             .build()
