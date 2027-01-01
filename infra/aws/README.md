@@ -4,7 +4,7 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 
 | 파일 | 하는 일 |
 |---|---|
-| `stack.yaml` | 서버, 고정 IP, S3, ECR, 신고 메일(SES), 장애 알림(CloudWatch, SNS), GitHub Actions 가 맡을 역할 (CloudFormation) |
+| `stack.yaml` | 서버, 고정 IP, S3, 신고 메일(SES), 장애 알림(CloudWatch, SNS), GitHub Actions 가 맡을 역할 (CloudFormation) |
 | `setup.sh` | 위의 것을 만들고 비밀값을 만들어 SSM Parameter Store 에 넣는다 |
 | `../prod/` | 서버에서 도는 compose, Caddy, 배포·백업·되살리기·상태 알림 스크립트 |
 | `../../.github/workflows/deploy.yml` | 이미지를 만들어 서버에 배포한다. 사람이 누를 때만 돈다 |
@@ -22,6 +22,7 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 2. DNS 에 A 레코드를 더한다. 값은 화면에 나온 고정 IP 다. Cloudflare 라면 프록시를 끈다(DNS only). 켜면 인증서를 받지 못하고, 접속 주소가 Cloudflare 의 것으로 보여 횟수 제한이 틀어진다
 3. GitHub 저장소의 Settings > Secrets and variables > Actions 에 `AWS_DEPLOY_ROLE_ARN` 을 넣는다
 4. Actions > deploy > Run workflow. 다음부터 배포는 이것만 누른다. 다시 뜨는 몇 분 동안은 접속이 안 된다
+   - 처음에 "누구나 받을 수 있는지 확인"에서 멈추면, 이미지가 비공개로 만들어진 것이다. 화면에 나온 주소에서 공개로 바꾸고 다시 누른다 ([ADR 0050](../../docs/adr/0050-ghcr.md))
 
 만들다 실패해 스택이 `ROLLBACK_COMPLETE` 로 남으면 CloudFormation 콘솔에서 지우고 다시 돌린다.
 

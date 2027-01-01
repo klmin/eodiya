@@ -38,7 +38,6 @@ aws cloudformation deploy --stack-name "$STACK" --template-file stack.yaml \
   --parameter-overrides "${overrides[@]}"
 
 echo "설정값 넣기"
-put IMAGE_REPOSITORY String "$(output ImageRepository)"
 put PHOTO_BUCKET String "$(output PhotoBucket)"
 put OPS_BUCKET String "$(output OpsBucket)"
 put SITE_HOST String "$SITE_HOST"

@@ -31,7 +31,6 @@ jobs:
       - name: 운영 배포 파일 확인
         env:
           AWS_REGION: ap-northeast-2
-          IMAGE_REPOSITORY: example/eodiya
           VERSION: test
           SITE_HOST: example.com
           PHOTO_BUCKET: photos

@@ -50,7 +50,7 @@ services:
 
   frontend:
     <<: *service
-    image: ${IMAGE_REPOSITORY:?}:frontend-${VERSION:?}
+    image: ghcr.io/klmin/eodiya:frontend-${VERSION:?}
     mem_limit: 64m
     environment:
       BACKEND_URL: http://gateway:8080
@@ -60,7 +60,7 @@ services:
 
   gateway:
     <<: *service
-    image: ${IMAGE_REPOSITORY}:gateway-${VERSION}
+    image: ghcr.io/klmin/eodiya:gateway-${VERSION}
     mem_limit: 640m
     environment: *app-env
     depends_on:
@@ -74,7 +74,7 @@ services:
 
   member:
     <<: *service
-    image: ${IMAGE_REPOSITORY}:member-${VERSION}
+    image: ghcr.io/klmin/eodiya:member-${VERSION}
     mem_limit: 768m
     environment:
       <<: [*app-env, *db]
@@ -94,7 +94,7 @@ services:
 
   room:
     <<: *service
-    image: ${IMAGE_REPOSITORY}:room-${VERSION}
+    image: ghcr.io/klmin/eodiya:room-${VERSION}
     mem_limit: 896m
     environment:
       <<: [*app-env, *db]
@@ -111,7 +111,7 @@ services:
 
   push:
     <<: *service
-    image: ${IMAGE_REPOSITORY}:push-${VERSION}
+    image: ghcr.io/klmin/eodiya:push-${VERSION}
     mem_limit: 640m
     environment:
       <<: [*app-env, *db]
@@ -127,7 +127,7 @@ services:
 
   location:
     <<: *service
-    image: ${IMAGE_REPOSITORY}:location-${VERSION}
+    image: ghcr.io/klmin/eodiya:location-${VERSION}
     mem_limit: 768m
     environment:
       <<: *app-env
