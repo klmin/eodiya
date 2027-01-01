@@ -44,12 +44,12 @@ class AppointmentService(
     // 참여자인지와 약속, 답을 한 시점에서 읽는다
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun get(roomId: UUID, memberId: UUID): AppointmentResult? {
-        val participants = getRoomUseCase.getRoom(roomId, memberId).room.participants.map { it.memberId }.toSet()
+        val room = getRoomUseCase.getRoom(roomId, memberId).room
         val stored = appointmentPort.find(roomId)
         val appointment = stored?.at(clock.instant()) ?: return null
         // 아직 다음 것으로 넘기지 않았으면 남아 있는 답은 끝난 것에 한 답이다
         val answers = if (appointment.isSameMeeting(stored)) answerPort.findAll(roomId) else emptyMap()
-        return AppointmentResult(appointment, answers.filterKeys(participants::contains))
+        return AppointmentResult(room.name, appointment, answers.filterKeys(room.participants.map { it.memberId }.toSet()::contains))
     }
 
     // 방을 먼저 잠가 참여자인지 보고, 겹친 변경과 방 없애기를 기다리게 한다

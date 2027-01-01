@@ -27,7 +27,7 @@ interface ManageAppointmentUseCase {
 }
 
 /** answers 는 지금 방에 있고 답한 사람마다 가는지. */
-data class AppointmentResult(val appointment: Appointment, val answers: Map<UUID, Boolean>)
+data class AppointmentResult(val roomName: String, val appointment: Appointment, val answers: Map<UUID, Boolean>)
 
 /** place 와 startsAt 은 답한 사람이 본 약속이다. 바뀐 약속에 답한 것이 되지 않게 비교한다. */
 data class AnswerAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val going: Boolean) {

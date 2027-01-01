@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
 import {
   type Appointment,
+  calendarUrl,
   getAppointment,
   type Room,
   roomKeys,
@@ -17,6 +18,7 @@ import {
 import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
 import { timeText } from "@/lib/local-time";
+import { isApp } from "@/lib/platform";
 import { MoveForm } from "./move-form";
 import { repeatText } from "./repeat";
 
@@ -72,7 +74,11 @@ export function AppointmentCard({
         />
       ) : data ? (
         <>
-          <Details appointment={data} notSharing={live?.sharing === false && !declined} />
+          <Details
+            roomId={roomId}
+            appointment={data}
+            notSharing={live?.sharing === false && !declined}
+          />
           <AppointmentAnswers room={room} myId={myId} appointment={data} />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setEditing("all")}>
@@ -137,7 +143,15 @@ function untilOver({ startsAt }: Appointment): number {
   return Math.min(Math.max(left, MINUTE_MS), DAY_MS);
 }
 
-function Details({ appointment, notSharing }: { appointment: Appointment; notSharing: boolean }) {
+function Details({
+  roomId,
+  appointment,
+  notSharing,
+}: {
+  roomId: string;
+  appointment: Appointment;
+  notSharing: boolean;
+}) {
   const now = useNow();
   const startsAt = Date.parse(appointment.startsAt);
   return (
@@ -156,6 +170,15 @@ function Details({ appointment, notSharing }: { appointment: Appointment; notSha
           >
             지도에서 찾기
           </a>
+          {/* 앱의 화면은 파일을 받지 못한다 */}
+          {!isApp() && (
+            <>
+              {" · "}
+              <a className="underline" href={calendarUrl(roomId)}>
+                캘린더에 넣기
+              </a>
+            </>
+          )}
         </p>
       </div>
       {notSharing && startsAt - SOON_MS <= now && (

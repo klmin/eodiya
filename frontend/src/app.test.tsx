@@ -469,6 +469,14 @@ describe("약속", () => {
     return fetchMock;
   };
 
+  it("캘린더에 넣을 파일을 받는다", async () => {
+    await openWith(() => ({ place: "강남역", startsAt: inMinutes(600) }));
+    expect(await screen.findByRole("link", { name: "캘린더에 넣기" })).toHaveAttribute(
+      "href",
+      `${APPOINTMENT}/calendar.ics`,
+    );
+  });
+
   it("누가 오는지 보여 주고, 보고 있는 약속에 답한다", async () => {
     const seen = { place: "강남역", startsAt: inMinutes(20) };
     let answers = [{ memberId: FRIEND, going: true }];

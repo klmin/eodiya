@@ -4,6 +4,7 @@ import com.klmin.eodiya.common.error.DomainValidationException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
 import java.time.ZoneId
@@ -33,8 +34,8 @@ class Appointment private constructor(
     val movedFrom: LocalDate? = null,
 ) {
 
-    /** 되풀이에서 이번 것의 날. */
-    private val day: LocalDate get() = movedFrom ?: startsAt.atZone(zone).toLocalDate()
+    /** 되풀이에서 이번 것의 날. 이번만 옮겼어도 원래 날이다. */
+    val day: LocalDate get() = movedFrom ?: startsAt.atZone(zone).toLocalDate()
 
     fun isSameAs(other: Appointment): Boolean = isSameMeeting(other) && repeat == other.repeat && until == other.until
 
@@ -61,6 +62,9 @@ class Appointment private constructor(
             .map { Appointment(roomId, place, it.atTime(localTime).atZone(zone).toInstant(), reminded = false, repeat, zone, localTime, until) }
             .firstOrNull { !it.isOver(now) }
     }
+
+    /** 되풀이에서 이번 것 바로 다음. 되풀이하지 않거나 마지막이면 null. 정한 사람의 시간대로 읽는다. */
+    fun following(): LocalDateTime? = repeat?.after(day)?.takeIf { until == null || it <= until }?.atTime(localTime)
 
     /** 이번 것만 시각을 옮긴다. 다음 것은 원래 시각 그대로다. 되풀이하지 않으면 null. */
     fun move(to: Instant, now: Instant): Appointment? {

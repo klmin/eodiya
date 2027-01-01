@@ -1,6 +1,7 @@
 package com.klmin.eodiya.appointment.adapter.`in`.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.klmin.eodiya.appointment.application.AppointmentNotFoundException
 import com.klmin.eodiya.appointment.application.port.`in`.AnswerAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
@@ -27,16 +28,23 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
 @RestController
 @RequestMapping("/api/rooms/{roomId}/appointment")
-class AppointmentController(private val manageAppointmentUseCase: ManageAppointmentUseCase) {
+class AppointmentController(private val manageAppointmentUseCase: ManageAppointmentUseCase, private val clock: Clock) {
 
     @GetMapping
     fun get(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID): RoomAppointmentResponse = RoomAppointmentResponse(manageAppointmentUseCase.get(roomId, memberId)?.let(AppointmentResponse::from))
+
+    /** 받아서 여는 캘린더 파일(.ics). 정한 약속이 없으면 404. */
+    @GetMapping("/calendar.ics", produces = [AppointmentCalendar.MEDIA_TYPE])
+    fun calendar(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID): String = manageAppointmentUseCase.get(roomId, memberId)
+        ?.let { AppointmentCalendar.write(it.roomName, it.appointment, clock.instant()) }
+        ?: throw AppointmentNotFoundException()
 
     // 방에 메시지와 알림이 가므로 자주 바꾸지 못하게 한다
     @RateLimited("change-appointment", limit = 20, periodSeconds = 600)

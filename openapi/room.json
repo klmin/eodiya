@@ -1146,6 +1146,33 @@
         }
       }
     },
+    "/api/rooms/{roomId}/appointment/calendar.ics" : {
+      "get" : {
+        "tags" : [ "appointment-controller" ],
+        "operationId" : "calendar",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/calendar;charset=UTF-8" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/blocks" : {
       "get" : {
         "tags" : [ "block-controller" ],

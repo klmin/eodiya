@@ -359,6 +359,17 @@ class AppointmentFlowTests {
         assertThat(stored(alone.id)).isZero()
     }
 
+    @Test
+    fun givesACalendarFileToWhoIsInTheRoom() {
+        assertThat(call(HttpMethod.GET, owner, path = "/calendar.ics").first).isEqualTo(404)
+        set(owner, "강남역", after(Duration.ofDays(1)), repeat = "WEEKLY")
+
+        val (status, body) = call(HttpMethod.GET, friend, path = "/calendar.ics")
+        assertThat(status).isEqualTo(200)
+        assertThat(String(body)).startsWith("BEGIN:VCALENDAR\r\n").contains("SUMMARY:가족\r\n", "LOCATION:강남역\r\n", "RRULE:FREQ=WEEKLY\r\n")
+        assertThat(call(HttpMethod.GET, testMembers.signUp("남"), path = "/calendar.ics").first).isEqualTo(404)
+    }
+
     private fun after(duration: Duration): Instant = (clock.instant() + duration).truncatedTo(ChronoUnit.SECONDS)
 
     private fun day(time: Instant): LocalDate = time.atZone(ZoneId.of("Asia/Seoul")).toLocalDate()
