@@ -70,10 +70,27 @@
 
 새로 시작하는 사람(과 AI 도구)은 여기부터 본다. 규칙은 [AGENTS.md](../AGENTS.md), 구조와 이유는 [ADR 0012](adr/0012-service-split.md).
 
-정해 둔 기능은 모두 만들었다. 아래는 사람이 정하거나 준비해야 해서 미뤄 둔 것이다.
+정해 둔 기능은 모두 만들었다. **다음은 첫 배포다.**
 
-- **첫 배포(7단계)**. AWS 계정이 있는 사람이 [infra/aws](../infra/aws/README.md) 를 따라 한다. 리전은 서울, 주소는 `eodiya.klmin.dev`. 로그인에 필요한 auth-service 의 클라이언트 등록은 끝났다(commerce-saga)
-- **앱 푸시(FCM·APNs)**. Firebase 와 Apple 개발자 계정이 있어야 한다
+### 첫 배포
+
+주인이 배포하겠다고 할 때 시작한다. AWS 콘솔과 GitHub 의 비밀값은 주인이 직접 다룬다. 순서는 [infra/aws](../infra/aws/README.md) 의 "처음 한 번"이고, 리전은 서울, 주소는 `eodiya.klmin.dev` 다. 로그인 서버에 등록하는 일은 끝났다(commerce-saga).
+
+운영 compose 를 로컬에서 그대로 띄워 컨테이너 12개가 모두 정상으로 뜨는 것까지 확인했다. 배포한 뒤 아래를 차례로 본다.
+
+- [ ] deploy 워크플로가 끝까지 간다. "누구나 받을 수 있는지 확인"에서 멈추면 이미지가 비공개다 (ADR 0050)
+- [ ] `https://eodiya.klmin.dev/about` 이 열리고, 로그인하지 않은 `/api/me` 가 401 이다
+- [ ] 로그인하고, 방을 만들고, 초대 링크로 다른 사람이 들어온다
+- [ ] `frontend` 로그의 `X-Forwarded-For` 에 실제 접속 주소가 찍힌다 (ADR 0005)
+- [ ] 휴대폰에서 위치, 사진, 알림이 된다. iPhone 은 홈 화면에 추가해야 알림이 온다
+- [ ] 신고가 `help@klmin.dev` 로 온다. AWS 가 보낸 확인 메일 두 통을 먼저 눌러야 한다
+- [ ] `OPERATOR_ACCOUNTS` 를 넣고 다시 배포하면 운영 화면이 보인다
+- [ ] `KAKAO_REST_API_KEY` 를 넣고 다시 배포하면 장소를 찾는다
+- [ ] 다음 날 S3 에 백업이 있다
+
+그다음에 할 수 있는 것: 네이버 서치어드바이저와 구글 서치콘솔 소유확인([frontend/README.md](../frontend/README.md)), 앱 푸시(FCM·APNs. Firebase 와 Apple 개발자 계정이 있어야 한다)
+
+서버 사양은 `t4g.large` 이고 함께 쓰는 사람 200명까지 괜찮았다. 잰 값은 [ADR 0021](adr/0021-deploy.md).
 
 ### 다음 기능 후보
 
