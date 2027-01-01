@@ -17,7 +17,7 @@ Parameters:
     MinValue: 30
   ReportEmail:
     Type: String
-    Description: Address that receives member reports. SES sends a confirmation link to it.
+    Description: Operator address for member reports and alarms. SES and SNS each send a confirmation link to it.
     AllowedPattern: "^[^@\\s'<>]+@[^@\\s'<>]+$"
   CreateGitHubOidcProvider:
     Type: String
@@ -179,6 +179,78 @@ Resources:
     Properties:
       EmailIdentity: !Ref ReportEmail
 
+  # 서버의 monitor.sh 가 1분마다 보내는 값을 본다 (ADR 0034). 나빠지면 메일이 가고, 나아지면 한 번 더 간다
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref ReportEmail}]
+
+  # 서버가 통째로 멈추면 아무 값도 오지 않는다. 오지 않는 것도 나쁜 것으로 본다
+  SiteAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: eodiya-site-down
+      AlarmDescription: The site does not answer, or the server stopped reporting.
+      Namespace: eodiya
+      MetricName: Site
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 5
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  ServicesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: eodiya-service-unhealthy
+      AlarmDescription: At least one container is not running or not healthy. Check docker compose ps on the server.
+      Namespace: eodiya
+      MetricName: Services
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 5
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  DiskAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: eodiya-disk-almost-full
+      AlarmDescription: More than 85 percent of the server disk is used.
+      Namespace: eodiya
+      MetricName: DiskUsed
+      Unit: Percent
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 85
+      TreatMissingData: ignore
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  BackupAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: eodiya-backup-late
+      AlarmDescription: No successful database backup for more than 26 hours. Check journalctl -u eodiya-backup on the server.
+      Namespace: eodiya
+      MetricName: BackupAgeHours
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 26
+      TreatMissingData: ignore
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
   ServerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -213,6 +285,10 @@ Resources:
               - Effect: Allow
                 Action: ses:SendEmail
                 Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${ReportEmail}
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: {StringEquals: {"cloudwatch:namespace": eodiya}}
 
   ServerProfile:
     Type: AWS::IAM::InstanceProfile

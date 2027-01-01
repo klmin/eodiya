@@ -1,0 +1,9 @@
+[Unit]
+Description=eodiya health report
+After=docker.service
+
+[Service]
+Type=oneshot
+# 앞의 것이 멈춰 있으면 다음 것도 돌지 못한다
+TimeoutStartSec=50
+ExecStart=/usr/bin/bash /opt/eodiya/app/infra/prod/monitor.sh

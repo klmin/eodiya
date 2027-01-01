@@ -31,9 +31,11 @@ docker compose --env-file "$ENV_FILE" pull --quiet
 echo "띄우기"
 docker compose --env-file "$ENV_FILE" up -d --wait --wait-timeout 900 --remove-orphans --quiet-pull
 
-install -m 644 eodiya-backup.service eodiya-backup.timer /etc/systemd/system/
+# 첫 백업이 오기 전에 늦었다고 하지 않게, 처음 배포한 때부터 센다
+[ -e /opt/eodiya/last-backup ] || touch /opt/eodiya/last-backup
+install -m 644 eodiya-*.service eodiya-*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now eodiya-backup.timer
+systemctl enable --now eodiya-backup.timer eodiya-monitor.timer
 
 # 바로 앞 버전으로는 다시 받아 돌아갈 수 있으므로 쓰지 않는 이미지는 모두 지운다
 docker image prune --all --force > /dev/null

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # AWS 에 서버와 필요한 것을 만들고 비밀값을 SSM 에 넣는다. AWS CloudShell(서울)에서 돌린다. 다시 돌려도 있는 값은 그대로 둔다.
-#   bash infra/aws/setup.sh 도메인 [신고받을메일주소]
+#   bash infra/aws/setup.sh 도메인 [운영자메일주소]
 set -euo pipefail
 cd "$(dirname "$0")"
-SITE_HOST=${1:?"쓰는 법: bash infra/aws/setup.sh 도메인 [신고받을메일주소]"}
+SITE_HOST=${1:?"쓰는 법: bash infra/aws/setup.sh 도메인 [운영자메일주소]"}
 REPORT_EMAIL=${2:-help@klmin.dev}
 export AWS_DEFAULT_REGION=ap-northeast-2 AWS_PAGER=""
 STACK=eodiya
@@ -61,6 +61,7 @@ cat <<DONE
      이름: AWS_DEPLOY_ROLE_ARN
      값:   $(output DeployRoleArn)
 3. GitHub 의 Actions > deploy > Run workflow 를 누릅니다
-4. $REPORT_EMAIL 로 온 AWS 메일의 링크를 누릅니다. 누르기 전에는 신고가 메일로 오지 않고 쌓여 있습니다
+4. $REPORT_EMAIL 로 온 AWS 메일 두 통의 링크를 모두 누릅니다. 하나는 신고, 하나는 장애 알림입니다.
+   첫 배포가 끝나기 전에는 사이트가 멈췄다는 메일이 올 수 있습니다
 5. https://$SITE_HOST 를 엽니다. 로그인은 로그인 서버에 이 주소가 등록돼 있어야 됩니다 (infra/aws/README.md)
 DONE

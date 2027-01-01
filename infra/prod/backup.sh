@@ -13,4 +13,6 @@ for db in member room push; do
   docker compose --env-file /opt/eodiya/.env exec -T postgres pg_dump -U app -Fc "$db" > "$file"
   aws s3 cp --only-show-errors "$file" "s3://$bucket/backup/$stamp/$db.dump"
 done
+# 오래되면 monitor.sh 가 알린다
+touch /opt/eodiya/last-backup
 echo "백업 완료: $stamp"
