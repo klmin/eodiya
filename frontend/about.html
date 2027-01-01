@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko" class="h-full antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#171717" />
+    <title>어디야? - 서로 켠 사람끼리만 보는 위치 공유</title>
+    <meta
+      name="description"
+      content="만나기로 한 사람들과 약속 시간까지만 위치를 나눠 보세요. 서로 켠 동안에만 보이고, 지나온 길은 저장하지 않아요. 무료예요."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="어디야?" />
+    <meta property="og:title" content="어디야? - 서로 켠 사람끼리만 보는 위치 공유" />
+    <meta
+      property="og:description"
+      content="만나기로 한 사람들과 약속 시간까지만 위치를 나눠 보세요. 지나온 길은 저장하지 않아요."
+    />
+    <!-- 앱(index.html)과 떨어진 문서다. 광고 측정 태그는 여기에만 둔다 (ADR 0049) -->
+    <link rel="stylesheet" href="/src/index.css" />
+  </head>
+  <body>
+    <main class="mx-auto flex w-full max-w-3xl flex-col gap-16 px-4 py-12 sm:py-20">
+      <header class="grid items-center gap-10 sm:grid-cols-2">
+        <div class="flex flex-col items-start gap-5">
+          <p class="font-semibold">📍 어디야?</p>
+          <h1 class="text-3xl leading-tight font-semibold text-balance break-keep sm:text-4xl">
+            만날 때까지만, 서로 켠 사람끼리 보는 위치
+          </h1>
+          <p class="break-keep text-muted-foreground">
+            “어디쯤이야?”를 묻는 대신 지도를 같이 보세요. 다 만나면 끄면 돼요.
+          </p>
+          <a
+            href="/"
+            class="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/80"
+          >
+            시작하기
+          </a>
+          <p class="text-sm text-muted-foreground">무료예요. 설치하지 않아도 돼요.</p>
+        </div>
+        <div
+          aria-hidden="true"
+          class="flex flex-col gap-3 rounded-2xl border p-4 text-sm shadow-sm"
+        >
+          <p class="font-semibold">토요일 모임</p>
+          <div class="relative h-40 overflow-hidden rounded-xl bg-muted">
+            <span class="absolute inset-x-0 top-1/2 h-3 -rotate-6 bg-background"></span>
+            <span class="absolute inset-y-0 left-1/3 w-3 rotate-12 bg-background"></span>
+            <span
+              class="absolute top-6 left-8 rounded-full bg-primary px-3 py-1 text-primary-foreground"
+              >지우</span
+            >
+            <span
+              class="absolute right-8 bottom-8 rounded-full bg-primary px-3 py-1 text-primary-foreground"
+              >하늘</span
+            >
+            <span class="absolute top-16 right-1/3 text-2xl">📍</span>
+          </div>
+          <p class="self-start rounded-lg bg-muted px-3 py-2">나 지금 내렸어!</p>
+          <p class="self-end rounded-lg bg-primary px-3 py-2 text-primary-foreground">
+            다 왔네, 보인다
+          </p>
+        </div>
+      </header>
+
+      <section class="flex flex-col gap-6">
+        <h2 class="text-2xl font-semibold">이렇게 써요</h2>
+        <ol class="grid gap-4 sm:grid-cols-3">
+          <li class="flex flex-col gap-2 rounded-xl border p-5">
+            <h3 class="font-semibold">1. 방을 만들어요</h3>
+            <p class="text-sm break-keep text-muted-foreground">
+              초대 링크를 보내면 친구가 바로 들어와요.
+            </p>
+          </li>
+          <li class="flex flex-col gap-2 rounded-xl border p-5">
+            <h3 class="font-semibold">2. 약속을 정해요</h3>
+            <p class="text-sm break-keep text-muted-foreground">
+              대화하고 투표해서 시간과 장소를 정하면 늦지 않게 알려 드려요.
+            </p>
+          </li>
+          <li class="flex flex-col gap-2 rounded-xl border p-5">
+            <h3 class="font-semibold">3. 위치를 켜요</h3>
+            <p class="text-sm break-keep text-muted-foreground">
+              얼마 동안 켤지 직접 골라요. 시간이 지나면 저절로 꺼져요.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="flex flex-col gap-6">
+        <h2 class="text-2xl font-semibold">위치는 이렇게 다뤄요</h2>
+        <ul class="flex list-disc flex-col gap-3 pl-5 break-keep">
+          <li>내가 켠 방에서, 같이 켠 사람에게만 보여요. 보기만 하는 사람은 없어요.</li>
+          <li>지나온 길은 저장하지 않아요. 마지막 위치 하나만 잠깐 두었다가 지워요.</li>
+          <li>언제든 끌 수 있고, 끄면 바로 보이지 않아요.</li>
+          <li>불편한 사람은 차단하거나 신고할 수 있어요.</li>
+        </ul>
+      </section>
+
+      <section class="flex flex-col gap-4">
+        <h2 class="text-2xl font-semibold">자주 묻는 것</h2>
+        <details class="rounded-xl border p-5">
+          <summary class="cursor-pointer font-medium">앱을 받아야 하나요?</summary>
+          <p class="mt-3 text-sm break-keep text-muted-foreground">
+            아니요. 휴대폰과 컴퓨터의 브라우저에서 바로 쓸 수 있어요. 브라우저에서는 화면을 켜 둔
+            동안에만 내 위치가 새로 보내져요.
+          </p>
+        </details>
+        <details class="rounded-xl border p-5">
+          <summary class="cursor-pointer font-medium">누가 내 위치를 볼 수 있나요?</summary>
+          <p class="mt-3 text-sm break-keep text-muted-foreground">
+            같은 방에서 지금 위치를 켠 사람만 봐요. 방에 있어도 켜지 않았으면 볼 수 없어요.
+          </p>
+        </details>
+        <details class="rounded-xl border p-5">
+          <summary class="cursor-pointer font-medium">누구나 쓸 수 있나요?</summary>
+          <p class="mt-3 text-sm break-keep text-muted-foreground">
+            만 14세 이상이면 쓸 수 있어요.
+          </p>
+        </details>
+      </section>
+
+      <footer class="flex flex-col items-center gap-6 border-t pt-10 text-center">
+        <a
+          href="/"
+          class="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/80"
+        >
+          지금 시작하기
+        </a>
+        <nav
+          aria-label="약관"
+          class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        >
+          <a class="underline" href="/terms/service">이용약관</a>
+          <a class="underline" href="/terms/location">위치정보 이용약관</a>
+          <a class="underline" href="/terms/privacy">개인정보 처리방침</a>
+          <a class="underline" href="mailto:help@klmin.dev">help@klmin.dev</a>
+        </nav>
+      </footer>
+    </main>
+  </body>
+</html>
