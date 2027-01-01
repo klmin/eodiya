@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: eodiya - one EC2 server with S3, ECR and a deploy role for GitHub Actions (ADR 0021)
+Description: eodiya - one EC2 server with S3 and a deploy role for GitHub Actions (ADR 0021)
 
 Parameters:
   AmiId:
@@ -162,17 +162,6 @@ Resources:
           - {Id: backup, Status: Enabled, Prefix: backup/, ExpirationInDays: 14}
           - {Id: deploy, Status: Enabled, Prefix: deploy/, ExpirationInDays: 90}
 
-  # 태그는 <서비스>-<커밋 해시>
-  ImageRepository:
-    Type: AWS::ECR::Repository
-    Properties:
-      RepositoryName: eodiya
-      EmptyOnDelete: true
-      LifecyclePolicy:
-        # 배포 한 번에 여섯 개. 열 번 전까지 남는다
-        LifecyclePolicyText: >-
-          {"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":60},"action":{"type":"expire"}}]}
-
   # 신고 메일을 보내고 받는 주소. 자기에게 보내므로 SES 샌드박스를 벗어나지 않아도 된다
   ReportIdentity:
     Type: AWS::SES::EmailIdentity
@@ -270,10 +259,6 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/eodiya/prod
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/eodiya/prod/*
-              - {Effect: Allow, Action: "ecr:GetAuthorizationToken", Resource: "*"}
-              - Effect: Allow
-                Action: ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
-                Resource: !GetAtt ImageRepository.Arn
               - Effect: Allow
                 Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
                 Resource: !Sub ${PhotoBucket.Arn}/*
@@ -356,16 +341,6 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - {Effect: Allow, Action: "ecr:GetAuthorizationToken", Resource: "*"}
-              - Effect: Allow
-                Action:
-                  - ecr:BatchCheckLayerAvailability
-                  - ecr:BatchGetImage
-                  - ecr:CompleteLayerUpload
-                  - ecr:InitiateLayerUpload
-                  - ecr:PutImage
-                  - ecr:UploadLayerPart
-                Resource: !GetAtt ImageRepository.Arn
               - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${OpsBucket.Arn}/deploy/*"}
               - Effect: Allow
                 Action: ssm:SendCommand
@@ -380,5 +355,4 @@ Outputs:
   PublicIp: {Value: !Ref PublicIp}
   PhotoBucket: {Value: !Ref PhotoBucket}
   OpsBucket: {Value: !Ref OpsBucket}
-  ImageRepository: {Value: !GetAtt ImageRepository.RepositoryUri}
   DeployRoleArn: {Value: !GetAtt DeployRole.Arn}

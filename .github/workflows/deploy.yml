@@ -8,12 +8,14 @@ on:
 permissions:
   contents: read
   id-token: write
+  packages: write
 
 concurrency:
   group: deploy
 
 env:
   AWS_REGION: ap-northeast-2
+  IMAGE_REPOSITORY: ghcr.io/klmin/eodiya
 
 jobs:
   deploy:
@@ -38,7 +40,6 @@ jobs:
           {
             echo "SERVER_ID=$(value ServerId)"
             echo "OPS_BUCKET=$(value OpsBucket)"
-            echo "IMAGE_REPOSITORY=$(value ImageRepository)"
           } >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
@@ -53,9 +54,11 @@ jobs:
         run: ./gradlew bootJar --build-cache
 
       - name: 이미지 만들어 올리기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE_REPOSITORY%%/*}"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
           for service in gateway member room push location; do
             docker build --build-arg "SERVICE=$service" -t "$IMAGE_REPOSITORY:$service-$GITHUB_SHA" backend
           done
@@ -63,6 +66,15 @@ jobs:
           for service in gateway member room push location frontend; do
             docker push --quiet "$IMAGE_REPOSITORY:$service-$GITHUB_SHA"
           done
+
+      # 서버는 로그인하지 않고 받는다 (ADR 0050). 패키지가 비공개면 서버를 건드리기 전에 멈춘다
+      - name: 누구나 받을 수 있는지 확인
+        run: |
+          docker logout ghcr.io
+          docker manifest inspect "$IMAGE_REPOSITORY:frontend-$GITHUB_SHA" > /dev/null || {
+            echo "::error::https://github.com/users/klmin/packages/container/eodiya/settings 에서 Change visibility 로 공개로 바꾸고 다시 돌려 주세요"
+            exit 1
+          }
 
       - name: 배포 파일 올리기
         run: |

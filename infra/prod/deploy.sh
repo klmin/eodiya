@@ -23,9 +23,6 @@ umask 077
 mv "$ENV_FILE.new" "$ENV_FILE"
 
 echo "이미지 받기"
-# shellcheck source=/dev/null
-registry=$(. "$ENV_FILE" && echo "${IMAGE_REPOSITORY%%/*}")
-aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" 2> /dev/null
 docker compose --env-file "$ENV_FILE" pull --quiet
 
 echo "띄우기"
