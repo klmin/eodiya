@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { More } from "@/components/more";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/features/location/use-now";
 import { errorMessage } from "@/lib/api/client";
@@ -83,7 +84,7 @@ export function AppointmentCard({
           />
           <AppointmentAnswers room={room} myId={myId} appointment={data} />
           <ReminderChoice room={room} />
-          <div className="flex flex-wrap gap-2">
+          <More label="약속 바꾸기·취소">
             <Button size="sm" variant="outline" onClick={() => setEditing("all")}>
               약속 바꾸기
             </Button>
@@ -121,7 +122,7 @@ export function AppointmentCard({
             >
               약속 취소
             </Button>
-          </div>
+          </More>
         </>
       ) : data === null ? (
         <div className="flex items-center justify-between gap-4">

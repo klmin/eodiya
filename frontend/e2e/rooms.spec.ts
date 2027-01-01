@@ -50,6 +50,7 @@ test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, 
   // 이번만 건너뛰면 다음 주 것이 되고 다시 묻는다
   await expect(friendAppointment).toContainText("매주");
   friend.once("dialog", (dialog) => dialog.accept());
+  await friend.getByText("약속 바꾸기·취소").click();
   await friend.getByRole("button", { name: "이번만 건너뛰기" }).click();
   await expect(page.getByRole("list", { name: "약속에 오는 사람" })).not.toContainText("못 가요");
   friend.once("dialog", (dialog) => dialog.accept());
@@ -312,6 +313,7 @@ test("방장이 내보내면 바로 방에서 빠지고 예전 링크로 돌아�
   await expect(friend.getByRole("button", { name: /내보내기/ })).toHaveCount(0);
 
   page.once("dialog", (dialog) => dialog.accept());
+  await page.getByText("친구 관리").click();
   await page.getByRole("button", { name: "친구 내보내기" }).click();
 
   await expect(page.getByRole("list", { name: "참여자" })).not.toContainText("친구");
@@ -354,6 +356,7 @@ test("차단하면 메시지가 가려지고, 계정 화면에서 풀 수 있다
     .toEqual(["[어디야] 신고: 광고·도배"]);
 
   page.once("dialog", (dialog) => dialog.accept());
+  await page.getByText("친구 관리").click();
   await page.getByRole("button", { name: "친구 차단" }).click();
   await expect(log).toContainText("차단한 사람의 메시지예요.");
   await expect(log).not.toContainText("안녕하세요");

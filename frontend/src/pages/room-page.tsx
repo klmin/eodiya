@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { NotFoundMessage } from "@/components/not-found-message";
@@ -25,7 +25,7 @@ import { getRoom, isRoomId, type Room, roomKeys } from "@/lib/api/rooms";
 export function RoomPage() {
   const { id } = useParams();
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8 lg:max-w-5xl">
       <Link to="/" className="text-sm text-muted-foreground">
         ← 내 방
       </Link>
@@ -59,6 +59,7 @@ function RoomDetail({ id }: { id: string }) {
 // 위치와 대화가 연결 하나를 같이 쓴다
 function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
+  const chat = useRef<HTMLDivElement>(null);
   const [reported, setReported] = useState<{ memberId: string; nickname: string } | null>(null);
   // 차단이 바뀌면 이미 읽은 대화에서도 가리거나 다시 보여야 하므로 처음부터 읽는다
   const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
@@ -71,16 +72,24 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
     mine: room.participants.find((p) => p.memberId === myId)?.nickname ?? "",
   };
   return (
-    <>
-      <AppointmentCard room={room} myId={myId} live={live} />
-      <PollCard room={room} myId={myId} live={live} />
-      <LiveSection
-        room={room}
-        myId={myId}
-        live={live}
-        connected={connected}
-        renderAction={(participant) =>
-          participant.memberId !== myId && (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-6">
+        <Button
+          size="sm"
+          variant="outline"
+          className="lg:hidden"
+          onClick={() => chat.current?.scrollIntoView({ behavior: "smooth" })}
+        >
+          대화로 가기 ↓
+        </Button>
+        <AppointmentCard room={room} myId={myId} live={live} />
+        <PollCard room={room} myId={myId} live={live} />
+        <LiveSection
+          room={room}
+          myId={myId}
+          live={live}
+          connected={connected}
+          renderAction={(participant) => (
             <>
               <BlockButton {...participant} />
               <Button
@@ -98,26 +107,29 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
                 </>
               )}
             </>
-          )
-        }
-      />
-      {reported && (
-        <ReportForm
-          key={reported.memberId}
-          roomId={room.id}
-          target={{ memberId: reported.memberId }}
-          nickname={reported.nickname}
-          onClose={() => setReported(null)}
+          )}
         />
-      )}
-      <ChatSection
-        key={blockedIds.join()}
-        roomId={room.id}
-        myId={myId}
-        mentionable={mentionable}
-        nicknames={nicknames}
-        live={live}
-      />
-    </>
+        {reported && (
+          <ReportForm
+            key={reported.memberId}
+            roomId={room.id}
+            target={{ memberId: reported.memberId }}
+            nickname={reported.nickname}
+            onClose={() => setReported(null)}
+          />
+        )}
+      </div>
+      {/* 넓은 화면에서는 지도를 보면서 대화한다 */}
+      <div ref={chat} className="min-w-0 scroll-mt-4 lg:sticky lg:top-4">
+        <ChatSection
+          key={blockedIds.join()}
+          roomId={room.id}
+          myId={myId}
+          mentionable={mentionable}
+          nicknames={nicknames}
+          live={live}
+        />
+      </div>
+    </div>
   );
 }

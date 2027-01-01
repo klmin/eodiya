@@ -25,10 +25,7 @@ function Search({ roomId, name, onDestination }: Props & { name: string }) {
     mutationFn: () => searchPlaces(roomId, name),
   });
   return (
-    <section
-      aria-label="약속 장소로 정하기"
-      className="flex flex-col gap-2 rounded-lg border p-4 text-sm"
-    >
+    <section aria-label="약속 장소로 정하기" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         <p className="min-w-0 wrap-anywhere">약속 장소: {name}</p>
         <Button size="sm" variant="outline" disabled={isPending} onClick={() => mutate()}>

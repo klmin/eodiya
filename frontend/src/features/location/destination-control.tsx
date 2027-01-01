@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 import { isApp } from "@/lib/platform";
@@ -11,6 +13,8 @@ type Props = {
   error: Error | null;
   onPickingChange: (picking: boolean) => void;
   onClear: () => void;
+  /** 아직 정하지 않았을 때 보일, 정하는 다른 방법 */
+  children?: ReactNode;
 };
 
 export function DestinationControl({
@@ -20,6 +24,7 @@ export function DestinationControl({
   error,
   onPickingChange,
   onClear,
+  children,
 }: Props) {
   return (
     <section aria-label="도착 알림" className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
@@ -50,6 +55,7 @@ export function DestinationControl({
           </Button>
         )}
       </div>
+      {!chosen && !picking && children}
       <p className="text-xs text-muted-foreground">
         목적지는 나에게만 보여요. 이 기기가 도착해야 알려요.
         {!isApp() && " 화면을 켜 두어야 도착을 알 수 있어요."}

@@ -51,7 +51,7 @@ export function MessageReactions({
       <button
         type="button"
         aria-expanded={open}
-        className="px-1 underline-offset-2 hover:underline"
+        className="underline-offset-2 hover:underline"
         onClick={() => setOpen(!open)}
       >
         {open ? "반응 닫기" : "반응"}

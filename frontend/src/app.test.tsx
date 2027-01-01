@@ -480,10 +480,10 @@ describe("약속", () => {
       },
     });
     FakeSocket.last.push(LIVE);
-    const choice = await screen.findByRole("button", { name: "2시간 전" });
+    const choice = await screen.findByRole("combobox", { name: /나에게 알릴 때/ });
     expect(screen.queryByText(/위치를 공유할까요/)).toBeNull();
 
-    await userEvent.click(choice);
+    await userEvent.selectOptions(choice, "2시간 전");
     expect(await screen.findByText(/곧 약속이에요. 위치를 공유할까요/)).toBeInTheDocument();
     expect(bodies(fetchMock, "PUT")).toEqual([{ reminder: "HOURS_2" }]);
   });
