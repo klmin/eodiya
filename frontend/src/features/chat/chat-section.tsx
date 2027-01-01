@@ -25,6 +25,7 @@ import { MessageReactions } from "./message-reactions";
 import { MessageSearch } from "./message-search";
 import { MessageText } from "./message-text";
 import { NoticeBar } from "./notice-bar";
+import { PhotoAlbum } from "./photo-album";
 import { PhotoForm } from "./photo-form";
 import { readLabel } from "./read-label";
 import { sentAtLabel } from "./sent-at-label";
@@ -81,7 +82,8 @@ export function ChatSection({
     if (last) setSpot({ feed, seq: last.seq });
   }
 
-  const [searching, setSearching] = useState(false);
+  const [panel, setPanel] = useState<"search" | "photos" | null>(null);
+  const toggle = (next: "search" | "photos") => setPanel(panel === next ? null : next);
 
   // 답장을 쓰는 사이에 원래 메시지를 지우면 보통 메시지로 돌아간다.
   // 다른 자리로 가서 지금 읽어 둔 대화에 없으면, 그 뒤로 지운 것이 없을 때만 고른 때의 것을 쓴다
@@ -140,21 +142,39 @@ export function ChatSection({
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">대화</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={searching}
-          onClick={() => setSearching(!searching)}
-        >
-          {searching ? "찾기 닫기" : "대화 찾기"}
-        </Button>
+        <div className="flex">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={panel === "photos"}
+            onClick={() => toggle("photos")}
+          >
+            {panel === "photos" ? "사진 닫기" : "사진 모아 보기"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={panel === "search"}
+            onClick={() => toggle("search")}
+          >
+            {panel === "search" ? "찾기 닫기" : "대화 찾기"}
+          </Button>
+        </div>
       </div>
-      {searching && (
+      {panel === "search" && (
         <MessageSearch
           roomId={roomId}
           myId={myId}
           nicknames={nicknames}
           deletedMessageCount={deletedMessageCount}
+          onOpen={openMessage}
+        />
+      )}
+      {panel === "photos" && (
+        <PhotoAlbum
+          roomId={roomId}
+          myId={myId}
+          version={`${deletedMessageCount}-${latestMessages.findLast((m) => m.photo)?.seq}`}
           onOpen={openMessage}
         />
       )}

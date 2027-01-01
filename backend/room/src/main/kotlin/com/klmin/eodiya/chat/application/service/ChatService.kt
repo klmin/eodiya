@@ -9,6 +9,7 @@ import com.klmin.eodiya.chat.application.port.`in`.EditMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.EditMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListChatsUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.ListPhotosQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
@@ -151,10 +152,19 @@ class ChatService(
     override fun search(query: SearchMessagesQuery): MessageListResult = with(query) {
         // PostgreSQL 은 NUL 문자를 받지 못한다
         val term = text.replace("\u0000", "").trim().ifEmpty { throw DomainValidationException("찾을 말을 입력해 주세요.") }
+        listVisible(roomId, memberId, size) { blockedIds, joinedSeq, limit -> chatMessagePort.search(roomId, term, blockedIds, before, joinedSeq, limit) }
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun listPhotos(query: ListPhotosQuery): MessageListResult = with(query) {
+        listVisible(roomId, memberId, size) { blockedIds, joinedSeq, limit -> chatMessagePort.findPhotos(roomId, blockedIds, before, joinedSeq, limit) }
+    }
+
+    private fun listVisible(roomId: UUID, memberId: UUID, size: Int, find: (blockedIds: Set<UUID>, joinedSeq: Long, limit: Int) -> List<ChatMessage>): MessageListResult {
         val (joinedSeq, deletedMessageCount, reactionChangeCount) = messageSequenceUseCase.getRange(roomId, memberId)
-        val found = chatMessagePort.search(roomId, term, getBlocksUseCase.getBlockedBy(memberId), before, joinedSeq, size + 1)
+        val found = find(getBlocksUseCase.getBlockedBy(memberId), joinedSeq, size + 1)
         val page = found.take(size)
-        MessageListResult(page.sortedBy { it.seq }.shownWithReactions(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
+        return MessageListResult(page.sortedBy { it.seq }.shownWithReactions(memberId), page.lastOrNull()?.seq?.takeIf { found.size > size }, deletedMessageCount, reactionChangeCount)
     }
 
     // 방과 메시지를 한 시점에서 읽어, 안 읽은 수와 마지막 메시지가 어긋나지 않게 한다

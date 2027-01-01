@@ -968,6 +968,38 @@ describe("대화", () => {
     sentAt: "2026-12-30T00:00:00Z",
   });
 
+  it("사진만 모아 보고, 누르면 대화의 그 자리로 간다", async () => {
+    const photo = (seq: number) => ({ ...message(seq, FRIEND, "📷 사진"), photo: true });
+    const pages = [
+      { messages: [photo(3)], nextCursor: 3 },
+      { messages: [photo(1)], nextCursor: null },
+    ];
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({
+          messages: [photo(1), message(2, FRIEND, "글"), photo(3)],
+          nextCursor: null,
+        }),
+      [`GET /api/rooms/${ROOM_ID}/photos`]: () => Response.json(pages.shift()),
+      [`GET /api/rooms/${ROOM_ID}/photos?before=3`]: () => Response.json(pages.shift()),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    await userEvent.click(await screen.findByRole("button", { name: "사진 모아 보기" }));
+
+    const album = await screen.findByRole("list", { name: "모은 사진" });
+    expect(within(album).getAllByRole("img")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    await vi.waitFor(() => expect(within(album).getAllByRole("img")).toHaveLength(2));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
+      `/api/rooms/${ROOM_ID}/photos?before=3`,
+    );
+
+    await userEvent.click(within(album).getAllByRole("button")[1]!);
+    expect(within(screen.getByRole("log")).getAllByRole("listitem")[0]).toHaveFocus();
+  });
+
   it("새 메시지 신호가 오면 이어 읽어 보여 준다", async () => {
     stubApi({
       ...loggedIn,

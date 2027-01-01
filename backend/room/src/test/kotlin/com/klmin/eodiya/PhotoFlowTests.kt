@@ -4,6 +4,8 @@ import com.klmin.eodiya.block.application.port.`in`.ManageBlocksUseCase
 import com.klmin.eodiya.block.domain.Block
 import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.DiscardPhotosUseCase
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
+import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
 import com.klmin.eodiya.chat.application.port.out.PhotoStorePort
 import com.klmin.eodiya.chat.application.port.out.PhotoTrashPort
 import com.klmin.eodiya.chat.domain.Photo
@@ -71,6 +73,9 @@ class PhotoFlowTests {
     private lateinit var manageBlocksUseCase: ManageBlocksUseCase
 
     @Autowired
+    private lateinit var sendMessageUseCase: SendMessageUseCase
+
+    @Autowired
     private lateinit var deleteMessageUseCase: DeleteMessageUseCase
 
     @Autowired
@@ -121,6 +126,32 @@ class PhotoFlowTests {
 
         leaveRoomUseCase.leave(room.id, friend)
         assertThat(view(friend, 1).status).isEqualTo(404)
+    }
+
+    @Test
+    fun gathersOnlyThePhotosOneCanSee() {
+        send(owner)
+        val newcomer = testMembers.signUp()
+        joinRoomUseCase.join(room.inviteCode.value, newcomer)
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "글"))
+        send(friend)
+        send(owner)
+        assertThat(photos(owner)).containsExactly(1, 3, 4)
+        assertThat(photos(newcomer)).containsExactly(3, 4)
+        assertThat(photos(owner, before = 4)).containsExactly(1, 3)
+
+        deleteMessageUseCase.delete(room.id, 4, owner)
+        manageBlocksUseCase.block(Block(owner, friend))
+        assertThat(photos(owner)).containsExactly(1)
+        assertThat(list(testMembers.signUp()).status).isEqualTo(404)
+    }
+
+    @Test
+    fun gathersPhotosPageByPage() {
+        repeat(13) { send(owner) }
+        val first = jsonMapper.readTree(list(owner).contentAsByteArray)
+        assertThat(first["messages"].size() to first["nextCursor"].asLong()).isEqualTo(12 to 2L)
+        assertThat(photos(owner, before = 2)).containsExactly(1)
     }
 
     @Test
@@ -203,6 +234,13 @@ class PhotoFlowTests {
         contentType = type
         content = file
     }.andReturn().response
+
+    private fun list(member: UUID, before: Long? = null): MockHttpServletResponse = mockMvc.get("/api/rooms/${room.id}/photos") {
+        before?.let { param("before", "$it") }
+        with(login(member))
+    }.andReturn().response
+
+    private fun photos(member: UUID, before: Long? = null): List<Long> = jsonMapper.readTree(list(member, before).contentAsByteArray)["messages"].toList().map { it["seq"].asLong() }
 
     // <img> 가 보내는 Accept
     private fun view(member: UUID, seq: Long): MockHttpServletResponse = mockMvc.get("/api/rooms/${room.id}/messages/$seq/photo") {

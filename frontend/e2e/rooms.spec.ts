@@ -245,6 +245,10 @@ test("새로고침 없이 대화하고, 들어오기 전 대화는 보이지 않
   await expect
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
+  await friend.getByRole("button", { name: "사진 모아 보기" }).click();
+  await expect(
+    friend.getByRole("list", { name: "모은 사진" }).getByRole("img", { name: /^방장 사진/ }),
+  ).toBeVisible();
 
   await friend.getByRole("link", { name: "← 내 방" }).click();
   await expect(friend.getByRole("link", { name: "가족" })).toBeVisible();
