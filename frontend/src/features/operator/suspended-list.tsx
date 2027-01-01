@@ -40,7 +40,7 @@ export function SuspendedList() {
               done="풀었어요."
               action={async () => {
                 const state = await submitSuspension(memberId, false);
-                await queryClient.invalidateQueries({ queryKey: operatorKeys.suspended });
+                await queryClient.invalidateQueries({ queryKey: operatorKeys.members });
                 return state;
               }}
             />

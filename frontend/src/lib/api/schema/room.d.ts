@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/chat-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/messages": {
         parameters: {
             query?: never;
@@ -893,6 +909,26 @@ export interface components {
             /** Format: date-time */
             sentAt: string;
             photo: boolean;
+        };
+        ChatStatsResponse: {
+            /** @description 최근 날부터 */
+            days: components["schemas"]["DailyChatResponse"][];
+        };
+        DailyChatResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            messages: number;
+            /**
+             * Format: int32
+             * @description 메시지를 보낸 사람의 수
+             */
+            senders: number;
+            /**
+             * Format: int32
+             * @description 메시지가 오간 방의 수
+             */
+            rooms: number;
         };
         ReadReceiptsResponse: {
             enabled: boolean;
@@ -1911,6 +1947,26 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": string;
+                };
+            };
+        };
+    };
+    count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStatsResponse"];
                 };
             };
         };

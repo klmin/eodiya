@@ -382,6 +382,7 @@ test("차단하면 메시지가 가려지고, 계정 화면에서 풀 수 있다
   await expect(report).toContainText("안녕하세요");
   await report.getByRole("button", { name: "처리 끝" }).click();
   await expect(operator.getByText("처리할 신고가 없어요.")).toBeVisible();
+  await expect(operator.getByRole("table", { name: "최근 2주" }).getByRole("row")).toHaveCount(15);
   await friend.goto("/operator");
   await expect(friend.getByText("페이지를 찾을 수 없습니다")).toBeVisible();
   await friend.goBack();

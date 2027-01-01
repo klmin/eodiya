@@ -167,6 +167,24 @@
         }
       }
     },
+    "/api/operator/member-stats" : {
+      "get" : {
+        "tags" : [ "operator-member-controller" ],
+        "operationId" : "count",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me" : {
       "get" : {
         "tags" : [ "account-controller" ],
@@ -302,6 +320,41 @@
           }
         },
         "required" : [ "memberId", "nickname", "suspendedAt" ]
+      },
+      "DailyJoinedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "count", "date" ]
+      },
+      "MemberStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "suspended" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "joined" : {
+            "type" : "array",
+            "description" : "최근 날부터",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyJoinedResponse"
+            }
+          }
+        },
+        "required" : [ "joined", "members", "suspended" ]
       },
       "AccountRecordResponse" : {
         "type" : "object",

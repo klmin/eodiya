@@ -1291,6 +1291,24 @@
         }
       }
     },
+    "/api/operator/chat-stats" : {
+      "get" : {
+        "tags" : [ "operator-chat-controller" ],
+        "operationId" : "count",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChatStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/messages" : {
       "get" : {
         "tags" : [ "sent-messages-controller" ],
@@ -2181,6 +2199,43 @@
           }
         },
         "required" : [ "photo", "sentAt", "text" ]
+      },
+      "ChatStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "description" : "최근 날부터",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyChatResponse"
+            }
+          }
+        },
+        "required" : [ "days" ]
+      },
+      "DailyChatResponse" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "messages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "senders" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "메시지를 보낸 사람의 수"
+          },
+          "rooms" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "메시지가 오간 방의 수"
+          }
+        },
+        "required" : [ "date", "messages", "rooms", "senders" ]
       },
       "ReadReceiptsResponse" : {
         "type" : "object",
