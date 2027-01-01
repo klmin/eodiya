@@ -4,9 +4,9 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 
 | 파일 | 하는 일 |
 |---|---|
-| `stack.yaml` | 서버, 고정 IP, S3, ECR, 신고 메일(SES), GitHub Actions 가 맡을 역할 (CloudFormation) |
+| `stack.yaml` | 서버, 고정 IP, S3, ECR, 신고 메일(SES), 장애 알림(CloudWatch, SNS), GitHub Actions 가 맡을 역할 (CloudFormation) |
 | `setup.sh` | 위의 것을 만들고 비밀값을 만들어 SSM Parameter Store 에 넣는다 |
-| `../prod/` | 서버에서 도는 compose, Caddy, 배포와 백업 스크립트 |
+| `../prod/` | 서버에서 도는 compose, Caddy, 배포·백업·상태 알림 스크립트 |
 | `../../.github/workflows/deploy.yml` | 이미지를 만들어 서버에 배포한다. 사람이 누를 때만 돈다 |
 
 ## 처음 한 번
@@ -47,6 +47,17 @@ read -rsp '카카오 REST API 키: ' key && aws ssm put-parameter --region ap-no
 ```
 
 `POSTGRES_PASSWORD` 는 이것만으로 바뀌지 않는다. 데이터베이스 안의 비밀번호를 먼저 바꿔야 한다.
+
+## 장애 알림
+
+서버가 1분마다 상태를 CloudWatch 에 보내고, 나쁘거나 소식이 끊기면 `help@klmin.dev` 로 메일이 온다 ([ADR 0034](../../docs/adr/0034-alarm.md)). 나아지면 한 번 더 온다. `setup.sh` 를 돌린 뒤 AWS 가 보낸 "Subscription Confirmation" 메일의 링크를 눌러야 시작된다. 사흘이 지나면 SNS 콘솔에서 다시 보낸다.
+
+| 메일의 이름 | 뜻 | 볼 곳 |
+|---|---|---|
+| `eodiya-site-down` | 5분 동안 사이트가 답하지 않거나 서버가 멈췄다 | EC2 콘솔에서 서버가 켜져 있는지, 아래의 "서버 보기" |
+| `eodiya-service-unhealthy` | 컨테이너 하나 이상이 5분 동안 정상이 아니다 | `docker compose ps` 와 그 서비스의 로그 |
+| `eodiya-disk-almost-full` | 디스크를 85% 넘게 썼다 | `df -h`, `sudo docker system df` |
+| `eodiya-backup-late` | 26시간 넘게 백업이 되지 않았다 | `sudo journalctl -u eodiya-backup` |
 
 ## 신고 받기
 
