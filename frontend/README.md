@@ -137,3 +137,11 @@ docker run -p 3000:3000 -e BACKEND_URL=http://<gateway>:8080 frontend
 - 파일이 없는 경로는 `index.html`을 돌려준다(SPA). 그래서 없는 화면 경로도 HTTP 200이고, "찾을 수 없음"은 화면이 보여 준다. `/assets/`의 없는 파일은 404
 - `/assets/`(파일 이름에 해시)는 오래 캐시하고 `index.html`은 매번 확인한다
 - 다른 정적 호스팅(CDN, S3 등)에 올릴 때도 `dist/`를 올리고, `/api`를 백엔드로 넘기는 규칙과 없는 경로를 `index.html`로 돌려주는 규칙을 같이 설정한다
+
+## 소개 페이지와 검색
+
+소개는 `about.html` 이고 주소는 `/about` 이다. 이유는 [ADR 0049](../docs/adr/0049-about-page.md).
+
+- 소유확인: 네이버 서치어드바이저와 구글 서치콘솔에서 HTML 파일을 받아 이름 그대로 `public/` 에 넣고 배포한다. 비밀값이 아니다. 그다음 `https://주소/sitemap.xml` 을 제출한다
+- 광고를 누르면 갈 주소는 `https://주소/about` 으로 적는다
+- 측정 태그는 `about.html` 에만 넣는다. `index.html` 에 넣으면 방 번호와 초대 코드가 든 주소가 밖으로 나간다

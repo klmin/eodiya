@@ -20,6 +20,12 @@ map "$explicit_port $original_proto" $original_port {
     " https"                       443;
 }
 
+# 검색에는 소개 페이지만 나오게 한다. 앱의 주소에는 방 번호와 초대 코드가 있다 (ADR 0049)
+map $uri $robots_tag {
+    default     "";
+    /index.html "noindex";
+}
+
 server {
     listen 3000;
     server_name _;
@@ -29,6 +35,8 @@ server {
 
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # 비어 있으면 붙지 않는다
+    add_header X-Robots-Tag $robots_tag always;
 
     # 백엔드 주소를 시작할 때 한 번이 아니라 요청 때 조회한다. 그래야 백엔드가 아직 없어도 nginx 가 뜨고,
     # 백엔드가 재시작해서 IP 가 바뀌어도 따라간다. NGINX_LOCAL_RESOLVERS 는 이미지가 /etc/resolv.conf 에서 채운다.
@@ -68,6 +76,21 @@ server {
     location /assets/ {
         expires max;
         try_files $uri =404;
+    }
+
+    location = /about {
+        expires -1;
+        try_files /about.html =404;
+    }
+
+    # 주소가 배포마다 달라 여기서 만든다
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /api/\n\nSitemap: $original_proto://$http_host/sitemap.xml\n";
+    }
+    location = /sitemap.xml {
+        default_type application/xml;
+        return 200 '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>$original_proto://$http_host/about</loc></url></urlset>\n';
     }
 
     # SPA: 파일이 없는 경로(/rooms/<id> 등)는 모두 index.html 을 돌려주고 화면은 React Router 가 고른다.

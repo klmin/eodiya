@@ -86,6 +86,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - 방 목록의 마지막 메시지도 대화와 같은 규칙으로 가린다. chat 이 `ChatService.shownTo` 로 만들고 room 은 메시지 내용을 모른다 (ADR 0027)
 - 부른 사람(`@닉네임`)은 저장할 때 서버가 글에서 찾는다. 방 알림을 끈 사람에게도 가고, 보낸 사람을 차단한 사람에게는 가지 않는다. 가지 않는 것을 보낸 사람에게 알리지 않는다 (ADR 0028)
 - 신고에는 신고한 때의 글과 사진을 서버가 읽어 담는다. 볼 수 있는 메시지만 신고할 수 있고, 운영자가 처리를 마치거나 메일로 보낸 지 30일이 지나면 지운다. 상대에게 알리지 않는다 (ADR 0032, 0047)
+- 밖의 스크립트(광고 측정, 분석)를 앱(`index.html`)에 넣지 않는다. 넣는다면 `about.html` 에만 (ADR 0049)
 - `/api/operator` 아래는 운영자만 부른다. 운영자는 `OPERATOR_ACCOUNTS` 로만 정한다. 신고된 것 말고 대화나 위치를 보는 API 를 만들지 않는다 (ADR 0047)
 - 메시지 내용을 로그·예외 메시지·WebSocket 신호에 싣지 않는다. 푸시 알림에는 받는 브라우저만 풀 수 있게 암호화해서 싣는다
 - 안 읽은 수는 메시지를 세지 않고 `last_message_seq - greatest(joined_seq, read_seq)` 로 구한다

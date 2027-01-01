@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: { tsconfigPaths: true },
     worker: { format: "es" },
+    // 소개 페이지는 자바스크립트가 없는 따로 떨어진 문서다 (ADR 0049)
+    build: { rolldownOptions: { input: ["index.html", "about.html"] } },
     server: { port: 3000, strictPort: true, proxy },
     preview: { port: 3000, strictPort: true, proxy },
     test: {

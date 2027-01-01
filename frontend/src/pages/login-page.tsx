@@ -22,7 +22,10 @@ export function LoginPage() {
         </CardContent>
       </Card>
       <p className="text-center text-sm text-muted-foreground">
-        처음이어도 여기서 가입할 수 있어요.
+        처음이어도 여기서 가입할 수 있어요.{" "}
+        <a className="underline" href="/about">
+          어떤 서비스인가요?
+        </a>
       </p>
       <TermsLinks />
     </main>
