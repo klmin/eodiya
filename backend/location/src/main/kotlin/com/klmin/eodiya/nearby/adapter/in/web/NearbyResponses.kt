@@ -35,13 +35,17 @@ data class WeatherResponse(
     }
 }
 
+data class PlaceListResponse(
+    @field:ArraySchema(arraySchema = Schema(description = "지금 찾을 수 없으면 없다. 맞는 곳이 없으면 빈 목록")) val places: List<PlaceResponse>?,
+)
+
 data class PlaceResponse(
     @field:Schema(requiredMode = REQUIRED) val name: String,
     @field:Schema(requiredMode = REQUIRED) val category: String,
     @field:Schema(requiredMode = REQUIRED) val address: String,
     @field:Schema(requiredMode = REQUIRED) val latitude: Double,
     @field:Schema(requiredMode = REQUIRED) val longitude: Double,
-    @field:Schema(requiredMode = REQUIRED, description = "미터") val distance: Int,
+    @field:Schema(description = "가운데 지점에서의 미터. 이름으로 찾았으면 없다") val distance: Int?,
     @field:Schema(requiredMode = REQUIRED) val url: String,
 ) {
     companion object {

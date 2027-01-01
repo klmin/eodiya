@@ -116,7 +116,7 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `MEMBER_URL` | http://localhost:8090 | - | **필수** | 신원의 공개키를 받는 곳 |
 | `ROOM_URL` | http://localhost:8120 | - | **필수** | 방에 누가 있는지 묻고 도착을 알리는 곳 |
 | `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | member, room 과 같은 값 |
-| `KAKAO_REST_API_KEY` | (없음) | 장소를 볼 때 | 권장 (비밀) | 중간 지점 주변의 맛집·카페·지하철역(카카오 로컬 API). 없으면 날씨만 나온다 |
+| `KAKAO_REST_API_KEY` | (없음) | 장소를 볼 때 | 권장 (비밀) | 중간 지점 주변의 맛집·카페·지하철역과 약속 장소 찾기(카카오 로컬 API). 없으면 날씨만 나온다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | member 와 같다 |
 | `SERVER_PORT` | 8110 | - | 선택 | API 와 WebSocket 포트. gateway 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8111 | - | 선택 | Actuator. 외부에 열지 않는다 |

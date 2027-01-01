@@ -53,6 +53,25 @@ class NearbyAdaptersTest {
     }
 
     @Test
+    fun searchesKakaoPlacesByName() {
+        server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/local/search/keyword.json")))
+            .andExpect(header("Authorization", "KakaoAK key"))
+            .andExpect(queryParam("query", "%EA%B0%95%EB%82%A8%26x%3D1"))
+            .andRespond(
+                withSuccess(
+                    """
+                    {"documents":[{"id":"7","place_name":"강남역 2호선","category_name":"교통,수송 > 지하철,전철 > 수도권2호선",
+                    "address_name":"서울 강남구 역삼동 858","road_address_name":"","x":"127.028","y":"37.498","distance":""}]}
+                    """,
+                    MediaType.APPLICATION_JSON,
+                ),
+            )
+
+        assertThat(KakaoPlaceAdapter(builder.build(), "key").search("강남&x=1"))
+            .containsExactly(Place("강남역 2호선", "수도권2호선", "서울 강남구 역삼동 858", Point(37.498, 127.028), null, "https://place.map.kakao.com/7"))
+    }
+
+    @Test
     fun readsWeatherForARoughArea() {
         server.expect(requestTo(startsWith("https://api.open-meteo.com/v1/forecast")))
             .andExpect(queryParam("latitude", "37.5"))

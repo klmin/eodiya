@@ -5,9 +5,13 @@ import com.klmin.eodiya.nearby.domain.PlaceCategory
 import com.klmin.eodiya.nearby.domain.Point
 import com.klmin.eodiya.nearby.domain.Weather
 
-fun interface FindPlacesPort {
-    /** 가까운 순서. 지금 찾을 수 없으면 null. */
+/** 지금 찾을 수 없으면 null. */
+interface FindPlacesPort {
+    /** 가까운 순서. */
     fun find(center: Point, category: PlaceCategory): List<Place>?
+
+    /** 이름으로 찾는다. 잘 맞는 순서로 몇 곳만. */
+    fun search(name: String): List<Place>?
 }
 
 interface GetWeatherPort {

@@ -3,6 +3,9 @@ package com.klmin.eodiya.nearby.adapter.out.http
 import com.klmin.eodiya.common.config.externalRestClient
 import com.klmin.eodiya.nearby.application.port.out.FindPlacesPort
 import com.klmin.eodiya.nearby.application.port.out.GetWeatherPort
+import com.klmin.eodiya.nearby.domain.Place
+import com.klmin.eodiya.nearby.domain.PlaceCategory
+import com.klmin.eodiya.nearby.domain.Point
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -14,13 +17,19 @@ import java.time.Duration
 internal class NearbyConfig {
 
     @Bean
-    fun findPlacesPort(@Value("\${eodiya.nearby.kakao-rest-api-key}") apiKey: String): FindPlacesPort = if (apiKey.isBlank()) FindPlacesPort { _, _ -> null } else KakaoPlaceAdapter(restClient(), apiKey.trim())
+    fun findPlacesPort(@Value("\${eodiya.nearby.kakao-rest-api-key}") apiKey: String): FindPlacesPort = if (apiKey.isBlank()) NoPlaces else KakaoPlaceAdapter(restClient(), apiKey.trim())
 
     @Bean
     fun getWeatherPort(): GetWeatherPort = OpenMeteoWeatherAdapter(restClient())
 
     // 둘을 차례로 불러도 화면이 기다리는 10초 안에 끝나야 한다
     private fun restClient() = externalRestClient(connectTimeout = Duration.ofSeconds(1), readTimeout = Duration.ofSeconds(3)).build()
+}
+
+/** 키가 없을 때. */
+private object NoPlaces : FindPlacesPort {
+    override fun find(center: Point, category: PlaceCategory): List<Place>? = null
+    override fun search(name: String): List<Place>? = null
 }
 
 private val log = LoggerFactory.getLogger(NearbyConfig::class.java)

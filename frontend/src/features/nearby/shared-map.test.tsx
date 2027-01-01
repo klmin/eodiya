@@ -5,13 +5,18 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { type Destination, getMySharings, saveDestination } from "@/lib/api/live";
 import { sendMessage } from "@/lib/api/messages";
-import { getNearby, type Nearby } from "@/lib/api/nearby";
+import { getNearby, type Nearby, searchPlaces } from "@/lib/api/nearby";
+import { getAppointment } from "@/lib/api/rooms";
 import { renderWithQuery } from "@/test/render";
 
 import { SharedMap } from "./shared-map";
 
 vi.mock("@/lib/api/messages", () => ({ sendMessage: vi.fn() }));
-vi.mock("@/lib/api/nearby", () => ({ getNearby: vi.fn() }));
+vi.mock("@/lib/api/nearby", () => ({ getNearby: vi.fn(), searchPlaces: vi.fn() }));
+vi.mock("@/lib/api/rooms", () => ({
+  getAppointment: vi.fn(),
+  roomKeys: { appointment: (id: string) => ["appointment", id] },
+}));
 vi.mock("@/features/location/room-map", () => ({
   default: ({ people, onPick }: { people: { name: string }[]; onPick?: (p: object) => void }) => (
     <>
@@ -54,6 +59,8 @@ const NEARBY: Nearby = {
 let destination: Destination | null;
 beforeEach(() => {
   destination = null;
+  vi.mocked(getAppointment).mockReset().mockResolvedValue(null);
+  vi.mocked(searchPlaces).mockReset();
   send.mockReset().mockResolvedValue({} as Awaited<ReturnType<typeof sendMessage>>);
   get.mockReset().mockResolvedValue(NEARBY);
   vi.mocked(getMySharings).mockImplementation(() =>
@@ -143,6 +150,29 @@ it("지도나 장소에서 목적지를 정하고 지운다", async () => {
   await userEvent.click(screen.getByRole("button", { name: "중간 지점 찾기" }));
   await userEvent.click(await screen.findByRole("button", { name: "목적지로" }));
   expect(save).toHaveBeenLastCalledWith("room", { latitude: 37.4992, longitude: 127.0321 });
+});
+
+it("약속 장소를 눌러 찾고, 고른 곳을 목적지로 정한다", async () => {
+  vi.mocked(getAppointment).mockResolvedValue({
+    place: "강남역",
+    startsAt: "2027-01-02T10:00:00Z",
+    answers: [],
+  });
+  vi.mocked(searchPlaces).mockResolvedValueOnce([]).mockResolvedValueOnce(NEARBY.places!);
+  renderWithQuery(<SharedMap roomId="room" myId="a" people={[me]} />);
+
+  const search = await screen.findByRole("button", { name: "목적지로 찾기" });
+  // 장소 이름이 밖으로 가므로 누를 때만 찾는다
+  expect(searchPlaces).not.toHaveBeenCalled();
+  await userEvent.click(search);
+  expect(await screen.findByText(/이름이 맞는 곳을 찾지 못했어요/)).toBeInTheDocument();
+
+  await userEvent.click(search);
+  await userEvent.click(await screen.findByRole("button", { name: "국밥, 강남 목적지로" }));
+  expect(searchPlaces).toHaveBeenLastCalledWith("room", "강남역");
+  expect(save).toHaveBeenLastCalledWith("room", { latitude: 37.4992, longitude: 127.0321 });
+  expect(await screen.findByText("지도: 나,🏁 목적지")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "목적지로 찾기" })).toBeNull();
 });
 
 it("남은 시간은 내 화면에만 보이고, 누를 때만 도착할 시각을 방에 알린다", async () => {

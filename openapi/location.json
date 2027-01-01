@@ -132,6 +132,43 @@
         }
       }
     },
+    "/api/rooms/{roomId}/places/search" : {
+      "post" : {
+        "tags" : [ "place-search-controller" ],
+        "operationId" : "search",
+        "parameters" : [ {
+          "name" : "roomId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SearchPlacesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaceListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{roomId}/nearby" : {
       "get" : {
         "tags" : [ "nearby-controller" ],
@@ -295,6 +332,60 @@
         },
         "required" : [ "accuracy", "latitude", "longitude" ]
       },
+      "SearchPlacesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "PlaceListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "places" : {
+            "type" : "array",
+            "description" : "지금 찾을 수 없으면 없다. 맞는 곳이 없으면 빈 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaceResponse"
+            }
+          }
+        }
+      },
+      "PlaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "distance" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "가운데 지점에서의 미터. 이름으로 찾았으면 없다"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "category", "latitude", "longitude", "name", "url" ]
+      },
       "NearbyResponse" : {
         "type" : "object",
         "properties" : {
@@ -324,37 +415,6 @@
           }
         },
         "required" : [ "latitude", "longitude", "peopleCount" ]
-      },
-      "PlaceResponse" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "category" : {
-            "type" : "string"
-          },
-          "address" : {
-            "type" : "string"
-          },
-          "latitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "longitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "distance" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "미터"
-          },
-          "url" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "address", "category", "distance", "latitude", "longitude", "name", "url" ]
       },
       "WeatherResponse" : {
         "type" : "object",
