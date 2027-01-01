@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import { login, signUp } from "./sign-up";
@@ -15,6 +17,11 @@ test("닉네임을 바꾸고, 탈퇴하면 같은 계정으로 와도 새 회원
   await page.getByRole("button", { name: "로그아웃" }).click();
   await login(page, account, "민");
   await page.getByRole("link", { name: "새 이름" }).click();
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "내 정보 내려받기" }).click();
+  const file = await readFile(await (await downloading).path(), "utf8");
+  expect(JSON.parse(file)["계정"]["닉네임"]).toBe("새 이름");
 
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "탈퇴하기" }).click();

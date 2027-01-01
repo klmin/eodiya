@@ -1,7 +1,10 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.chat.application.MessageNotFoundException
+import com.klmin.eodiya.chat.application.port.`in`.DeleteMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.ListSentMessagesQuery
+import com.klmin.eodiya.chat.application.port.`in`.ListSentMessagesUseCase
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
@@ -78,6 +81,12 @@ class ChatFlowTests {
     private lateinit var sendMessageUseCase: SendMessageUseCase
 
     @Autowired
+    private lateinit var deleteMessageUseCase: DeleteMessageUseCase
+
+    @Autowired
+    private lateinit var listSentMessagesUseCase: ListSentMessagesUseCase
+
+    @Autowired
     private lateinit var getPresenceUseCase: GetPresenceUseCase
 
     @Autowired
@@ -97,6 +106,27 @@ class ChatFlowTests {
         assertThat(get(room.id, outsider, "")).isEqualTo(404)
         assertThat(post(room.id, outsider, """{"text":"안녕"}""")).isEqualTo(404)
         assertThat(getPresenceUseCase.getPresence(room.id).latestMessageSeq).isZero()
+    }
+
+    @Test
+    fun listsWhatISentEvenInRoomsILeft() {
+        val (owner, friend) = List(2) { member() }
+        val rooms = List(2) { room(owner).also { joinRoomUseCase.join(it.inviteCode.value, friend) } }
+        rooms.forEach { send(it, friend, "내 글") }
+        send(rooms[0], owner, "남의 글")
+        deleteMessageUseCase.delete(rooms[1].id, 1, friend)
+        send(rooms[1], friend, "또 내 글")
+        leaveRoomUseCase.leave(rooms[0].id, friend)
+
+        val (messages, next) = listSentMessagesUseCase.listSent(ListSentMessagesQuery(friend, null))
+        assertThat(messages.map { it.roomId to it.text }).containsExactly(rooms[0].id to "내 글", rooms[1].id to "또 내 글")
+        assertThat(next).isNull()
+        val first = listSentMessagesUseCase.listSent(ListSentMessagesQuery(friend, null, size = 1))
+        assertThat(first.nextCursor).isEqualTo(messages[0].id)
+        assertThat(listSentMessagesUseCase.listSent(ListSentMessagesQuery(friend, first.nextCursor, size = 1))).satisfies({
+            assertThat(it.messages.single().id).isEqualTo(messages[1].id)
+            assertThat(it.nextCursor).isNull()
+        })
     }
 
     @Test

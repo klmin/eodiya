@@ -30,4 +30,7 @@ interface ChatMessagePort {
 
     /** 오래된 것부터 */
     fun findAfter(roomId: UUID, after: Long, limit: Int): List<ChatMessage>
+
+    /** 보낸 사람이 지우지 않은 것을 방과 상관없이, after 뒤의 것부터 보낸 순서대로. */
+    fun findSent(senderId: UUID, after: UUID?, limit: Int): List<ChatMessage>
 }

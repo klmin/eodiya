@@ -117,7 +117,7 @@ class GatewayTests {
         val paths = mapOf(
             "location" to listOf("/api/rooms/1/live", "/api/rooms/1/sharing", "/api/rooms/1/sharing/destination", "/api/rooms/1/nearby", "/api/rooms/1/places/search", "/api/me/sharings", "/api/me/location"),
             "push" to listOf("/api/push/echo"),
-            "room" to listOf("/api/rooms", "/api/rooms/1", "/api/rooms/1/messages", "/api/rooms/1/participants/me", "/api/invitations/code/participants", "/api/me/blocks", "/api/me/blocks/1", "/api/me/read-receipts"),
+            "room" to listOf("/api/rooms", "/api/rooms/1", "/api/rooms/1/messages", "/api/rooms/1/participants/me", "/api/invitations/code/participants", "/api/me/blocks", "/api/me/blocks/1", "/api/me/read-receipts", "/api/me/messages"),
         )
 
         paths.forEach { (service, uris) ->

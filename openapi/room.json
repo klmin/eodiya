@@ -1236,6 +1236,33 @@
         }
       }
     },
+    "/api/me/messages" : {
+      "get" : {
+        "tags" : [ "sent-messages-controller" ],
+        "operationId" : "listSent",
+        "parameters" : [ {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SentMessageListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/blocks" : {
       "get" : {
         "tags" : [ "block-controller" ],
@@ -2001,6 +2028,43 @@
           }
         },
         "required" : [ "enabled" ]
+      },
+      "SentMessageListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SentMessageResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "messages" ]
+      },
+      "SentMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "roomId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "photo" : {
+            "type" : "boolean",
+            "description" : "사진을 보낸 메시지"
+          },
+          "sentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "photo", "roomId", "sentAt", "text" ]
       },
       "BlockedListResponse" : {
         "type" : "object",

@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["record"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/other-sessions": {
         parameters: {
             query?: never;
@@ -119,6 +135,18 @@ export interface components {
         };
         NextPageResponse: {
             url: string;
+        };
+        AccountRecordResponse: {
+            /** @description 로그인 서버의 계정 번호 */
+            account: string;
+            /** Format: date-time */
+            joinedAt: string;
+            agreements: components["schemas"]["TermsAgreementResponse"][];
+        };
+        TermsAgreementResponse: {
+            version: string;
+            /** Format: date-time */
+            agreedAt: string;
         };
     };
     responses: never;
@@ -249,6 +277,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRecordResponse"];
                 };
             };
         };

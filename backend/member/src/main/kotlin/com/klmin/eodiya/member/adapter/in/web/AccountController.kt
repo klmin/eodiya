@@ -38,6 +38,10 @@ class AccountController(
     @GetMapping
     fun me(@CurrentMemberId memberId: UUID): MemberResponse = getMembersUseCase.getMember(memberId).toResponse()
 
+    /** 가입하고 동의한 기록. 내 정보를 내려받을 때 쓴다. */
+    @GetMapping("/record")
+    fun record(@CurrentMemberId memberId: UUID): AccountRecordResponse = AccountRecordResponse.from(getMembersUseCase.getMember(memberId), agreeToTermsUseCase.getAgreements(memberId))
+
     @RateLimited("rename", limit = 20, periodSeconds = 3600)
     @PutMapping("/nickname")
     fun rename(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: RenameRequest): MemberResponse = manageAccountUseCase.rename(memberId, request.nickname!!).toResponse()
