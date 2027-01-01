@@ -14,7 +14,7 @@ AI 코딩 도구(Claude, Codex 등)가 이 저장소에서 작업·리뷰할 때
 - `backend/` - Spring Boot 4.2, Kotlin 2.4 (JDK 25), Gradle(Kotlin DSL). 서비스마다 폴더가 하나이고 공통 빌드 규칙은 `buildSrc/` ([README](backend/README.md))
   - `gateway/` - 밖에서 들어온 `/api` 를 서비스로 나눠 보낸다. 업무 규칙과 데이터를 두지 않는다
   - `common/` - API 서비스들이 같이 쓰는 기술 코드(오류 응답, 공통 Bean)와 테스트 규칙. 업무 규칙을 두지 않는다
-  - `member/` - 가입, 로그인 세션, 계정. 신원을 내주고 회원 이벤트를 보낸다. PostgreSQL(`member`), Redis(0번)
+  - `member/` - 가입, 로그인 세션, 계정. 약관 동의를 확인해 신원을 내주고 회원 이벤트를 보낸다. PostgreSQL(`member`), Redis(0번)
   - `room/` - 방, 초대, 대화, 차단. 회원의 이름은 사본(`members`)만 두고 이벤트로 맞춘다. PostgreSQL(`room`), jOOQ, Redis(2번, 횟수 제한)
   - `push/` - 기기의 알림 구독과 보내기. 자기 데이터베이스(`push`)를 쓴다
   - `location/` - 위치 공유, 실시간 연결, 도착, 중간 지점과 주변. 표가 없고 Redis(1번)만 쓴다

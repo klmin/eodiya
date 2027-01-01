@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoginButton } from "@/features/auth/login-button";
 import { recallNext, safeNextPath } from "@/features/auth/next-path";
+import { TermsLinks } from "@/features/terms/terms-links";
 
 // 가입, 비밀번호 찾기, 소셜 로그인은 모두 로그인 서버의 화면에 있다 (ADR 0022)
 export function LoginPage() {
@@ -23,6 +24,7 @@ export function LoginPage() {
       <p className="text-center text-sm text-muted-foreground">
         처음이어도 여기서 가입할 수 있어요.
       </p>
+      <TermsLinks />
     </main>
   );
 }

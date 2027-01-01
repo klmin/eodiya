@@ -2,6 +2,7 @@ package com.klmin.eodiya
 
 import com.klmin.eodiya.common.security.Identity
 import com.klmin.eodiya.common.security.SsoClient
+import com.klmin.eodiya.member.domain.Terms
 import com.klmin.eodiya.testing.EventExamples
 import com.klmin.eodiya.testing.WalEvents
 import jakarta.servlet.http.Cookie
@@ -14,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
@@ -92,6 +94,28 @@ class IdentityTests {
             cookie(session)
             with(csrf())
         }.andExpect { status { isOk() } }
+    }
+
+    // 방, 대화, 위치는 모두 이 신원으로만 쓸 수 있어 여기서 막으면 다 막힌다
+    @Test
+    fun givesNoIdentityUntilTheMemberAgreesToTheTerms() {
+        val session = login()
+        fun expectAgreed(agreed: Boolean) {
+            mockMvc.get("/api/me") { cookie(session) }.andExpect { jsonPath("$.agreedToTerms") { value(agreed) } }
+            mockMvc.get("/internal/identity") { cookie(session) }.andExpect { status { isEqualTo(if (agreed) 200 else 403) } }
+        }
+        fun agree(version: String) = mockMvc.put("/api/me/terms-agreement") {
+            cookie(session)
+            with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"version":"$version"}"""
+        }.andReturn().response.status
+
+        expectAgreed(false)
+        assertThat(agree("2000-01-01")).isEqualTo(409)
+        expectAgreed(false)
+        assertThat(List(2) { agree(Terms.VERSION) }).containsOnly(204)
+        expectAgreed(true)
     }
 
     @Test

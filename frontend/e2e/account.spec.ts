@@ -18,7 +18,7 @@ test("닉네임을 바꾸고, 탈퇴하면 같은 계정으로 와도 새 회원
 
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "탈퇴하기" }).click();
-  await login(page, account, "돌아온 민");
+  await signUp(page, "돌아온 민", account);
   await expect(page.getByRole("link", { name: "돌아온 민" })).toBeVisible();
 });
 

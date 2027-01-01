@@ -3,6 +3,7 @@ package com.klmin.eodiya.member.adapter.`in`.web
 import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
 import com.klmin.eodiya.common.security.LoginSession
+import com.klmin.eodiya.member.application.port.`in`.AgreeToTermsUseCase
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
 import com.klmin.eodiya.member.domain.Member
@@ -28,15 +29,23 @@ import java.util.UUID
 class AccountController(
     private val getMembersUseCase: GetMembersUseCase,
     private val manageAccountUseCase: ManageAccountUseCase,
+    private val agreeToTermsUseCase: AgreeToTermsUseCase,
     private val loginSession: LoginSession,
 ) {
 
     @GetMapping
-    fun me(@CurrentMemberId memberId: UUID): MemberResponse = MemberResponse.from(getMembersUseCase.getMember(memberId))
+    fun me(@CurrentMemberId memberId: UUID): MemberResponse = getMembersUseCase.getMember(memberId).toResponse()
 
     @RateLimited("rename", limit = 20, periodSeconds = 3600)
     @PutMapping("/nickname")
-    fun rename(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: RenameRequest): MemberResponse = MemberResponse.from(manageAccountUseCase.rename(memberId, request.nickname!!))
+    fun rename(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: RenameRequest): MemberResponse = manageAccountUseCase.rename(memberId, request.nickname!!).toResponse()
+
+    private fun Member.toResponse() = MemberResponse.from(this, agreeToTermsUseCase.hasAgreed(id))
+
+    @RateLimited("agree-to-terms", limit = 20, periodSeconds = 3600)
+    @PutMapping("/terms-agreement")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun agreeToTerms(@CurrentMemberId memberId: UUID, @Valid @RequestBody request: AgreeToTermsRequest) = agreeToTermsUseCase.agree(memberId, request.version!!)
 
     /** 지금 기기만 남기고 모두 로그아웃시킨다. */
     @RateLimited("close-other-sessions", limit = 20, periodSeconds = 3600)
@@ -58,3 +67,6 @@ data class RenameRequest(
     @field:NotBlank @field:Size(max = Member.NICKNAME_MAX_LENGTH)
     val nickname: String?,
 )
+
+/** version: 화면이 보여 준 약관의 판. */
+data class AgreeToTermsRequest(@field:NotBlank @field:Size(max = 20) val version: String?)

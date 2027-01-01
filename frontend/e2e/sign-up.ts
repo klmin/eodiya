@@ -1,9 +1,14 @@
 import type { Page } from "@playwright/test";
 
-/** 처음 온 사람으로 로그인한다. 다시 로그인할 때 쓸 계정 이름을 준다. */
-export async function signUp(page: Page, nickname: string): Promise<string> {
-  const account = crypto.randomUUID();
+/** 처음 온 사람으로 로그인하고 약관에 동의한다. 다시 로그인할 때 쓸 계정 이름을 준다. */
+export async function signUp(
+  page: Page,
+  nickname: string,
+  account: string = crypto.randomUUID(),
+): Promise<string> {
   await login(page, account, nickname);
+  await page.getByRole("checkbox", { name: "모두 동의해요" }).check();
+  await page.getByRole("button", { name: "시작하기", exact: true }).click();
   return account;
 }
 

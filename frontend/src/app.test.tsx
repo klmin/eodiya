@@ -3,11 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { goTo } from "@/lib/go-to";
+import { TERMS_VERSION } from "@/features/terms/documents";
 import { renderWithQuery } from "@/test/render";
 
 import { App } from "./app";
 
-const ME = { id: "019b0000-0000-7000-8000-000000000001", nickname: "민" };
+const ME = { id: "019b0000-0000-7000-8000-000000000001", nickname: "민", agreedToTerms: true };
 const FRIEND = "019b0000-0000-7000-8000-000000000002";
 const ROOM_ID = "019b0000-0000-7000-8000-0000000000aa";
 const CODE = "abcdefghijklmnopqrstuv";
@@ -608,6 +609,75 @@ describe("약속", () => {
     confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: "약속 취소" }));
     expect(await screen.findByRole("button", { name: "약속 정하기" })).toBeInTheDocument();
+  });
+});
+
+describe("약관", () => {
+  it("모두 동의해야 시작하고, 그 전에는 방을 읽지 않는다", async () => {
+    let agreedToTerms = false;
+    const fetchMock = stubApi({
+      ...loggedIn,
+      "GET /api/me": () => Response.json({ ...ME, agreedToTerms }),
+      "PUT /api/me/terms-agreement": () => {
+        agreedToTerms = true;
+        return new Response(null, { status: 204 });
+      },
+      "GET /api/rooms": () => Response.json({ rooms: [] }),
+    });
+    renderWithQuery(<App />);
+
+    const start = await screen.findByRole("button", { name: "시작하기" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "모두 동의해요" }));
+    expect(start).toBeEnabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "위치정보 이용약관에 동의해요" }));
+    expect(start).toBeDisabled();
+    expect(fetchMock.mock.calls.every(([url]) => String(url) === "/api/me")).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "위치정보 이용약관에 동의해요" }));
+    await userEvent.click(start);
+
+    expect(await screen.findByLabelText("새 방 이름")).toBeInTheDocument();
+    const [, put] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    expect(JSON.parse(String(put?.body))).toEqual({ version: TERMS_VERSION });
+  });
+
+  it("동의하지 않고도 탈퇴할 수 있다", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const fetchMock = stubApi({
+      ...loggedIn,
+      "GET /api/me": () => Response.json({ ...ME, agreedToTerms: false }),
+      "POST /api/me/withdrawal": () => new Response(null, { status: 204 }),
+    });
+    renderWithQuery(<App />);
+
+    await userEvent.click(await screen.findByText("동의하지 않고 탈퇴하기"));
+    await userEvent.click(screen.getByRole("button", { name: "탈퇴하기" }));
+
+    expect(await screen.findByRole("button", { name: "로그인하고 시작하기" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/me/withdrawal");
+  });
+
+  it("계정 화면에서 읽는 동안에도 위치 공유가 이어진다", async () => {
+    stubApi({
+      ...loggedIn,
+      "GET /api/me/sharings": () => Response.json({ sharings: [{ roomId: ROOM_ID }] }),
+    });
+    renderWithQuery(<App />, { route: "/account" });
+    await screen.findByText(/방 1곳에 위치 공유 중/);
+
+    await userEvent.click(await screen.findByRole("link", { name: "이용약관" }));
+
+    expect(await screen.findByRole("heading", { name: "이용약관", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/방 1곳에 위치 공유 중/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "내 계정으로" })).toHaveAttribute("href", "/account");
+  });
+
+  it("로그인하지 않아도 읽을 수 있다", async () => {
+    stubApi(guest);
+    renderWithQuery(<App />, { route: "/terms/location" });
+
+    expect(
+      await screen.findByRole("heading", { name: "위치정보 이용약관", level: 1 }),
+    ).toBeInTheDocument();
   });
 });
 
