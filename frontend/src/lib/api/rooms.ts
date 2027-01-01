@@ -53,6 +53,15 @@ export function renameRoom(id: string, name: string): Promise<Room> {
   return request<Room>(roomPath(id), { method: "PATCH", body: JSON.stringify({ name }) });
 }
 
+export type Reminder = Room["reminder"];
+
+export function setReminder(id: string, reminder: Reminder): Promise<void> {
+  return request<void>(`${roomPath(id)}/reminder`, {
+    method: "PUT",
+    body: JSON.stringify({ reminder }),
+  });
+}
+
 export function setRoomMuted(id: string, muted: boolean): Promise<void> {
   return request<void>(`${roomPath(id)}/notifications`, {
     method: "PUT",

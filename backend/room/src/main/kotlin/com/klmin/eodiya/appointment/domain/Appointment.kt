@@ -1,6 +1,7 @@
 package com.klmin.eodiya.appointment.domain
 
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.room.domain.Reminder
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -20,7 +21,8 @@ class Appointment private constructor(
     val roomId: UUID,
     val place: String,
     val startsAt: Instant,
-    val reminded: Boolean,
+    /** 다음에 알릴 때. 사람마다 고른 때가 달라 여러 번이고, 더 알릴 것이 없으면 null. */
+    val remindAt: Instant?,
     /** 한 번뿐이면 null. */
     val repeat: Repeat?,
     /** 때를 정한 사람의 시간대. */
@@ -49,14 +51,19 @@ class Appointment private constructor(
     /** 방에 남길 말. 시각은 정한 사람의 시간대로 쓴다. */
     fun describe(): String = "${TIME.withZone(zone).format(startsAt)}, $place${repeat?.let { " (${it.label}${until?.let { day -> ", ${DAY.format(day)}까지" }.orEmpty()})" }.orEmpty()}"
 
-    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone, localTime, until, movedFrom)
+    /** 아직 알리지 않았고 알릴 때가 된 것. 서버가 멈춰 있었으면 여럿일 수 있다. */
+    fun dueReminders(now: Instant): Set<Reminder> = Reminder.entries.filter { remindAt != null && startsAt - it.before in remindAt..now }.toSet()
+
+    fun remind(now: Instant) = Appointment(roomId, place, startsAt, nextReminder(startsAt, now), repeat, zone, localTime, until, movedFrom)
 
     /** 지금 보여 줄 약속. 끝났으면 되풀이하는 다음 것이고, 더 없으면 null. */
     fun at(now: Instant): Appointment? = if (isOver(now)) next(now) else this
 
     /** 이번 것을 건너뛴 다음 약속. 되풀이하지 않거나 마지막이었으면 null. */
     fun next(now: Instant): Appointment? = following()
-        .map { Appointment(roomId, place, timeOn(it), reminded = false, repeat, zone, localTime, until) }
+        .map(::timeOn)
+        // 넘어간 것은 방에 말하지 않으므로 이미 지난 때를 고른 사람에게도 알린다
+        .map { Appointment(roomId, place, startsAt = it, remindAt = it - Reminder.EARLIEST.before, repeat, zone, localTime, until) }
         .firstOrNull { !it.isOver(now) }
 
     /** 되풀이에서 이번 것 다음의 날들. 되풀이하지 않거나 마지막이면 비어 있고, 끝나는 날이 없으면 끝이 없다. */
@@ -71,21 +78,23 @@ class Appointment private constructor(
         if (to == startsAt) return this
         if (to <= now) throw DomainValidationException("지난 시각으로 옮길 수 없습니다.")
         if (to > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
-        return Appointment(roomId, place, to, reminded = to - REMIND_BEFORE <= now, repeat, zone, localTime, until, movedFrom = day)
-            .also { if (it.hidesNext(now)) throw DomainValidationException("다음 약속 3시간 30분 전까지만 옮길 수 있습니다.") }
+        return Appointment(roomId, place, to, nextReminder(to, now), repeat, zone, localTime, until, movedFrom = day)
+            .also { if (it.hidesNext(now)) throw DomainValidationException("다음 약속 5시간 전까지만 옮길 수 있습니다.") }
     }
 
     /** 이번 것이 끝나야 다음 것으로 넘어간다. 옮긴 것이 다음 것에 너무 가까우면 다음 것이 가려지고 알림도 가지 않는다. */
-    private fun hidesNext(now: Instant): Boolean = movedFrom != null && next(now)?.let { startsAt > it.startsAt - REMIND_BEFORE - KEPT_AFTER_START } == true
+    private fun hidesNext(now: Instant): Boolean = movedFrom != null && next(now)?.let { startsAt > it.startsAt - Reminder.EARLIEST.before - KEPT_AFTER_START } == true
 
     companion object {
         const val PLACE_MAX_LENGTH = 50
-        val REMIND_BEFORE: Duration = Duration.ofMinutes(30)
         val KEPT_AFTER_START: Duration = Duration.ofHours(3)
         private val TIME = DateTimeFormatter.ofPattern("M월 d일 (E) a h:mm", Locale.KOREAN)
         private val DAY = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
         private val MAX_AHEAD: Duration = Duration.ofDays(365)
         private val MAX_REPEATING: Period = Period.ofYears(1)
+
+        /** 이미 지난 때는 빼고 가장 먼저 올 때. */
+        private fun nextReminder(startsAt: Instant, now: Instant): Instant? = Reminder.entries.map { startsAt - it.before }.filter { it > now }.minOrNull()
 
         /** 이미 시작했어도 시각이 그대로면 만날 곳은 바꿀 수 있다. 시작이 얼마 남지 않았으면 정했다는 메시지가 곧 알림이므로 또 알리지 않는다. */
         fun set(roomId: UUID, place: String, startsAt: Instant, repeat: Repeat?, zone: ZoneId, now: Instant, before: Appointment? = null, until: LocalDate? = null): Appointment {
@@ -103,11 +112,11 @@ class Appointment private constructor(
                 if (until < firstDay) throw DomainValidationException("끝나는 날은 약속 날보다 앞설 수 없습니다.")
                 if (until > firstDay + MAX_REPEATING) throw DomainValidationException("끝나는 날은 1년 안이어야 합니다.")
             }
-            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime, until, kept?.movedFrom)
+            return Appointment(roomId, trimmed, startsAt, nextReminder(startsAt, now), repeat, setZone, localTime, until, kept?.movedFrom)
                 // 되풀이나 끝나는 날을 바꾸면 다음 것이 앞당겨질 수 있다
                 .also { if (it.hidesNext(now)) throw DomainValidationException("옮겨 둔 이번 시각이 다음 약속과 너무 가깝습니다. 만날 시각도 새로 정해 주세요.") }
         }
 
-        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime, until: LocalDate?, movedFrom: LocalDate?) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime, until, movedFrom)
+        fun restore(roomId: UUID, place: String, startsAt: Instant, remindAt: Instant?, repeat: Repeat?, zone: ZoneId, localTime: LocalTime, until: LocalDate?, movedFrom: LocalDate?) = Appointment(roomId, place, startsAt, remindAt, repeat, zone, localTime, until, movedFrom)
     }
 }

@@ -1,6 +1,7 @@
 package com.klmin.eodiya.room.application.port.out
 
 import com.klmin.eodiya.room.domain.InviteCode
+import com.klmin.eodiya.room.domain.Reminder
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomCursor
 import java.util.UUID
@@ -26,9 +27,12 @@ interface LoadRoomPort {
     /** 이 방의 알림을 끈 회원. */
     fun findMutedIds(roomId: UUID): Set<UUID>
 
+    /** 참여자마다 약속을 얼마 전에 알릴지. */
+    fun findReminders(roomId: UUID): Map<UUID, Reminder>
+
     /** 회원마다 어디까지 읽었는지. */
     fun findReadSeqs(roomId: UUID): Map<UUID, Long>
 }
 
-/** readSeq 는 어디까지 읽었는지, muted 는 알림을 껐는지. */
-data class ParticipantStateResult(val readSeq: Long, val muted: Boolean)
+/** readSeq 는 어디까지 읽었는지, muted 는 알림을 껐는지, reminder 는 약속을 얼마 전에 알릴지. */
+data class ParticipantStateResult(val readSeq: Long, val muted: Boolean, val reminder: Reminder)

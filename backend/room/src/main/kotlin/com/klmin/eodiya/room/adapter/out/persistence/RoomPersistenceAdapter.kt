@@ -6,6 +6,7 @@ import com.klmin.eodiya.room.application.port.out.ParticipantStateResult
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Participant
+import com.klmin.eodiya.room.domain.Reminder
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomCursor
 import jakarta.persistence.EntityManager
@@ -39,13 +40,17 @@ internal class RoomPersistenceAdapter(
     override fun findByMember(memberId: UUID, after: RoomCursor, limit: Int): List<Room> = repository.findByMember(memberId, after.lastActiveAt, after.roomId, Limit.of(limit)).map { it.toDomain() }
 
     override fun findStates(memberId: UUID, roomIds: Collection<UUID>): Map<UUID, ParticipantStateResult> = with(ROOM_PARTICIPANTS) {
-        dsl.select(ROOM_ID, READ_SEQ, MUTED).from(this)
+        dsl.select(ROOM_ID, READ_SEQ, MUTED, REMINDER).from(this)
             .where(MEMBER_ID.eq(memberId), ROOM_ID.`in`(roomIds))
-            .associate { it[ROOM_ID]!! to ParticipantStateResult(it[READ_SEQ]!!, it[MUTED]!!) }
+            .associate { it[ROOM_ID]!! to ParticipantStateResult(it[READ_SEQ]!!, it[MUTED]!!, Reminder.valueOf(it[REMINDER]!!)) }
     }
 
     override fun findMutedIds(roomId: UUID): Set<UUID> = with(ROOM_PARTICIPANTS) {
         dsl.select(MEMBER_ID).from(this).where(ROOM_ID.eq(roomId), MUTED.isTrue).fetchSet { it[MEMBER_ID]!! }
+    }
+
+    override fun findReminders(roomId: UUID): Map<UUID, Reminder> = with(ROOM_PARTICIPANTS) {
+        dsl.select(MEMBER_ID, REMINDER).from(this).where(ROOM_ID.eq(roomId)).associate { it[MEMBER_ID]!! to Reminder.valueOf(it[REMINDER]!!) }
     }
 
     override fun findReadSeqs(roomId: UUID): Map<UUID, Long> = with(ROOM_PARTICIPANTS) {
@@ -53,6 +58,8 @@ internal class RoomPersistenceAdapter(
     }
 
     override fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean): Boolean = repository.setMuted(roomId, memberId, muted) > 0
+
+    override fun setReminder(roomId: UUID, memberId: UUID, reminder: Reminder): Boolean = repository.setReminder(roomId, memberId, reminder.name) > 0
 
     override fun raiseReadSeq(roomId: UUID, memberId: UUID, seq: Long): Boolean = repository.raiseReadSeq(roomId, memberId, seq) > 0
 

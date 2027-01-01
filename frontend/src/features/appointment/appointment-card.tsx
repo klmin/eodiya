@@ -20,10 +20,12 @@ import { AppointmentForm } from "./appointment-form";
 import { timeText } from "@/lib/local-time";
 import { isApp } from "@/lib/platform";
 import { MoveForm } from "./move-form";
+import { REMINDERS } from "./reminder";
+import { ReminderChoice } from "./reminder-choice";
 import { repeatText } from "./repeat";
 
 const MINUTE_MS = 60_000;
-const SOON_MS = 30 * MINUTE_MS;
+const SOON_MINUTES = 30;
 const KEPT_MS = 180 * MINUTE_MS;
 const DAY_MS = 1440 * MINUTE_MS;
 
@@ -75,11 +77,12 @@ export function AppointmentCard({
       ) : data ? (
         <>
           <Details
-            roomId={roomId}
+            room={room}
             appointment={data}
             notSharing={live?.sharing === false && !declined}
           />
           <AppointmentAnswers room={room} myId={myId} appointment={data} />
+          <ReminderChoice room={room} />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setEditing("all")}>
               약속 바꾸기
@@ -144,16 +147,19 @@ function untilOver({ startsAt }: Appointment): number {
 }
 
 function Details({
-  roomId,
+  room,
   appointment,
   notSharing,
 }: {
-  roomId: string;
+  room: Room;
   appointment: Appointment;
   notSharing: boolean;
 }) {
   const now = useNow();
   const startsAt = Date.parse(appointment.startsAt);
+  // 더 일찍 알리게 했으면 알림을 누르고 들어왔을 때부터 묻는다
+  const chosen = REMINDERS.find(({ value }) => value === room.reminder)?.minutes ?? 0;
+  const soonMs = Math.max(SOON_MINUTES, chosen) * MINUTE_MS;
   return (
     <>
       <div>
@@ -174,14 +180,14 @@ function Details({
           {!isApp() && (
             <>
               {" · "}
-              <a className="underline" href={calendarUrl(roomId)}>
+              <a className="underline" href={calendarUrl(room.id)}>
                 캘린더에 넣기
               </a>
             </>
           )}
         </p>
       </div>
-      {notSharing && startsAt - SOON_MS <= now && (
+      {notSharing && startsAt - soonMs <= now && (
         <p role="status">
           {now < startsAt ? "곧 약속이에요." : "약속 시간이에요."} 위치를 공유할까요? 아래에서
           기간을 골라 켜 주세요.

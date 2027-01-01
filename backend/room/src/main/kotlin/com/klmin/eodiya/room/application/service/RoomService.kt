@@ -4,6 +4,7 @@ import com.klmin.eodiya.block.application.port.`in`.GetBlocksUseCase
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.RoomNotFoundException
+import com.klmin.eodiya.room.application.port.`in`.ChooseReminderUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomAudienceUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
@@ -30,6 +31,7 @@ import com.klmin.eodiya.room.application.port.out.PublishRoomEventPort
 import com.klmin.eodiya.room.application.port.out.ReadReceiptsPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
+import com.klmin.eodiya.room.domain.Reminder
 import com.klmin.eodiya.room.domain.Room
 import com.klmin.eodiya.room.domain.RoomClosed
 import com.klmin.eodiya.room.domain.RoomCursor
@@ -59,6 +61,7 @@ class RoomService(
     LeaveRoomUseCase,
     ManageRoomUseCase,
     MuteRoomUseCase,
+    ChooseReminderUseCase,
     GetPresenceUseCase,
     GetRoomAudienceUseCase,
     RefreshRoomsUseCase,
@@ -171,6 +174,11 @@ class RoomService(
     }
 
     @Transactional
+    override fun setReminder(roomId: UUID, memberId: UUID, reminder: Reminder) {
+        if (!saveRoomPort.setReminder(roomId, memberId, reminder)) throw RoomNotFoundException()
+    }
+
+    @Transactional
     override fun renewInviteCode(roomId: UUID, requesterId: UUID): RoomDetailResult {
         val renewed = loadRoomPort.findByIdForUpdate(roomId).visibleTo(requesterId).renewInviteCode(requesterId)
         saveRoomPort.update(renewed)
@@ -192,8 +200,8 @@ class RoomService(
     }
 
     override fun getAudience(roomId: UUID): RoomAudienceResult {
-        val room = loadRoomPort.findById(roomId) ?: return RoomAudienceResult("", emptyList())
-        return RoomAudienceResult(room.name, room.audience())
+        val room = loadRoomPort.findById(roomId) ?: return RoomAudienceResult("", emptyMap())
+        return RoomAudienceResult(room.name, loadRoomPort.findReminders(roomId) - loadRoomPort.findMutedIds(roomId))
     }
 
     private fun Room.audience(): List<UUID> = participants.map { it.memberId } - loadRoomPort.findMutedIds(id)
@@ -251,9 +259,9 @@ class RoomService(
 
     private fun Room.toDetail(viewerId: UUID): RoomDetailResult {
         val memberIds = participants.map { it.memberId }
-        // 방금 만들거나 들어온 방은 아직 없어 꺼지지 않은 것으로 읽는다
-        val muted = loadRoomPort.findStates(viewerId, listOf(id))[id]?.muted == true
-        return RoomDetailResult(this, getMembersUseCase.getNicknames(memberIds), getBlocksUseCase.getBlockedBy(viewerId, memberIds), muted)
+        // 방금 만들거나 들어온 방은 아직 없어 처음 값으로 읽는다
+        val state = loadRoomPort.findStates(viewerId, listOf(id))[id]
+        return RoomDetailResult(this, getMembersUseCase.getNicknames(memberIds), getBlocksUseCase.getBlockedBy(viewerId, memberIds), state?.muted == true, state?.reminder ?: Reminder.DEFAULT)
     }
 
     private companion object {

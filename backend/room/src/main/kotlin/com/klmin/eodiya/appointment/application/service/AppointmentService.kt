@@ -104,14 +104,16 @@ class AppointmentService(
     @Transactional
     override fun remindNext(): Boolean {
         val now = clock.instant()
-        val appointment = appointmentPort.findToRemindForUpdate(now + Appointment.REMIND_BEFORE) ?: return false
-        appointmentPort.save(appointment.remind())
+        val appointment = appointmentPort.findToRemindForUpdate(now) ?: return false
+        appointmentPort.save(appointment.remind(now))
         // 서버가 멈춰 있던 사이에 시작했으면 이제 와서 곧이라고 알리지 않는다
         if (!appointment.hasStarted(now)) {
             val audience = getRoomAudienceUseCase.getAudience(appointment.roomId)
             // 못 간다고 한 사람에게는 알리지 않는다
             val declined = answerPort.findAll(appointment.roomId).filterValues { !it }.keys
-            publishAppointmentPort.soon(appointment, audience.roomName, audience.memberIds - declined)
+            val due = appointment.dueReminders(now)
+            val recipientIds = audience.members.filterValues { it in due }.keys - declined
+            if (recipientIds.isNotEmpty()) publishAppointmentPort.soon(appointment, audience.roomName, recipientIds.toList())
         }
         return true
     }

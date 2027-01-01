@@ -2,6 +2,7 @@ package com.klmin.eodiya.room.adapter.`in`.web
 
 import com.klmin.eodiya.common.ratelimit.RateLimited
 import com.klmin.eodiya.common.security.CurrentMemberId
+import com.klmin.eodiya.room.application.port.`in`.ChooseReminderUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
@@ -32,6 +33,7 @@ class RoomController(
     private val leaveRoomUseCase: LeaveRoomUseCase,
     private val manageRoomUseCase: ManageRoomUseCase,
     private val muteRoomUseCase: MuteRoomUseCase,
+    private val chooseReminderUseCase: ChooseReminderUseCase,
 ) {
 
     @RateLimited("open-room", limit = 30, periodSeconds = 3600)
@@ -59,6 +61,13 @@ class RoomController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun setMuted(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: MuteRoomRequest) {
         muteRoomUseCase.setMuted(id, memberId, request.muted!!)
+    }
+
+    /** 이 방의 약속을 나에게 얼마 전에 알릴지. */
+    @PutMapping("/{id}/reminder")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun setReminder(@CurrentMemberId memberId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: ChooseReminderRequest) {
+        chooseReminderUseCase.setReminder(id, memberId, request.reminder!!)
     }
 
     @DeleteMapping("/{id}")

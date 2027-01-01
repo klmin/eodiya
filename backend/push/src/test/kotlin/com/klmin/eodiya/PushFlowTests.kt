@@ -139,6 +139,9 @@ class PushFlowTests {
         assertThat(push.validFor).isBetween(Duration.ofMinutes(15), Duration.ofMinutes(20))
         assertThat(push.topic).isNotEqualTo(roomId)
         assertThat(fakePush.sent.poll(1, TimeUnit.SECONDS)).isNull()
+
+        soon(Instant.now(clock) + Duration.ofMinutes(119))
+        assertThat(fakePush.next()!!.second.body).isEqualTo("📅 약 2시간 뒤 약속이에요: 강남역 11번 출구")
     }
 
     @Test

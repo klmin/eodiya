@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.adapter.`in`.web
 
+import com.klmin.eodiya.room.domain.Reminder
 import com.klmin.eodiya.room.domain.Room
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -19,4 +20,9 @@ data class HandOverRoomRequest(
 data class MuteRoomRequest(
     @field:NotNull
     val muted: Boolean?,
+)
+
+data class ChooseReminderRequest(
+    @field:NotNull
+    val reminder: Reminder?,
 )

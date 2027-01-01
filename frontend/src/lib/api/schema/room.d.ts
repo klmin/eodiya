@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{id}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setReminder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/owner": {
         parameters: {
             query?: never;
@@ -589,6 +605,10 @@ export interface components {
             startsAt: string;
             going: boolean;
         };
+        ChooseReminderRequest: {
+            /** @enum {string} */
+            reminder: "MINUTES_10" | "MINUTES_30" | "HOUR_1" | "HOURS_2";
+        };
         HandOverRoomRequest: {
             /** Format: uuid */
             memberId: string;
@@ -610,6 +630,11 @@ export interface components {
             participants: components["schemas"]["ParticipantResponse"][];
             /** @description 내가 이 방의 알림을 껐는지 */
             muted: boolean;
+            /**
+             * @description 이 방의 약속을 나에게 얼마 전에 알릴지
+             * @enum {string}
+             */
+            reminder: "MINUTES_10" | "MINUTES_30" | "HOUR_1" | "HOURS_2";
         };
         MuteRoomRequest: {
             muted: boolean;
@@ -1056,6 +1081,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnswerAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseReminderRequest"];
             };
         };
         responses: {
