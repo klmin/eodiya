@@ -7,8 +7,10 @@ import java.util.UUID
 data class MemberResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val nickname: String,
+    /** 지금 판의 약관에 동의했는지. 아니면 동의를 받기 전까지 다른 서비스의 API 는 403 이다. */
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val agreedToTerms: Boolean,
 ) {
     companion object {
-        fun from(member: Member) = MemberResponse(member.id, member.nickname)
+        fun from(member: Member, agreedToTerms: Boolean) = MemberResponse(member.id, member.nickname, agreedToTerms)
     }
 }

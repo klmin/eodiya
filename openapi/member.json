@@ -8,6 +8,27 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/me/terms-agreement" : {
+      "put" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "agreeToTerms",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgreeToTermsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/nickname" : {
       "put" : {
         "tags" : [ "account-controller" ],
@@ -113,6 +134,17 @@
   },
   "components" : {
     "schemas" : {
+      "AgreeToTermsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "version" ]
+      },
       "RenameRequest" : {
         "type" : "object",
         "properties" : {
@@ -133,9 +165,12 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "agreedToTerms" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "id", "nickname" ]
+        "required" : [ "agreedToTerms", "id", "nickname" ]
       },
       "NextPageResponse" : {
         "type" : "object",

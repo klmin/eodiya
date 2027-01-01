@@ -25,6 +25,14 @@ export function rename(nickname: string): Promise<Me> {
   return request<Me>("/api/me/nickname", { method: "PUT", body: JSON.stringify({ nickname }) });
 }
 
+/** version 은 화면이 보여 준 약관의 판. */
+export function agreeToTerms(version: string): Promise<void> {
+  return request<void>("/api/me/terms-agreement", {
+    method: "PUT",
+    body: JSON.stringify({ version }),
+  });
+}
+
 /** 지금 기기만 남기고 모두 로그아웃된다. */
 export function logoutOthers(): Promise<void> {
   return request<void>("/api/me/other-sessions", { method: "DELETE" });

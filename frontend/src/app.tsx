@@ -7,6 +7,7 @@ import { JoinPage } from "@/pages/join-page";
 import { LoginPage } from "@/pages/login-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { RoomPage } from "@/pages/room-page";
+import { TermsPage } from "@/pages/terms-page";
 
 // 화면 경로. nginx 는 /api 와 정적 파일이 아닌 모든 경로에 index.html 을 돌려주고, 여기서 화면을 고른다
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
         <Route path="rooms/:id" element={<RoomPage />} />
         <Route path="join/:code" element={<JoinPage />} />
       </Route>
+      <Route path="terms/:name" element={<TermsPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

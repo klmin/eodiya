@@ -4,6 +4,7 @@ import { LogoutOthers } from "@/features/account/logout-others";
 import { NicknameForm } from "@/features/account/nickname-form";
 import { WithdrawForm } from "@/features/account/withdraw-form";
 import { BlockedList } from "@/features/blocks/blocked-list";
+import { TermsLinks } from "@/features/terms/terms-links";
 
 export function AccountPage() {
   return (
@@ -27,6 +28,7 @@ export function AccountPage() {
         <h2 className="font-semibold">회원 탈퇴</h2>
         <WithdrawForm />
       </section>
+      <TermsLinks />
     </main>
   );
 }

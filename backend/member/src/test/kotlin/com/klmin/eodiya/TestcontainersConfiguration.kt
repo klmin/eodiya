@@ -1,5 +1,6 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.member.application.port.`in`.AgreeToTermsUseCase
 import com.klmin.eodiya.member.application.port.`in`.SignInUseCase
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
@@ -33,5 +34,5 @@ class TestcontainersConfiguration {
     fun ssoAddress(fakeSso: FakeSso) = DynamicPropertyRegistrar { it.add("eodiya.sso.issuer", fakeSso::issuer) }
 
     @Bean
-    fun testMembers(signInUseCase: SignInUseCase, fakeSso: FakeSso) = TestMembers(signInUseCase, fakeSso)
+    fun testMembers(signInUseCase: SignInUseCase, agreeToTermsUseCase: AgreeToTermsUseCase, fakeSso: FakeSso) = TestMembers(signInUseCase, agreeToTermsUseCase, fakeSso)
 }
