@@ -17,6 +17,7 @@ import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ReadReceiptsUseCase
 import com.klmin.eodiya.room.application.port.`in`.ReadResult
 import com.klmin.eodiya.room.domain.Room
 import org.assertj.core.api.Assertions.assertThat
@@ -81,6 +82,9 @@ class ChatFlowTests {
 
     @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
+
+    @Autowired
+    private lateinit var readReceiptsUseCase: ReadReceiptsUseCase
 
     @Autowired
     private lateinit var jdbcClient: JdbcClient
@@ -215,6 +219,27 @@ class ChatFlowTests {
         repeat(2) { send(room, owner, "안녕") }
         markRead(room.id, friend, 3)
         assertThat(reads()).containsExactlyInAnyOrder(ReadResult(owner, 0, 4), ReadResult(friend, 2, 3))
+    }
+
+    @Test
+    fun turningOffReceiptsHidesWhatTheyRead() {
+        val owner = member()
+        val friend = member()
+        val room = room(owner)
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        send(room, owner, "안녕")
+        fun friendRead() = getPresenceUseCase.getPresence(room.id).reads.single { it.memberId == friend }
+        fun unread() = getRoomUseCase.listMyRooms(ListMyRoomsQuery(friend, null, 1)).rooms.single().unreadCount
+
+        readReceiptsUseCase.setEnabled(friend, false)
+        markRead(room.id, friend, 1)
+
+        // 남에게는 아직 읽지 않은 것과 같고, 안 읽은 수는 그대로 줄어든다
+        assertThat(friendRead()).isEqualTo(ReadResult(friend, 0, 0, off = true))
+        assertThat(unread()).isZero()
+
+        readReceiptsUseCase.setEnabled(friend, true)
+        assertThat(friendRead()).isEqualTo(ReadResult(friend, 0, 1))
     }
 
     @Test

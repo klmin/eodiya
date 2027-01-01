@@ -16,6 +16,7 @@ import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MuteRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomUseCase
+import com.klmin.eodiya.room.application.port.`in`.ReadReceiptsUseCase
 import com.klmin.eodiya.testing.EventExamples
 import com.klmin.eodiya.testing.WalEvents
 import org.assertj.core.api.Assertions.assertThat
@@ -76,6 +77,9 @@ class OutboxEventTests {
 
     @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
+
+    @Autowired
+    private lateinit var readReceiptsUseCase: ReadReceiptsUseCase
 
     @Autowired
     private lateinit var manageBlocksUseCase: ManageBlocksUseCase
@@ -175,6 +179,21 @@ class OutboxEventTests {
         listOf(1L, 1L, 0L, 99L).forEach { readMessagesUseCase.markRead(room.id, friend, it) }
 
         assertThat(wal.take("messages-read.v1")).containsExactly(jsonMapper.readTree(EventExamples.messagesRead(room.id)))
+    }
+
+    @Test
+    fun turningOffReceiptsRefreshesRoomsOnceAndThenReadsSilently() {
+        val owner = testMembers.signUp("방장")
+        val friend = testMembers.signUp("친구")
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        joinRoomUseCase.join(room.inviteCode.value, friend)
+        sendMessageUseCase.send(SendMessageCommand(room.id, owner, "어디야?"))
+
+        repeat(2) { readReceiptsUseCase.setEnabled(friend, false) }
+        readMessagesUseCase.markRead(room.id, friend, 1)
+
+        assertThat(wal.take("visibility-changed.v1")).containsExactly(jsonMapper.readTree(EventExamples.visibilityChanged(room.id)))
+        assertThat(wal.take("messages-read.v1")).isEmpty()
     }
 
     @Test

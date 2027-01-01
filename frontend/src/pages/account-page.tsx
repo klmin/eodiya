@@ -4,6 +4,7 @@ import { LogoutOthers } from "@/features/account/logout-others";
 import { NicknameForm } from "@/features/account/nickname-form";
 import { WithdrawForm } from "@/features/account/withdraw-form";
 import { BlockedList } from "@/features/blocks/blocked-list";
+import { ReadReceipts } from "@/features/chat/read-receipts";
 import { TermsLinks } from "@/features/terms/terms-links";
 
 export function AccountPage() {
@@ -16,6 +17,10 @@ export function AccountPage() {
         <h1 className="text-2xl font-semibold">내 계정</h1>
       </header>
       <NicknameForm />
+      <section className="flex flex-col gap-3 border-t pt-8">
+        <h2 className="font-semibold">읽음 표시</h2>
+        <ReadReceipts />
+      </section>
       <section className="flex flex-col gap-3 border-t pt-8">
         <h2 className="font-semibold">다른 기기</h2>
         <LogoutOthers />

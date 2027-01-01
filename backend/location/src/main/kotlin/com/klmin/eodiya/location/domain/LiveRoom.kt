@@ -17,7 +17,7 @@ class LiveRoom(
         return LiveView(
             sharing = viewer.isSharing(now),
             sharingExpiresAt = viewer.sharing?.takeIf { viewer.isSharing(now) }?.expiresAt,
-            state = state.copy(reads = state.reads.filter { it.memberId != viewerId }),
+            state = state.copy(reads = state.readsFor(viewerId)),
             participants = participants.map { VisibleParticipant(it.memberId, it.isSharing(now), it.locationFor(viewer), Block(viewerId, it.memberId) in blocks) },
         )
     }
@@ -46,11 +46,17 @@ data class LiveParticipant(val participant: Participant, val sharing: Sharing?, 
     fun isSharing(now: Instant): Boolean = sharing?.isActive(now) == true && sharing.joinedAt == participant.joinedAt
 }
 
-/** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가, reactionChangeCount 는 바뀐 반응이 있다는 신호다. 보는 사람에게는 reads 에서 자기 것을 뺀다. */
-data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val ownerId: UUID?, val reads: List<MessageRead> = emptyList(), val reactionChangeCount: Long = 0)
+/** 위치와 상관없는 방의 값. 바뀌면 화면이 방이나 대화를 다시 읽는다. latestMessageSeq 는 새 메시지가, deletedMessageCount 는 지운 메시지가, reactionChangeCount 는 바뀐 반응이 있다는 신호다. */
+data class RoomState(val name: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val ownerId: UUID?, val reads: List<MessageRead> = emptyList(), val reactionChangeCount: Long = 0) {
+    /** 남이 읽은 곳. 자기가 읽음 표시를 껐으면 남의 것도 보이지 않는다. */
+    fun readsFor(viewerId: UUID): List<MessageRead> {
+        val (mine, others) = reads.partition { it.memberId == viewerId }
+        return if (mine.any { it.off }) emptyList() else others
+    }
+}
 
-/** 들어온 뒤(after)부터 upTo 까지의 메시지를 읽었다. */
-data class MessageRead(val memberId: UUID, val after: Long, val upTo: Long)
+/** 들어온 뒤(after)부터 upTo 까지의 메시지를 읽었다. off 면 읽음 표시를 껐다. room 이 아직 예전 버전이면 오지 않는다. */
+data class MessageRead(val memberId: UUID, val after: Long, val upTo: Long, val off: Boolean = false)
 
 data class LiveView(
     val sharing: Boolean,
