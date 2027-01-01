@@ -29,7 +29,12 @@ class Appointment private constructor(
     val localTime: LocalTime,
     /** 되풀이하는 마지막 날. 정해 두지 않았거나 되풀이하지 않으면 null. */
     val until: LocalDate?,
+    /** 이번 것만 시각을 옮겼으면 원래 날. 다음 것은 이 날부터 센다. */
+    val movedFrom: LocalDate? = null,
 ) {
+
+    /** 되풀이에서 이번 것의 날. */
+    private val day: LocalDate get() = movedFrom ?: startsAt.atZone(zone).toLocalDate()
 
     fun isSameAs(other: Appointment): Boolean = isSameMeeting(other) && repeat == other.repeat && until == other.until
 
@@ -44,18 +49,31 @@ class Appointment private constructor(
     /** 방에 남길 말. 시각은 정한 사람의 시간대로 쓴다. */
     fun describe(): String = "${TIME.withZone(zone).format(startsAt)}, $place${repeat?.let { " (${it.label}${until?.let { day -> ", ${DAY.format(day)}까지" }.orEmpty()})" }.orEmpty()}"
 
-    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone, localTime, until)
+    fun remind() = Appointment(roomId, place, startsAt, reminded = true, repeat, zone, localTime, until, movedFrom)
 
     /** 지금 보여 줄 약속. 끝났으면 되풀이하는 다음 것이고, 더 없으면 null. */
     fun at(now: Instant): Appointment? = if (isOver(now)) next(now) else this
 
     /** 이번 것을 건너뛴 다음 약속. 되풀이하지 않거나 마지막이었으면 null. */
     fun next(now: Instant): Appointment? = repeat?.let { repeat ->
-        generateSequence(repeat.after(startsAt.atZone(zone).toLocalDate()), repeat::after)
+        generateSequence(repeat.after(day), repeat::after)
             .takeWhile { until == null || it <= until }
             .map { Appointment(roomId, place, it.atTime(localTime).atZone(zone).toInstant(), reminded = false, repeat, zone, localTime, until) }
             .firstOrNull { !it.isOver(now) }
     }
+
+    /** 이번 것만 시각을 옮긴다. 다음 것은 원래 시각 그대로다. 되풀이하지 않으면 null. */
+    fun move(to: Instant, now: Instant): Appointment? {
+        if (repeat == null) return null
+        if (to == startsAt) return this
+        if (to <= now) throw DomainValidationException("지난 시각으로 옮길 수 없습니다.")
+        if (to > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
+        return Appointment(roomId, place, to, reminded = to - REMIND_BEFORE <= now, repeat, zone, localTime, until, movedFrom = day)
+            .also { if (it.hidesNext(now)) throw DomainValidationException("다음 약속 3시간 30분 전까지만 옮길 수 있습니다.") }
+    }
+
+    /** 이번 것이 끝나야 다음 것으로 넘어간다. 옮긴 것이 다음 것에 너무 가까우면 다음 것이 가려지고 알림도 가지 않는다. */
+    private fun hidesNext(now: Instant): Boolean = movedFrom != null && next(now)?.let { startsAt > it.startsAt - REMIND_BEFORE - KEPT_AFTER_START } == true
 
     companion object {
         const val PLACE_MAX_LENGTH = 50
@@ -74,16 +92,19 @@ class Appointment private constructor(
             if (startsAt <= now && startsAt != before?.startsAt) throw DomainValidationException("지난 시각으로 약속을 정할 수 없습니다.")
             if (startsAt > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
             // 때를 바꾸지 않았으면 처음 정한 사람의 시간대와 시각을 이어받는다. 다른 시간대의 사람이나 서머타임에 밀린 날에 장소만 바꿔도 다음 약속이 달라지지 않는다
-            val (setZone, localTime) = before?.takeIf { it.startsAt == startsAt }?.let { it.zone to it.localTime } ?: (zone to startsAt.atZone(zone).toLocalTime())
+            val kept = before?.takeIf { it.startsAt == startsAt }
+            val (setZone, localTime) = kept?.let { it.zone to it.localTime } ?: (zone to startsAt.atZone(zone).toLocalTime())
             if (until != null) {
                 if (repeat == null) throw DomainValidationException("끝나는 날은 되풀이하는 약속에만 정할 수 있습니다.")
-                val firstDay = startsAt.atZone(setZone).toLocalDate()
+                val firstDay = kept?.day ?: startsAt.atZone(setZone).toLocalDate()
                 if (until < firstDay) throw DomainValidationException("끝나는 날은 약속 날보다 앞설 수 없습니다.")
                 if (until > firstDay + MAX_REPEATING) throw DomainValidationException("끝나는 날은 1년 안이어야 합니다.")
             }
-            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime, until)
+            return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime, until, kept?.movedFrom)
+                // 되풀이나 끝나는 날을 바꾸면 다음 것이 앞당겨질 수 있다
+                .also { if (it.hidesNext(now)) throw DomainValidationException("옮겨 둔 이번 시각이 다음 약속과 너무 가깝습니다. 만날 시각도 새로 정해 주세요.") }
         }
 
-        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime, until: LocalDate?) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime, until)
+        fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime, until: LocalDate?, movedFrom: LocalDate?) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime, until, movedFrom)
     }
 }

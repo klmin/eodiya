@@ -278,6 +278,28 @@ class AppointmentFlowTests {
     }
 
     @Test
+    fun movesOnlyTheOneTheySaw() {
+        val startsAt = after(Duration.ofDays(1))
+        val to = startsAt + Duration.ofHours(2)
+        set(owner, "강남역", startsAt)
+        assertThat(move(friend, startsAt, to)).isEqualTo(409)
+        set(owner, "강남역", startsAt, repeat = "DAILY")
+        answer(friend, "강남역", startsAt, going = true)
+        assertThat(move(friend, startsAt, startsAt + Duration.ofDays(1))).isEqualTo(400)
+        assertThat(move(testMembers.signUp(), startsAt, to)).isEqualTo(404)
+
+        assertThat(move(friend, startsAt, to)).isEqualTo(204)
+        assertThat(move(owner, startsAt, to)).isEqualTo(409)
+
+        assertThat(startsAt()).isEqualTo(to)
+        assertThat(answers(owner)).isEmpty()
+        assertThat(messages().last()).startsWith("📅 이번 약속만 시각을 바꿨어요: ").endsWith(", 강남역 (매일)")
+        // 저장하고 다시 읽어도 다음 것은 원래 시각이다
+        assertThat(skip(owner, to)).isEqualTo(204)
+        assertThat(startsAt()).isEqualTo(startsAt + Duration.ofDays(1))
+    }
+
+    @Test
     fun endsAfterTheLastDay() {
         fun setTwoDays(): Instant = after(Duration.ofDays(1)).also {
             call(HttpMethod.DELETE, owner)
@@ -367,6 +389,8 @@ class AppointmentFlowTests {
     private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul", repeat: String? = null, until: LocalDate? = null): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone","repeat":${repeat?.let { "\"$it\"" }},"until":${until?.let { "\"$it\"" }}}""", roomId).first
 
     private fun skip(member: UUID, startsAt: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt"}""", path = "/skip").first
+
+    private fun move(member: UUID, startsAt: Instant, to: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt","to":"$to"}""", path = "/move").first
 
     private fun startsAt(): Instant = Instant.parse(appointment(owner)!!["startsAt"].asString())
 

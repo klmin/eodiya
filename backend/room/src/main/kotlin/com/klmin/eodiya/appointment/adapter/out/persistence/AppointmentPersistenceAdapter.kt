@@ -21,7 +21,7 @@ internal class AppointmentPersistenceAdapter(private val repository: Appointment
 
     // 방마다 하나라 방 id 가 곧 id 다. 있으면 바꾸고 없으면 넣는다
     override fun save(appointment: Appointment) {
-        repository.save(with(appointment) { AppointmentJpaEntity(roomId, place, startsAt, reminded, repeat, zone.id, localTime, until) })
+        repository.save(with(appointment) { AppointmentJpaEntity(roomId, place, startsAt, reminded, repeat, zone.id, localTime, until, movedFrom) })
     }
 
     override fun delete(roomId: UUID) = repository.deleteByRoom(roomId)
@@ -31,6 +31,6 @@ internal class AppointmentPersistenceAdapter(private val repository: Appointment
     private fun AppointmentJpaEntity.toDomain(): Appointment {
         val zone = ZoneId.of(timeZone)
         // 되풀이가 생기기 전에 정한 것은 시각이 따로 없다
-        return Appointment.restore(roomId, place, startsAt, reminded, repeat, zone, localTime ?: startsAt.atZone(zone).toLocalTime(), until)
+        return Appointment.restore(roomId, place, startsAt, reminded, repeat, zone, localTime ?: startsAt.atZone(zone).toLocalTime(), until, movedFrom)
     }
 }

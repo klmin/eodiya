@@ -14,7 +14,7 @@ import java.util.UUID
 
 @Entity
 @Table(name = "appointments")
-internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, timeZone: String, localTime: LocalTime?, until: LocalDate?) {
+internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, timeZone: String, localTime: LocalTime?, until: LocalDate?, movedFrom: LocalDate?) {
 
     @Id
     @Column(name = "room_id")
@@ -48,5 +48,9 @@ internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Insta
 
     @Column(name = "repeats_until")
     var until: LocalDate? = until
+        protected set
+
+    @Column(name = "moved_from")
+    var movedFrom: LocalDate? = movedFrom
         protected set
 }

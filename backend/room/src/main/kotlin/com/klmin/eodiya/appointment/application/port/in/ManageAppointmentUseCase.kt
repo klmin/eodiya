@@ -19,6 +19,9 @@ interface ManageAppointmentUseCase {
     /** 되풀이하는 약속의 이번 것만 건너뛴다. 마지막이면 약속이 없어진다. 되풀이하지 않거나, 그사이 바뀌었거나 없어졌으면 ConflictException. */
     fun skip(command: SkipAppointmentCommand)
 
+    /** 되풀이하는 약속의 이번 것만 시각을 옮기고 답을 새로 받는다. 다음 것은 원래 시각이다. ConflictException 은 skip 과 같다. */
+    fun move(command: MoveAppointmentCommand)
+
     /** 가는지 답한다. 그사이 약속이 바뀌었거나 없어졌으면 ConflictException. */
     fun answer(command: AnswerAppointmentCommand)
 }
@@ -33,6 +36,9 @@ data class AnswerAppointmentCommand(val roomId: UUID, val memberId: UUID, val pl
 
 /** startsAt 은 건너뛰려고 본 약속의 시각이다. 둘이 같이 눌러도 한 번만 건너뛴다. */
 data class SkipAppointmentCommand(val roomId: UUID, val memberId: UUID, val startsAt: Instant)
+
+/** startsAt 은 옮기려고 본 약속의 시각이다. */
+data class MoveAppointmentCommand(val roomId: UUID, val memberId: UUID, val startsAt: Instant, val to: Instant)
 
 /** timeZone 은 방에 남기는 말에 시각을 적고 되풀이하는 날을 세는 데 쓴다. 예) Asia/Seoul. until 은 되풀이하는 마지막 날이다. */
 data class SetAppointmentCommand(val roomId: UUID, val memberId: UUID, val place: String, val startsAt: Instant, val repeat: Repeat?, val timeZone: String, val until: LocalDate? = null) {

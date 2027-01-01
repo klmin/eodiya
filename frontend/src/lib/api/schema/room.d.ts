@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/appointment/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/invite-code": {
         parameters: {
             query?: never;
@@ -622,6 +638,12 @@ export interface components {
         SkipAppointmentRequest: {
             /** Format: date-time */
             startsAt: string;
+        };
+        MoveAppointmentRequest: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            to: string;
         };
         RenameRoomRequest: {
             name: string;
@@ -1349,6 +1371,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SkipAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveAppointmentRequest"];
             };
         };
         responses: {

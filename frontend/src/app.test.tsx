@@ -598,6 +598,34 @@ describe("약속", () => {
     expect(screen.getByRole("button", { name: "매주", pressed: true })).toBeInTheDocument();
   });
 
+  it("이번만 시각을 바꾸고, 실패하면 쓴 것을 남긴다", async () => {
+    const original = new Date("2030-01-02T19:30").toISOString();
+    const to = new Date("2030-01-02T21:00").toISOString();
+    let startsAt = original;
+    let fail = true;
+    const fetchMock = await openWith(() => ({ place: "강남역", startsAt, repeat: "WEEKLY" }), {
+      [`POST ${APPOINTMENT}/move`]: () => {
+        if (fail) return Response.json({ detail: "그사이 약속이 바뀌었어요." }, { status: 409 });
+        startsAt = to;
+        return new Response(null, { status: 204 });
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "이번만 시각 바꾸기" }));
+    const input = screen.getByLabelText("이번 시각");
+    expect(input).toHaveValue("2030-01-02T19:30");
+    fireEvent.change(input, { target: { value: "2030-01-02T21:00" } });
+    await userEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+    expect(await screen.findByText("그사이 약속이 바뀌었어요.")).toBeInTheDocument();
+    expect(screen.getByLabelText("이번 시각")).toHaveValue("2030-01-02T21:00");
+
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+
+    await vi.waitFor(() => expect(document.querySelector("time")).toHaveAttribute("datetime", to));
+    const post = fetchMock.mock.calls.findLast(([url]) => String(url).endsWith("/move"));
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ startsAt: original, to });
+  });
+
   it("되풀이할 때만 끝나는 날을 정하고, 한 번으로 바꾸면 보내지 않는다", async () => {
     let saved: object = { place: "강남역", startsAt: inMinutes(600), repeat: "WEEKLY" };
     const fetchMock = await openWith(() => saved, {

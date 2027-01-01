@@ -17,6 +17,7 @@ import {
 import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
 import { timeText } from "./local-time";
+import { MoveForm } from "./move-form";
 import { repeatText } from "./repeat";
 
 const MINUTE_MS = 60_000;
@@ -36,7 +37,7 @@ export function AppointmentCard({
 }) {
   const roomId = room.id;
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<"all" | "once" | null>(null);
   const { data, error } = useQuery({
     queryKey: roomKeys.appointment(roomId),
     queryFn: ({ signal }) => getAppointment(roomId, signal),
@@ -61,33 +62,40 @@ export function AppointmentCard({
   const declined = data?.answers.some((a) => a.memberId === myId && !a.going);
   return (
     <section aria-label="약속" className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      {editing ? (
+      {editing === "once" && data ? (
+        <MoveForm roomId={roomId} appointment={data} onClose={() => setEditing(null)} />
+      ) : editing ? (
         <AppointmentForm
           roomId={roomId}
           appointment={data ?? null}
-          onClose={() => setEditing(false)}
+          onClose={() => setEditing(null)}
         />
       ) : data ? (
         <>
           <Details appointment={data} notSharing={live?.sharing === false && !declined} />
           <AppointmentAnswers room={room} myId={myId} appointment={data} />
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="outline" onClick={() => setEditing("all")}>
               약속 바꾸기
             </Button>
             {data.repeat && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={change.isPending}
-                onClick={() => {
-                  if (window.confirm("이번 약속만 건너뛸까요? 다음 약속으로 넘어가요.")) {
-                    change.mutate(data);
-                  }
-                }}
-              >
-                이번만 건너뛰기
-              </Button>
+              <>
+                <Button size="sm" variant="ghost" onClick={() => setEditing("once")}>
+                  이번만 시각 바꾸기
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={change.isPending}
+                  onClick={() => {
+                    if (window.confirm("이번 약속만 건너뛸까요? 다음 약속으로 넘어가요.")) {
+                      change.mutate(data);
+                    }
+                  }}
+                >
+                  이번만 건너뛰기
+                </Button>
+              </>
             )}
             <Button
               size="sm"
@@ -109,7 +117,7 @@ export function AppointmentCard({
       ) : data === null ? (
         <div className="flex items-center justify-between gap-4">
           <p>언제 어디서 만날까요?</p>
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button size="sm" variant="outline" onClick={() => setEditing("all")}>
             약속 정하기
           </Button>
         </div>

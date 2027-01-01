@@ -89,6 +89,14 @@ export function skipAppointment(id: string, { startsAt }: Appointment): Promise<
   });
 }
 
+/** 되풀이하는 약속의 이번 것만 시각을 옮긴다. 그사이 바뀌었으면 409 로 실패한다. */
+export function moveAppointment(id: string, { startsAt }: Appointment, to: Date): Promise<void> {
+  return request<void>(`${roomPath(id)}/appointment/move`, {
+    method: "POST",
+    body: JSON.stringify({ startsAt, to: to.toISOString() }),
+  });
+}
+
 /** 보고 있는 약속에 답한다. 그사이 바뀌었으면 409 로 실패한다. */
 export function answerAppointment(
   id: string,
