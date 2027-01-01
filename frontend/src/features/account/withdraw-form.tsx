@@ -1,24 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useMutation } from "@tanstack/react-query";
 
 import { FormError } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { setMe } from "@/features/auth/me-cache";
-import { forgetPush } from "@/features/push/browser-push";
+import { leaveTo } from "@/features/auth/leave";
 import { errorMessage } from "@/lib/api/client";
 import { withdraw } from "@/lib/api/members";
 
 export function WithdrawForm() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { mutate, isPending, error } = useMutation({
     mutationFn: withdraw,
-    onSuccess: async () => {
-      // 다음에 로그인하는 사람이 이 화면으로 돌아오지 않게 먼저 옮긴다
-      await navigate("/");
-      setMe(queryClient, null);
-      forgetPush().catch(() => {});
-    },
+    // 화면 안에서 옮기면 로그아웃이 먼저 그려져, 다음에 로그인하는 사람이 이 화면으로 올 수 있다
+    onSuccess: () => leaveTo("/"),
   });
   return (
     <div className="flex flex-col gap-4">

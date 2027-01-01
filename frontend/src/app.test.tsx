@@ -798,7 +798,7 @@ describe("약관", () => {
     await userEvent.click(await screen.findByText("동의하지 않고 탈퇴하기"));
     await userEvent.click(screen.getByRole("button", { name: "탈퇴하기" }));
 
-    expect(await screen.findByRole("button", { name: "로그인하고 시작하기" })).toBeInTheDocument();
+    await vi.waitFor(() => expect(goTo).toHaveBeenLastCalledWith("/"));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/me/withdrawal");
   });
 
