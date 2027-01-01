@@ -25,6 +25,10 @@ export function rename(nickname: string): Promise<Me> {
   return request<Me>("/api/me/nickname", { method: "PUT", body: JSON.stringify({ nickname }) });
 }
 
+export function getRecord(): Promise<components["schemas"]["AccountRecordResponse"]> {
+  return request("/api/me/record");
+}
+
 /** version 은 화면이 보여 준 약관의 판. */
 export function agreeToTerms(version: string): Promise<void> {
   return request<void>("/api/me/terms-agreement", {

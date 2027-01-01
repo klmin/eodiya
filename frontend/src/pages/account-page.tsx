@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { DownloadData } from "@/features/account/download-data";
 import { LogoutOthers } from "@/features/account/logout-others";
 import { NicknameForm } from "@/features/account/nickname-form";
 import { WithdrawForm } from "@/features/account/withdraw-form";
@@ -28,6 +29,10 @@ export function AccountPage() {
       <section className="flex flex-col gap-3 border-t pt-8">
         <h2 className="font-semibold">차단한 사람</h2>
         <BlockedList />
+      </section>
+      <section className="flex flex-col gap-3 border-t pt-8">
+        <h2 className="font-semibold">내 정보</h2>
+        <DownloadData />
       </section>
       <section className="flex flex-col gap-3 border-t pt-8">
         <h2 className="font-semibold">회원 탈퇴</h2>

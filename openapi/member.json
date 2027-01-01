@@ -120,6 +120,24 @@
         }
       }
     },
+    "/api/me/record" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "record",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountRecordResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/other-sessions" : {
       "delete" : {
         "tags" : [ "account-controller" ],
@@ -183,6 +201,39 @@
           }
         },
         "required" : [ "url" ]
+      },
+      "AccountRecordResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "description" : "로그인 서버의 계정 번호"
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "agreements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TermsAgreementResponse"
+            }
+          }
+        },
+        "required" : [ "account", "agreements", "joinedAt" ]
+      },
+      "TermsAgreementResponse" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "string"
+          },
+          "agreedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "agreedAt", "version" ]
       }
     }
   }

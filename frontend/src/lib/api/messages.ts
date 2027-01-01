@@ -113,3 +113,11 @@ export function sendPhoto(roomId: string, photo: Blob, requestId: string): Promi
 export function photoUrl(roomId: string, seq: number): string {
   return `${messagesPath(roomId)}/${seq}/photo`;
 }
+
+/** 나간 방의 것까지, 내가 보낸 것을 오래된 것부터. */
+export function listSentMessages(
+  cursor: string | null,
+): Promise<components["schemas"]["SentMessageListResponse"]> {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return request(`/api/me/messages${query}`);
+}

@@ -1,9 +1,11 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.common.security.SsoClient
+import com.klmin.eodiya.member.application.port.`in`.AgreeToTermsUseCase
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.SignInUseCase
 import com.klmin.eodiya.member.domain.Account
+import com.klmin.eodiya.member.domain.Terms
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -50,6 +52,9 @@ class ApiFlowTests {
     private lateinit var getMembersUseCase: GetMembersUseCase
 
     @Autowired
+    private lateinit var agreeToTermsUseCase: AgreeToTermsUseCase
+
+    @Autowired
     private lateinit var fakeSso: FakeSso
 
     @Autowired
@@ -80,6 +85,22 @@ class ApiFlowTests {
         val second = browser.login(subject, nickname = "민")
 
         assertThat(me(second)).isEqualTo(me(first)).contains("새 이름")
+    }
+
+    @Test
+    fun showsMyOwnRecord() {
+        val session = browser.login(subject)
+        val memberId = getMembersUseCase.findByAccount(Account(fakeSso.issuer, subject))!!.id
+        agreeToTermsUseCase.agree(memberId, Terms.VERSION)
+
+        mockMvc.get("/api/me/record") { cookie(session) }.andExpect {
+            status { isOk() }
+            jsonPath("$.account") { value(subject) }
+            jsonPath("$.joinedAt") { isNotEmpty() }
+            jsonPath("$.agreements.length()") { value(1) }
+            jsonPath("$.agreements[0].version") { value(Terms.VERSION) }
+        }
+        mockMvc.get("/api/me/record").andExpect { status { isUnauthorized() } }
     }
 
     @Test

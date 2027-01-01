@@ -436,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/blocks": {
         parameters: {
             query?: never;
@@ -790,6 +806,20 @@ export interface components {
         };
         ReadReceiptsResponse: {
             enabled: boolean;
+        };
+        SentMessageListResponse: {
+            messages: components["schemas"]["SentMessageResponse"][];
+            /** Format: uuid */
+            nextCursor?: string | null;
+        };
+        SentMessageResponse: {
+            /** Format: uuid */
+            roomId: string;
+            text: string;
+            /** @description 사진을 보낸 메시지 */
+            photo: boolean;
+            /** Format: date-time */
+            sentAt: string;
         };
         BlockedListResponse: {
             members: components["schemas"]["BlockedMemberResponse"][];
@@ -1747,6 +1777,28 @@ export interface operations {
                 };
                 content: {
                     "text/calendar;charset=UTF-8": string;
+                };
+            };
+        };
+    };
+    listSent: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMessageListResponse"];
                 };
             };
         };
