@@ -6,7 +6,7 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 |---|---|
 | `stack.yaml` | 서버, 고정 IP, S3, ECR, 신고 메일(SES), 장애 알림(CloudWatch, SNS), GitHub Actions 가 맡을 역할 (CloudFormation) |
 | `setup.sh` | 위의 것을 만들고 비밀값을 만들어 SSM Parameter Store 에 넣는다 |
-| `../prod/` | 서버에서 도는 compose, Caddy, 배포·백업·상태 알림 스크립트 |
+| `../prod/` | 서버에서 도는 compose, Caddy, 배포·백업·되살리기·상태 알림 스크립트 |
 | `../../.github/workflows/deploy.yml` | 이미지를 만들어 서버에 배포한다. 사람이 누를 때만 돈다 |
 
 ## 처음 한 번
@@ -90,19 +90,23 @@ SSM 콘솔의 Run Command 에서 문서 `eodiya-deploy` 를 고르고 `Version` 
 
 ## 백업과 되살리기
 
-매일 새벽 4시에 데이터베이스마다 S3 `backup/` 에 두고 14일 뒤에 지운다. 되살릴 때는 서버에서 서비스를 멈추고 하나씩 넣는다. 지금 있는 데이터를 덮어쓴다.
+매일 새벽 4시에 데이터베이스마다 S3 `backup/` 에 두고 14일 뒤에 지운다. 올리기 전에 빈 데이터베이스에 되살려 본다 ([ADR 0035](../../docs/adr/0035-restore.md)).
+
+되살릴 때는 먼저 어느 때의 것이 있는지 본다.
 
 ```bash
-sudo docker stop eodiya-room-1 eodiya-debezium-room-1
+sudo bash -c '. /opt/eodiya/.env && aws s3 ls "s3://$OPS_BUCKET/backup/"'
 ```
 
-```bash
-sudo aws s3 cp s3://버킷/backup/날짜/room.dump - | sudo docker exec -i eodiya-postgres-1 pg_restore -U app -d room --clean --if-exists --single-transaction
-```
+고른 때로 되살린다. **지금 있는 데이터를 덮어쓰고**, 몇 분 동안 접속이 안 된다. 지금 것도 먼저 백업하므로 잘못 골랐으면 그것으로 다시 돌린다.
 
 ```bash
-sudo docker start eodiya-room-1 eodiya-debezium-room-1
+sudo bash /opt/eodiya/app/infra/prod/restore.sh 2027-01-01T190000Z
 ```
+
+끝에 데이터베이스 이름(`member`, `room`, `push`)을 적으면 그것만 되살린다. 서로 어긋날 수 있으니 되도록 셋을 같이 되살린다. 지금 것이 망가져 백업에서 멈추면 `sudo SKIP_BACKUP=1 bash ...` 로 돌린다.
+
+되살린 뒤에는 그사이 **탈퇴한 사람이 돌아와 있다.** 다시 지워야 한다.
 
 ## 모두 없애기
 
