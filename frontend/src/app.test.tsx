@@ -692,6 +692,33 @@ describe("약속", () => {
   });
 });
 
+describe("읽음 표시", () => {
+  it("계정에서 끄고, 실패하면 까닭을 보인다", async () => {
+    let enabled = true;
+    let fail = true;
+    const fetchMock = stubApi({
+      ...loggedIn,
+      "GET /api/me/blocks": () => Response.json({ members: [], nextCursor: null }),
+      "GET /api/me/read-receipts": () => Response.json({ enabled }),
+      "PUT /api/me/read-receipts": () => {
+        if (fail) return Response.json({ detail: "잠시 뒤에 다시 해 주세요." }, { status: 429 });
+        enabled = false;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderWithQuery(<App />, { route: "/account" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "읽음 표시 끄기" }));
+    expect(await screen.findByText("잠시 뒤에 다시 해 주세요.")).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "읽음 표시 끄기" }));
+
+    expect(await screen.findByRole("button", { name: "읽음 표시 켜기" })).toBeInTheDocument();
+    const put = fetchMock.mock.calls.findLast(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ enabled: false });
+  });
+});
+
 describe("이용 제한", () => {
   it("막힌 사람은 이유를 물을 곳과 탈퇴만 본다", async () => {
     const fetchMock = stubApi({ "GET /api/me": () => Response.json({ ...ME, suspended: true }) });

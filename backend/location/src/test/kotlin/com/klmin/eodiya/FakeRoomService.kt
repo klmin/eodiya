@@ -26,6 +26,9 @@ class FakeRoomService {
         /** 비우면 읽은 곳을 모르는 예전 room 처럼 답한다. */
         val reads = ConcurrentHashMap<UUID, LongRange>()
 
+        /** 읽음 표시를 끈 사람. */
+        val receiptsOff: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+
         @Volatile
         var ownerId: UUID? = null
     }
@@ -57,7 +60,7 @@ class FakeRoomService {
             what == "presence" -> {
                 val participants = room.participants.entries.sortedBy { it.value }.joinToString { (id, joinedAt) -> """{"memberId":"$id","joinedAt":"$joinedAt"}""" }
                 val blocks = room.blocks.joinToString { (blocker, blocked) -> """{"blockerId":"$blocker","blockedId":"$blocked"}""" }
-                val reads = room.reads.entries.joinToString { (id, seqs) -> """{"memberId":"$id","after":${seqs.first - 1},"upTo":${seqs.last}}""" }
+                val reads = room.reads.entries.joinToString { (id, seqs) -> """{"memberId":"$id","after":${seqs.first - 1},"upTo":${seqs.last},"off":${id in room.receiptsOff}}""" }
                 val readsField = if (room.reads.isEmpty()) "" else ""","reads":[$reads]"""
                 exchange.answer(200, """{"participants":[$participants],"blocks":[$blocks],"ownerId":${room.ownerId?.let { "\"$it\"" }},"roomName":"${room.name}","latestMessageSeq":${room.messages.size},"deletedMessageCount":${room.deletedMessageCount},"reactionChangeCount":${room.reactionChangeCount}$readsField}""")
             }

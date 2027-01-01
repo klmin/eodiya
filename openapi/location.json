@@ -435,7 +435,7 @@
           },
           "reads" : {
             "type" : "array",
-            "description" : "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다",
+            "description" : "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다. 내가 읽음 표시를 껐으면 비어 있다",
             "items" : {
               "$ref" : "#/components/schemas/ReadResponse"
             }

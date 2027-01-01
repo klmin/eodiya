@@ -13,6 +13,7 @@ export const roomKeys = {
   detail: (id: string) => ["rooms", "detail", id] as const,
   appointment: (id: string) => ["rooms", "appointment", id] as const,
   poll: (id: string) => ["rooms", "poll", id] as const,
+  readReceipts: ["read-receipts"] as const,
   invitation: (code: string) => ["rooms", "invitation", code] as const,
 };
 
@@ -65,6 +66,18 @@ export async function getAppointment(
 ): Promise<Appointment | null> {
   type Body = components["schemas"]["RoomAppointmentResponse"];
   return (await request<Body>(`${roomPath(id)}/appointment`, { signal })).appointment ?? null;
+}
+
+export async function getReadReceipts(signal?: AbortSignal): Promise<boolean> {
+  type Body = components["schemas"]["ReadReceiptsResponse"];
+  return (await request<Body>("/api/me/read-receipts", { signal })).enabled;
+}
+
+export function setReadReceipts(enabled: boolean): Promise<void> {
+  return request<void>("/api/me/read-receipts", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 /** null 이면 취소한다. */

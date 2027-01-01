@@ -36,7 +36,7 @@ data class LiveRoomResponse(
     @field:Schema(requiredMode = REQUIRED, description = "방의 마지막 메시지 번호. 없으면 0") val latestMessageSeq: Long,
     @field:Schema(requiredMode = REQUIRED, description = "방에서 지운 메시지의 수. 늘어나면 읽어 둔 대화를 다시 읽는다") val deletedMessageCount: Long,
     @field:Schema(requiredMode = REQUIRED, description = "방에서 메시지의 반응이나 글이 바뀐 횟수. 늘어나면 읽어 둔 대화를 다시 읽는다") val reactionChangeCount: Long,
-    @field:Schema(requiredMode = REQUIRED, description = "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다") val reads: List<ReadResponse>,
+    @field:Schema(requiredMode = REQUIRED, description = "나를 뺀 참여자들이 대화를 읽은 곳. 누구인지는 싣지 않는다. 내가 읽음 표시를 껐으면 비어 있다") val reads: List<ReadResponse>,
     @field:Schema(requiredMode = REQUIRED) val participants: List<LiveParticipantResponse>,
 ) {
     companion object {

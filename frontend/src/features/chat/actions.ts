@@ -1,3 +1,4 @@
+import { setReadReceipts } from "@/lib/api/rooms";
 import { type ActionState, toState } from "@/lib/action-state";
 import { editMessage } from "@/lib/api/messages";
 
@@ -15,4 +16,8 @@ export function submitEdit(
     Promise.all(feeds.map((feed) => feed?.show(response))),
     "고치지 못했습니다. 다시 시도해 주세요.",
   );
+}
+
+export function submitReadReceipts(enabled: boolean): Promise<ActionState> {
+  return toState(setReadReceipts(enabled));
 }

@@ -27,6 +27,7 @@ import com.klmin.eodiya.room.application.port.`in`.RoomListResult
 import com.klmin.eodiya.room.application.port.`in`.RoomSummaryResult
 import com.klmin.eodiya.room.application.port.out.LoadRoomPort
 import com.klmin.eodiya.room.application.port.out.PublishRoomEventPort
+import com.klmin.eodiya.room.application.port.out.ReadReceiptsPort
 import com.klmin.eodiya.room.application.port.out.SaveRoomPort
 import com.klmin.eodiya.room.domain.InviteCode
 import com.klmin.eodiya.room.domain.Room
@@ -46,6 +47,7 @@ import java.util.UUID
 class RoomService(
     private val loadRoomPort: LoadRoomPort,
     private val saveRoomPort: SaveRoomPort,
+    private val readReceiptsPort: ReadReceiptsPort,
     private val getMembersUseCase: GetMembersUseCase,
     private val getBlocksUseCase: GetBlocksUseCase,
     private val events: PublishRoomEventPort,
@@ -180,7 +182,12 @@ class RoomService(
     override fun getPresence(roomId: UUID): PresenceResult {
         val room = loadRoomPort.findById(roomId) ?: return PresenceResult(emptyList(), emptyList(), null, "", 0, 0, 0, emptyList())
         val readSeqs = loadRoomPort.findReadSeqs(roomId)
-        val reads = room.participants.map { ReadResult(it.memberId, it.joinedSeq, maxOf(it.joinedSeq, readSeqs[it.memberId] ?: 0)) }
+        val offIds = readReceiptsPort.findOffAmong(room.participants.map { it.memberId })
+        // 읽음 표시를 끈 사람은 아무것도 읽지 않은 것으로 답한다. 빼면 남은 사람만으로 "모두 읽음" 이 된다
+        val reads = room.participants.map {
+            val off = it.memberId in offIds
+            ReadResult(it.memberId, it.joinedSeq, if (off) it.joinedSeq else maxOf(it.joinedSeq, readSeqs[it.memberId] ?: 0), off)
+        }
         return PresenceResult(room.participants, getBlocksUseCase.getAmong(room.participants.map { it.memberId }), room.ownerId, room.name, room.lastMessageSeq, room.deletedMessageCount, room.reactionChangeCount, reads)
     }
 
@@ -227,7 +234,7 @@ class RoomService(
     override fun markRead(roomId: UUID, memberId: UUID, seq: Long): Boolean {
         val raised = saveRoomPort.raiseReadSeq(roomId, memberId, seq)
         if (!raised) loadRoomPort.findById(roomId).visibleTo(memberId)
-        return raised
+        return raised && readReceiptsPort.findOffAmong(listOf(memberId)).isEmpty()
     }
 
     private fun List<Room>.toSummaries(memberId: UUID): List<RoomSummaryResult> {

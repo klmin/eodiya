@@ -388,6 +388,11 @@ class LiveLocationFlowTests {
 
         val reads = socket.await { !it["reads"].isEmpty }["reads"]
         assertThat(reads).isEqualTo(jsonMapper.readTree("""[{"after":0,"upTo":4}]"""))
+
+        // 내가 읽음 표시를 끄면 남의 것도 사라진다
+        room.receiptsOff += friend.id
+        publish("eodiya.room", "visibility-changed.v1", EventExamples.visibilityChanged(UUID.fromString(roomId)))
+        socket.await { it["reads"].isEmpty }
     }
 
     @Test

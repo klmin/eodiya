@@ -25,7 +25,7 @@ interface MessageSequenceUseCase {
      */
     fun next(roomId: UUID, memberId: UUID, automatic: Boolean = false): NextMessageResult
 
-    /** 이 번호까지 읽었다. 더 뒤를 이미 읽었으면 그대로 두고 false. */
+    /** 이 번호까지 읽었다. 남에게 보일 것이 바뀌었으면 true. 더 뒤를 이미 읽었으면 그대로 두고, 읽음 표시를 껐으면 적기만 하고 false. */
     fun markRead(roomId: UUID, memberId: UUID, seq: Long): Boolean
 }
 

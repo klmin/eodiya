@@ -66,6 +66,17 @@ class LiveRoomTest {
     }
 
     @Test
+    fun whoeverTurnsOffReceiptsSeesNobodyElses() {
+        val other = UUID.randomUUID()
+        val reads = listOf(MessageRead(me, 0, 0, off = true), MessageRead(friend, 0, 2), MessageRead(other, 0, 1))
+        val room = LiveRoom(listOf(me, friend, other).map { participant(it, sharing = false) }, emptyList(), RoomState("방", 2, 0, null, reads), now)
+        fun seenBy(viewer: UUID) = room.viewedBy(viewer)!!.state.reads.map { it.memberId }
+
+        assertThat(seenBy(me)).isEmpty()
+        assertThat(seenBy(friend)).containsExactly(me, other)
+    }
+
+    @Test
     fun outsiderSeesNothing() {
         assertThat(room(participant(me, sharing = true)).viewedBy(UUID.randomUUID())).isNull()
     }

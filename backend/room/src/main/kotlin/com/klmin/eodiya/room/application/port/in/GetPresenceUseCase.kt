@@ -12,5 +12,5 @@ interface GetPresenceUseCase {
 /** blocks 는 참여자끼리의 차단. */
 data class PresenceResult(val participants: List<Participant>, val blocks: List<Block>, val ownerId: UUID?, val roomName: String, val latestMessageSeq: Long, val deletedMessageCount: Long, val reactionChangeCount: Long, val reads: List<ReadResult>)
 
-/** after 뒤부터 upTo 까지 읽었다. after 는 들어온 때의 번호라, 그 앞의 메시지는 읽은 것으로 세지 않는다. */
-data class ReadResult(val memberId: UUID, val after: Long, val upTo: Long)
+/** after 뒤부터 upTo 까지 읽었다. after 는 들어온 때의 번호라, 그 앞의 메시지는 읽은 것으로 세지 않는다. off 는 읽음 표시를 껐다는 뜻으로, 아무것도 읽지 않은 것으로 답하고 남이 읽은 것도 보여 주지 않는다. */
+data class ReadResult(val memberId: UUID, val after: Long, val upTo: Long, val off: Boolean = false)

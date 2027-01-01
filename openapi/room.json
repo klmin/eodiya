@@ -449,6 +449,43 @@
         }
       }
     },
+    "/api/me/read-receipts" : {
+      "get" : {
+        "tags" : [ "read-receipts-controller" ],
+        "operationId" : "getReadReceipts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReadReceiptsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "read-receipts-controller" ],
+        "operationId" : "setReadReceipts",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReadReceiptsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/me/blocks/{blockedId}" : {
       "put" : {
         "tags" : [ "block-controller" ],
@@ -1523,6 +1560,15 @@
         },
         "required" : [ "muted" ]
       },
+      "ReadReceiptsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
       "OpenRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -1837,6 +1883,15 @@
             "description" : "정한 약속이 없으면 없다"
           }
         }
+      },
+      "ReadReceiptsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
       },
       "BlockedListResponse" : {
         "type" : "object",
