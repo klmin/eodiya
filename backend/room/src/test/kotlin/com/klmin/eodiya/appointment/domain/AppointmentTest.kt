@@ -73,6 +73,29 @@ class AppointmentTest {
     }
 
     @Test
+    fun movesOnlyThisOne() {
+        val weekly = set(after = Duration.ofDays(1), repeat = Repeat.WEEKLY)
+        val original = weekly.startsAt + Duration.ofDays(7)
+
+        // 날과 시각을 모두 바꿔도, 두 번 옮기거나 장소를 바꿔도 다음은 원래대로다
+        val moved = weekly.move(weekly.startsAt + Duration.ofHours(50), NOW)!!
+        val again = moved.move(NOW + Duration.ofMinutes(20), NOW)!!
+        val elsewhere = Appointment.set(again.roomId, "공원", again.startsAt, Repeat.WEEKLY, SEOUL, NOW, again)
+        assertThat(listOf(moved, again, again.remind(), elsewhere).map { it.next(NOW)!!.startsAt }).containsOnly(original)
+        assertThat(listOf(moved.reminded, again.reminded)).containsExactly(false, true)
+        assertThat(moved.next(NOW)!!.movedFrom).isNull()
+        // 약속 자체를 다른 시각으로 바꾸면 그 시각부터 새로 센다
+        val changed = Appointment.set(moved.roomId, "역", moved.startsAt.plusSeconds(60), Repeat.WEEKLY, SEOUL, NOW, moved)
+        assertThat(changed.next(NOW)!!.startsAt).isEqualTo(changed.startsAt + Duration.ofDays(7))
+
+        assertThat(weekly.move(weekly.startsAt, NOW)).isSameAs(weekly)
+        assertThat(set().move(NOW + Duration.ofHours(2), NOW)).isNull()
+        listOf(NOW, original, NOW + Duration.ofDays(366)).forEach {
+            assertThatThrownBy { weekly.move(it, NOW) }.isInstanceOf(DomainValidationException::class.java)
+        }
+    }
+
+    @Test
     fun stopsAfterTheLastDay() {
         val firstDay = LocalDate.parse("2026-01-01")
         fun until(day: LocalDate?, repeat: Repeat? = Repeat.DAILY) = Appointment.set(UUID.randomUUID(), "강남역", NOW + Duration.ofHours(1), repeat, SEOUL, NOW, until = day)

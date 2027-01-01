@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.klmin.eodiya.appointment.application.port.`in`.AnswerAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
+import com.klmin.eodiya.appointment.application.port.`in`.MoveAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.SkipAppointmentCommand
 import com.klmin.eodiya.appointment.domain.Appointment
@@ -59,6 +60,13 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
         manageAppointmentUseCase.skip(SkipAppointmentCommand(roomId, memberId, request.startsAt!!))
     }
 
+    @RateLimited("change-appointment", limit = 20, periodSeconds = 600)
+    @PostMapping("/move")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun move(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: MoveAppointmentRequest) {
+        manageAppointmentUseCase.move(MoveAppointmentCommand(roomId, memberId, request.startsAt!!, request.to!!))
+    }
+
     @RateLimited("answer-appointment", limit = 20, periodSeconds = 600)
     @PutMapping("/answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -84,6 +92,9 @@ data class SetAppointmentRequest(
 
 /** startsAt 은 건너뛰려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. */
 data class SkipAppointmentRequest(@field:NotNull val startsAt: Instant?)
+
+/** startsAt 은 옮기려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. to 는 다음 약속보다 앞이어야 한다. */
+data class MoveAppointmentRequest(@field:NotNull val startsAt: Instant?, @field:NotNull val to: Instant?)
 
 /** place 와 startsAt 은 보고 답한 약속이다. 그사이 바뀌었으면 409 다. */
 data class AnswerAppointmentRequest(

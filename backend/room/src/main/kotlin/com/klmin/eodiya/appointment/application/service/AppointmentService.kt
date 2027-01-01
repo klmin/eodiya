@@ -4,6 +4,7 @@ import com.klmin.eodiya.appointment.application.port.`in`.AnswerAppointmentComma
 import com.klmin.eodiya.appointment.application.port.`in`.AppointmentResult
 import com.klmin.eodiya.appointment.application.port.`in`.FollowAppointmentsUseCase
 import com.klmin.eodiya.appointment.application.port.`in`.ManageAppointmentUseCase
+import com.klmin.eodiya.appointment.application.port.`in`.MoveAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.SetAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.`in`.SkipAppointmentCommand
 import com.klmin.eodiya.appointment.application.port.out.AppointmentAnswerPort
@@ -84,6 +85,16 @@ class AppointmentService(
     }
 
     @Transactional
+    override fun move(command: MoveAppointmentCommand): Unit = with(command) {
+        messageSequenceUseCase.hold(roomId, memberId)
+        val before = settle(roomId)?.takeIf { it.startsAt == startsAt } ?: throw changed()
+        val moved = before.move(to.truncatedTo(ChronoUnit.MICROS), clock.instant()) ?: throw changed()
+        if (moved === before) return
+        moveTo(moved)
+        say(roomId, memberId, "📅 이번 약속만 시각을 바꿨어요: ${moved.describe()}")
+    }
+
+    @Transactional
     override fun answer(command: AnswerAppointmentCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
         settle(roomId)?.takeIf { it.place == place && it.startsAt == startsAt } ?: throw changed()
@@ -132,7 +143,7 @@ class AppointmentService(
         return stored?.at(clock.instant())?.also { if (!it.isSameMeeting(stored)) moveTo(it) }
     }
 
-    /** 답은 그날의 것이라 다음 약속에는 다시 묻는다. */
+    /** 답은 그날 그 시각의 것이라 다시 묻는다. */
     private fun moveTo(next: Appointment) {
         appointmentPort.save(next)
         answerPort.clear(next.roomId)
