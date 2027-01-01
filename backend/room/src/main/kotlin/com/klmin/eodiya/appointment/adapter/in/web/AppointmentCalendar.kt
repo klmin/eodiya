@@ -3,7 +3,7 @@ package com.klmin.eodiya.appointment.adapter.`in`.web
 import com.klmin.eodiya.appointment.domain.Appointment
 import com.klmin.eodiya.appointment.domain.Repeat
 import java.time.Instant
-import java.time.LocalDateTime
+import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -23,18 +23,20 @@ internal object AppointmentCalendar {
     private val CONTROLS = Regex("\\p{Cntrl}")
     private const val LINE_MAX_BYTES = 75
 
-    /** 서머타임이 바뀌는 때를 적어 두는 기간. 그 뒤는 캘린더가 시간대 이름으로 안다. */
-    private val ZONE_KNOWN_FOR: Period = Period.ofYears(5)
+    /** 시각을 하나씩 적을 때 어디까지 적는지. */
+    private val LISTED_FOR: Period = Period.ofYears(1)
 
     fun write(roomName: String, appointment: Appointment, now: Instant): String = with(appointment) {
-        val following = following()
+        val first = following().firstOrNull()
+        // 서머타임이 있으면 캘린더마다 밀리는 날과 바뀌는 때를 다르게 셀 수 있어, 규칙 대신 시각을 하나씩 적는다
+        val steady = first != null && zone.rules.nextTransition(timeOn(first)) == null
         buildList {
             add("BEGIN:VCALENDAR")
             add("VERSION:2.0")
             add("PRODID:-//eodiya//appointment//KO")
-            if (following != null) addAll(timeZone(zone, following))
+            if (steady) addAll(timeZone())
             addAll(event("$roomId-$day", roomName, place, now, "DTSTART:${UTC.format(startsAt)}"))
-            if (following != null) addAll(event("$roomId", roomName, place, now, "DTSTART;TZID=${zone.tzid}:${LOCAL.format(following)}", "RRULE:${rule()}"))
+            if (first != null) addAll(event("$roomId", roomName, place, now, *(if (steady) rule(first) else times()).toTypedArray()))
             add("END:VCALENDAR")
         }.joinToString("") { fold(it) + "\r\n" }
     }
@@ -50,33 +52,23 @@ internal object AppointmentCalendar {
         "END:VEVENT",
     )
 
-    private fun Appointment.rule(): String {
+    private fun Appointment.rule(first: LocalDate): List<String> {
         val every = when (checkNotNull(repeat)) {
             Repeat.DAILY -> "FREQ=DAILY"
             Repeat.WEEKDAYS -> "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
             Repeat.WEEKLY -> "FREQ=WEEKLY"
         }
-        return every + until?.let { ";UNTIL=${UTC.format(it.atTime(localTime).atZone(zone))}" }.orEmpty()
+        return listOf("DTSTART;TZID=${zone.tzid}:${LOCAL.format(first.atTime(localTime))}", "RRULE:$every${until?.let { ";UNTIL=${UTC.format(timeOn(it))}" }.orEmpty()}")
     }
 
-    private fun timeZone(zone: ZoneId, from: LocalDateTime): List<String> {
-        val rules = zone.rules
-        val start = from.atZone(zone).toInstant()
-        val end = from.plus(ZONE_KNOWN_FOR).atZone(zone).toInstant()
-        val changes = generateSequence(rules.nextTransition(start)) { rules.nextTransition(it.instant) }.takeWhile { it.instant < end }
-        return buildList {
-            add("BEGIN:VTIMEZONE")
-            add("TZID:${zone.tzid}")
-            val offset = rules.getOffset(start)
-            addAll(offsetFrom(LocalDateTime.of(1970, 1, 1, 0, 0), offset, offset, rules.isDaylightSavings(start)))
-            changes.forEach { addAll(offsetFrom(it.dateTimeBefore, it.offsetBefore, it.offsetAfter, rules.isDaylightSavings(it.instant))) }
-            add("END:VTIMEZONE")
-        }
+    private fun Appointment.times(): List<String> {
+        val times = following().takeWhile { it <= day + LISTED_FOR }.map { UTC.format(timeOn(it)) }.toList()
+        return listOfNotNull("DTSTART:${times.first()}", times.drop(1).takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "RDATE:"))
     }
 
-    private fun offsetFrom(time: LocalDateTime, before: ZoneOffset, after: ZoneOffset, daylight: Boolean): List<String> {
-        val kind = if (daylight) "DAYLIGHT" else "STANDARD"
-        return listOf("BEGIN:$kind", "DTSTART:${LOCAL.format(time)}", "TZOFFSETFROM:${OFFSET.format(before)}", "TZOFFSETTO:${OFFSET.format(after)}", "END:$kind")
+    private fun Appointment.timeZone(): List<String> {
+        val offset = OFFSET.format(zone.rules.getOffset(startsAt))
+        return listOf("BEGIN:VTIMEZONE", "TZID:${zone.tzid}", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:$offset", "TZOFFSETTO:$offset", "END:STANDARD", "END:VTIMEZONE")
     }
 
     /** "+09:00" 같은 시간대의 콜론은 값의 시작으로 읽힌다. */

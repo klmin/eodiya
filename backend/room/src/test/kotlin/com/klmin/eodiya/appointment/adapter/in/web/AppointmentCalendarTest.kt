@@ -40,11 +40,19 @@ class AppointmentCalendarTest {
         assertThat(lines(moved)).contains("UID:$ROOM-2027-01-01@eodiya", "DTSTART:20270102T060000Z", "DTSTART;TZID=Asia/Seoul:20270108T190000")
     }
 
+    // 뉴욕은 2027-03-14 02:30 이 없어 03:30 으로 밀리고, 그날부터 UTC 와 네 시간 차이다
     @Test
-    fun writesWhenDaylightSavingChanges() {
-        val lines = lines(appointment(repeat = Repeat.DAILY, zone = "America/New_York"))
+    fun listsEachTimeWhereDaylightSavingIsUsed() {
+        val startsAt = Instant.parse("2027-01-02T07:30:00Z")
+        val calendar = AppointmentCalendar.write("가족", Appointment.set(ROOM, "강남역", startsAt, Repeat.DAILY, ZoneId.of("America/New_York"), NOW), NOW).replace("\r\n ", "")
 
-        assertThat(lines.joinToString("|")).contains("BEGIN:DAYLIGHT|DTSTART:20270314T020000|TZOFFSETFROM:-0500|TZOFFSETTO:-0400|END:DAYLIGHT")
+        assertThat(calendar).doesNotContain("RRULE", "TZID").contains("DTSTART:20270103T073000Z\r\nRDATE:20270104T073000Z,", "20270313T073000Z,20270314T073000Z,20270315T063000Z", "20280102T073000Z\r\n")
+        val last = appointment(repeat = Repeat.DAILY, until = LocalDate.of(2027, 1, 2), zone = "America/New_York")
+        assertThat(lines(last)).contains("DTSTART:20270103T000000Z").noneMatch { it.startsWith("RDATE") }
+    }
+
+    @Test
+    fun namesAZoneThatIsOnlyAnOffset() {
         assertThat(lines(appointment(repeat = Repeat.DAILY, zone = "+09:00"))).contains("TZID:+0900", "DTSTART;TZID=+0900:20270102T190000")
     }
 
