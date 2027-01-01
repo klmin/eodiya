@@ -107,6 +107,20 @@ class AppointmentTest {
     }
 
     @Test
+    fun changingTheRepeatOfAMovedOneKeepsTheSameDistance() {
+        val weekly = set(after = Duration.ofDays(1), repeat = Repeat.WEEKLY)
+        val moved = weekly.move(weekly.startsAt + Duration.ofDays(4), NOW)!!
+        fun change(before: Appointment, repeat: Repeat?, startsAt: Instant = before.startsAt) = Appointment.set(before.roomId, "강남역", startsAt, repeat, SEOUL, NOW, before)
+
+        assertThatThrownBy { change(moved, Repeat.DAILY) }.isInstanceOf(DomainValidationException::class.java)
+        // 시각을 새로 정하거나, 다음 것과 멀면 된다
+        assertThat(change(moved, Repeat.DAILY, moved.startsAt.plusSeconds(60)).movedFrom).isNull()
+        assertThat(change(moved, repeat = null).next(NOW)).isNull()
+        val near = weekly.move(weekly.startsAt + Duration.ofHours(1), NOW)!!
+        assertThat(change(near, Repeat.DAILY).next(NOW)!!.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(1))
+    }
+
+    @Test
     fun theLastOneMovedPastTheLastDayCanStillChangePlace() {
         val startsAt = NOW + Duration.ofDays(1)
         val lastDay = startsAt.atZone(SEOUL).toLocalDate()

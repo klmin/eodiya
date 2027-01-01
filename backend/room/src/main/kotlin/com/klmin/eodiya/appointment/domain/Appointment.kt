@@ -68,10 +68,12 @@ class Appointment private constructor(
         if (to == startsAt) return this
         if (to <= now) throw DomainValidationException("지난 시각으로 옮길 수 없습니다.")
         if (to > now + MAX_AHEAD) throw DomainValidationException("약속은 1년 안의 시각이어야 합니다.")
-        // 이번 것이 끝나야 다음 것으로 넘어간다. 더 뒤로 가면 다음 약속이 가려지고 알림도 가지 않는다
-        if (next(now)?.let { to > it.startsAt - REMIND_BEFORE - KEPT_AFTER_START } == true) throw DomainValidationException("다음 약속 3시간 30분 전까지만 옮길 수 있습니다.")
         return Appointment(roomId, place, to, reminded = to - REMIND_BEFORE <= now, repeat, zone, localTime, until, movedFrom = day)
+            .also { if (it.hidesNext(now)) throw DomainValidationException("다음 약속 3시간 30분 전까지만 옮길 수 있습니다.") }
     }
+
+    /** 이번 것이 끝나야 다음 것으로 넘어간다. 옮긴 것이 다음 것에 너무 가까우면 다음 것이 가려지고 알림도 가지 않는다. */
+    private fun hidesNext(now: Instant): Boolean = movedFrom != null && next(now)?.let { startsAt > it.startsAt - REMIND_BEFORE - KEPT_AFTER_START } == true
 
     companion object {
         const val PLACE_MAX_LENGTH = 50
@@ -99,6 +101,8 @@ class Appointment private constructor(
                 if (until > firstDay + MAX_REPEATING) throw DomainValidationException("끝나는 날은 1년 안이어야 합니다.")
             }
             return Appointment(roomId, trimmed, startsAt, reminded = startsAt - REMIND_BEFORE <= now, repeat, setZone, localTime, until, kept?.movedFrom)
+                // 되풀이나 끝나는 날을 바꾸면 다음 것이 앞당겨질 수 있다
+                .also { if (it.hidesNext(now)) throw DomainValidationException("옮겨 둔 이번 시각이 다음 약속과 너무 가깝습니다. 만날 시각도 새로 정해 주세요.") }
         }
 
         fun restore(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, zone: ZoneId, localTime: LocalTime, until: LocalDate?, movedFrom: LocalDate?) = Appointment(roomId, place, startsAt, reminded, repeat, zone, localTime, until, movedFrom)
