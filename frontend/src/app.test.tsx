@@ -598,6 +598,33 @@ describe("약속", () => {
     expect(screen.getByRole("button", { name: "매주", pressed: true })).toBeInTheDocument();
   });
 
+  it("되풀이할 때만 끝나는 날을 정하고, 한 번으로 바꾸면 보내지 않는다", async () => {
+    let saved: object = { place: "강남역", startsAt: inMinutes(600), repeat: "WEEKLY" };
+    const fetchMock = await openWith(() => saved, {
+      [`PUT ${APPOINTMENT}`]: () => {
+        saved = { ...saved, until: "2030-03-05" };
+        return new Response(null, { status: 204 });
+      },
+    });
+    const sent = () => {
+      const put = fetchMock.mock.calls.findLast(([, init]) => init?.method === "PUT");
+      return JSON.parse(String(put?.[1]?.body));
+    };
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    fireEvent.change(screen.getByLabelText(/끝나는 날/), { target: { value: "2030-03-05" } });
+    await userEvent.click(screen.getByRole("button", { name: "정하기" }));
+
+    expect(await screen.findByText(/매주, 3월 5일까지/)).toBeInTheDocument();
+    expect(sent()).toMatchObject({ repeat: "WEEKLY", until: "2030-03-05" });
+
+    await userEvent.click(screen.getByRole("button", { name: "약속 바꾸기" }));
+    expect(screen.getByLabelText(/끝나는 날/)).toHaveValue("2030-03-05");
+    await userEvent.click(screen.getByRole("button", { name: "한 번만" }));
+    expect(screen.queryByLabelText(/끝나는 날/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "정하기" }));
+    await vi.waitFor(() => expect(sent()).not.toHaveProperty("until"));
+  });
+
   it("취소하기 전에 묻는다", async () => {
     let appointment: object | null = { place: "강남역", startsAt: inMinutes(600) };
     const confirm = vi.fn(() => false);

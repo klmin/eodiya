@@ -1400,6 +1400,11 @@
             "type" : [ "string", "null" ],
             "description" : "없으면 한 번뿐이다",
             "enum" : [ "DAILY", "WEEKDAYS", "WEEKLY" ]
+          },
+          "until" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "되풀이하는 마지막 날. 없으면 취소할 때까지 이어진다"
           }
         },
         "required" : [ "place", "startsAt", "timeZone" ]
@@ -1754,6 +1759,11 @@
             "type" : "string",
             "description" : "되풀이하지 않으면 없다",
             "enum" : [ "DAILY", "WEEKDAYS", "WEEKLY" ]
+          },
+          "until" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "되풀이하는 마지막 날. 정하지 않았으면 없다"
           },
           "answers" : {
             "type" : "array",

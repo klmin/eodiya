@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @RestController
@@ -41,7 +42,7 @@ class AppointmentController(private val manageAppointmentUseCase: ManageAppointm
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun set(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: SetAppointmentRequest) {
-        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.repeat, request.timeZone!!))
+        manageAppointmentUseCase.set(SetAppointmentCommand(roomId, memberId, request.place!!, request.startsAt!!, request.repeat, request.timeZone!!, request.until))
     }
 
     @RateLimited("change-appointment", limit = 20, periodSeconds = 600)
@@ -75,6 +76,8 @@ data class SetAppointmentRequest(
     val timeZone: String?,
     @field:Schema(types = ["string", "null"], description = "없으면 한 번뿐이다")
     val repeat: Repeat?,
+    @field:Schema(types = ["string", "null"], format = "date", description = "되풀이하는 마지막 날. 없으면 취소할 때까지 이어진다")
+    val until: LocalDate? = null,
 ) {
     override fun toString() = "SetAppointmentRequest(****)"
 }
@@ -106,12 +109,14 @@ data class AppointmentResponse(
     @field:Schema(requiredMode = REQUIRED) val startsAt: Instant,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "되풀이하지 않으면 없다") val repeat: Repeat?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "되풀이하는 마지막 날. 정하지 않았으면 없다") val until: LocalDate?,
     @field:Schema(requiredMode = REQUIRED, description = "답한 사람만 있다") val answers: List<AppointmentAnswerResponse>,
 ) {
     override fun toString() = "AppointmentResponse(****)"
 
     companion object {
-        fun from(result: AppointmentResult) = with(result) { AppointmentResponse(appointment.place, appointment.startsAt, appointment.repeat, answers.map { (memberId, going) -> AppointmentAnswerResponse(memberId, going) }) }
+        fun from(result: AppointmentResult) = with(result) { AppointmentResponse(appointment.place, appointment.startsAt, appointment.repeat, appointment.until, answers.map { (memberId, going) -> AppointmentAnswerResponse(memberId, going) }) }
     }
 }
 

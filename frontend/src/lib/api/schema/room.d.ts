@@ -529,6 +529,11 @@ export interface components {
              * @enum {string|null}
              */
             repeat?: "DAILY" | "WEEKDAYS" | "WEEKLY" | null;
+            /**
+             * Format: date
+             * @description 되풀이하는 마지막 날. 없으면 취소할 때까지 이어진다
+             */
+            until?: string | null;
         };
         AnswerAppointmentRequest: {
             place: string;
@@ -677,6 +682,11 @@ export interface components {
              * @enum {string}
              */
             repeat?: "DAILY" | "WEEKDAYS" | "WEEKLY";
+            /**
+             * Format: date
+             * @description 되풀이하는 마지막 날. 정하지 않았으면 없다
+             */
+            until?: string;
             /** @description 답한 사람만 있다 */
             answers: components["schemas"]["AppointmentAnswerResponse"][];
         };

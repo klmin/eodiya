@@ -8,12 +8,13 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
 @Entity
 @Table(name = "appointments")
-internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, timeZone: String, localTime: LocalTime?) {
+internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Instant, reminded: Boolean, repeat: Repeat?, timeZone: String, localTime: LocalTime?, until: LocalDate?) {
 
     @Id
     @Column(name = "room_id")
@@ -43,5 +44,9 @@ internal class AppointmentJpaEntity(roomId: UUID, place: String, startsAt: Insta
 
     @Column(name = "local_time")
     var localTime: LocalTime? = localTime
+        protected set
+
+    @Column(name = "repeats_until")
+    var until: LocalDate? = until
         protected set
 }

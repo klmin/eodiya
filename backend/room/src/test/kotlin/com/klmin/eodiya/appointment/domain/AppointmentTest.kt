@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -69,6 +70,26 @@ class AppointmentTest {
         assertThat(weekly.at(next.startsAt - Duration.ofMinutes(5))!!.reminded).isFalse()
         // 오래 멈춰 있었으면 지나간 것은 건너뛴다
         assertThat(weekly.at(weekly.startsAt + Duration.ofDays(20))!!.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(21))
+    }
+
+    @Test
+    fun stopsAfterTheLastDay() {
+        val firstDay = LocalDate.parse("2026-01-01")
+        fun until(day: LocalDate?, repeat: Repeat? = Repeat.DAILY) = Appointment.set(UUID.randomUUID(), "강남역", NOW + Duration.ofHours(1), repeat, SEOUL, NOW, until = day)
+
+        val last = until(firstDay.plusDays(1)).next(NOW)!!
+        assertThat(last.until).isEqualTo(firstDay.plusDays(1))
+        assertThat(last.next(NOW)).isNull()
+        assertThat(last.at(last.startsAt + Appointment.KEPT_AFTER_START)).isNull()
+        // 마지막 날이 지나도록 멈춰 있었으면 남은 것이 없다
+        assertThat(until(firstDay.plusDays(3)).at(NOW + Duration.ofDays(30))).isNull()
+        assertThat(until(firstDay).next(NOW)).isNull()
+        assertThat(last.describe()).endsWith("강남역 (매일, 1월 2일까지)")
+        assertThat(until(null).isSameAs(until(firstDay))).isFalse()
+
+        listOf({ until(firstDay.minusDays(1)) }, { until(firstDay.plusYears(1).plusDays(1)) }, { until(firstDay, repeat = null) }).forEach {
+            assertThatThrownBy { it() }.isInstanceOf(DomainValidationException::class.java)
+        }
     }
 
     // 목요일에서 금요일, 그다음은 월요일. 시간대에 따라 요일이 다르다

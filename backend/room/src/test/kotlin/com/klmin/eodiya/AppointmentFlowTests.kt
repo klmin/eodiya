@@ -35,6 +35,7 @@ import java.sql.Timestamp
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -277,6 +278,32 @@ class AppointmentFlowTests {
     }
 
     @Test
+    fun endsAfterTheLastDay() {
+        fun setTwoDays(): Instant = after(Duration.ofDays(1)).also {
+            call(HttpMethod.DELETE, owner)
+            assertThat(set(owner, "강남역", it, repeat = "DAILY", until = day(it).plusDays(1))).isEqualTo(204)
+        }
+        val startsAt = setTwoDays()
+        assertThat(appointment(friend)!!["until"].asString()).isEqualTo("${day(startsAt).plusDays(1)}")
+        assertThat(set(owner, "강남역", startsAt, repeat = "DAILY", until = day(startsAt).minusDays(1))).isEqualTo(400)
+
+        // 마지막 것까지 건너뛰면 없어진다
+        assertThat(List(2) { skip(owner, startsAt + Duration.ofDays(it.toLong())) }).containsOnly(204)
+        assertThat(messages().last()).isEqualTo("📅 이번 약속은 건너뛰어요. 마지막 약속이라 더는 없어요.")
+        assertThat(stored()).isZero()
+
+        // 마지막 것이 끝나면 보이지 않고, 스케줄러가 지운다
+        setTwoDays()
+        startAt(after(Duration.ofDays(-3)))
+        jdbcClient.sql("update appointments set repeats_until = ? where room_id = ?").params(day(after(Duration.ofDays(-2))), room.id).update()
+        assertThat(appointment(owner)).isNull()
+        do {
+            val more = followAppointmentsUseCase.repeatNext()
+        } while (more)
+        assertThat(stored()).isZero()
+    }
+
+    @Test
     fun skipsOnlyTheOneTheySaw() {
         val startsAt = after(Duration.ofDays(1))
         set(owner, "강남역", startsAt)
@@ -312,6 +339,8 @@ class AppointmentFlowTests {
 
     private fun after(duration: Duration): Instant = (clock.instant() + duration).truncatedTo(ChronoUnit.SECONDS)
 
+    private fun day(time: Instant): LocalDate = time.atZone(ZoneId.of("Asia/Seoul")).toLocalDate()
+
     /** 시간이 흐른 것처럼 시작을 당긴다. */
     private fun startAt(startsAt: Instant): Instant {
         jdbcClient.sql("update appointments set starts_at = ?, local_time = ? where room_id = ?").param(Timestamp.from(startsAt)).param(startsAt.atZone(ZoneId.of("Asia/Seoul")).toLocalTime()).param(room.id).update()
@@ -335,7 +364,7 @@ class AppointmentFlowTests {
         jsonMapper.readTree(body)["appointment"]
     }
 
-    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul", repeat: String? = null): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone","repeat":${repeat?.let { "\"$it\"" }}}""", roomId).first
+    private fun set(member: UUID, place: String, startsAt: Instant, roomId: UUID = room.id, timeZone: String = "Asia/Seoul", repeat: String? = null, until: LocalDate? = null): Int = call(HttpMethod.PUT, member, """{"place":"$place","startsAt":"$startsAt","timeZone":"$timeZone","repeat":${repeat?.let { "\"$it\"" }},"until":${until?.let { "\"$it\"" }}}""", roomId).first
 
     private fun skip(member: UUID, startsAt: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt"}""", path = "/skip").first
 

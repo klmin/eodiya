@@ -54,12 +54,12 @@ class AppointmentService(
     // 방을 먼저 잠가 참여자인지 보고, 겹친 변경과 방 없애기를 기다리게 한다
     @Transactional
     override fun set(command: SetAppointmentCommand) {
-        val (roomId, memberId, place, startsAt, repeat, timeZone) = command
+        val (roomId, memberId, place, startsAt, repeat, timeZone, until) = command
         val zone = zoneOf(timeZone)
         messageSequenceUseCase.hold(roomId, memberId)
         val before = settle(roomId)
         // 저장한 뒤 다시 읽은 것과 비교할 수 있게 DB 가 담는 만큼만 둔다
-        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), repeat, zone, clock.instant(), before)
+        val appointment = Appointment.set(roomId, place, startsAt.truncatedTo(ChronoUnit.MICROS), repeat, zone, clock.instant(), before, until)
         if (before?.isSameAs(appointment) == true) return
         appointmentPort.save(appointment)
         if (before?.isSameMeeting(appointment) != true) answerPort.clear(roomId)
@@ -77,9 +77,10 @@ class AppointmentService(
     @Transactional
     override fun skip(command: SkipAppointmentCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
-        val next = settle(roomId)?.takeIf { it.startsAt == startsAt }?.next(clock.instant()) ?: throw changed()
-        moveTo(next)
-        say(roomId, memberId, "📅 이번 약속은 건너뛰어요. 다음 약속: ${next.describe()}")
+        val skipped = settle(roomId)?.takeIf { it.startsAt == startsAt && it.repeat != null } ?: throw changed()
+        val next = skipped.next(clock.instant())
+        if (next != null) moveTo(next) else appointmentPort.delete(roomId)
+        say(roomId, memberId, "📅 이번 약속은 건너뛰어요. ${next?.let { "다음 약속: ${it.describe()}" } ?: "마지막 약속이라 더는 없어요."}")
     }
 
     @Transactional
@@ -107,8 +108,9 @@ class AppointmentService(
     @Transactional
     override fun repeatNext(): Boolean {
         val now = clock.instant()
-        val next = appointmentPort.findToRepeatForUpdate(now - Appointment.KEPT_AFTER_START)?.next(now) ?: return false
-        moveTo(next)
+        val over = appointmentPort.findToRepeatForUpdate(now - Appointment.KEPT_AFTER_START) ?: return false
+        val next = over.next(now)
+        if (next != null) moveTo(next) else appointmentPort.delete(over.roomId)
         return true
     }
 
