@@ -95,6 +95,29 @@ class AppointmentTest {
         }
     }
 
+    // 이번 것이 끝나 넘어간 뒤에도 다음 것의 알림을 보낼 수 있어야 한다
+    @Test
+    fun movesOnlyAsFarAsTheNextReminder() {
+        val daily = set(after = Duration.ofDays(1), repeat = Repeat.DAILY)
+        val next = daily.next(NOW)!!
+        val latest = next.startsAt - Appointment.REMIND_BEFORE - Appointment.KEPT_AFTER_START
+
+        assertThat(daily.move(latest, NOW)!!.at(next.startsAt - Appointment.REMIND_BEFORE)!!.startsAt).isEqualTo(next.startsAt)
+        assertThatThrownBy { daily.move(latest.plusSeconds(1), NOW) }.isInstanceOf(DomainValidationException::class.java)
+    }
+
+    @Test
+    fun theLastOneMovedPastTheLastDayCanStillChangePlace() {
+        val startsAt = NOW + Duration.ofDays(1)
+        val lastDay = startsAt.atZone(SEOUL).toLocalDate()
+        val last = Appointment.set(UUID.randomUUID(), "강남역", startsAt, Repeat.DAILY, SEOUL, NOW, until = lastDay)
+        val moved = last.move(startsAt + Duration.ofDays(1), NOW)!!
+
+        val elsewhere = Appointment.set(moved.roomId, "공원", moved.startsAt, Repeat.DAILY, SEOUL, NOW, moved, until = lastDay)
+        assertThat(elsewhere.place).isEqualTo("공원")
+        assertThat(elsewhere.next(NOW)).isNull()
+    }
+
     @Test
     fun stopsAfterTheLastDay() {
         val firstDay = LocalDate.parse("2026-01-01")

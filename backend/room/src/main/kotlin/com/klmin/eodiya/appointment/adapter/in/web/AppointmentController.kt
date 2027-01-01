@@ -93,7 +93,7 @@ data class SetAppointmentRequest(
 /** startsAt 은 건너뛰려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. */
 data class SkipAppointmentRequest(@field:NotNull val startsAt: Instant?)
 
-/** startsAt 은 옮기려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. to 는 다음 약속보다 앞이어야 한다. */
+/** startsAt 은 옮기려고 본 약속의 시각이다. 그사이 바뀌었으면 409 다. to 는 다음 약속 3시간 30분 전까지다. */
 data class MoveAppointmentRequest(@field:NotNull val startsAt: Instant?, @field:NotNull val to: Instant?)
 
 /** place 와 startsAt 은 보고 답한 약속이다. 그사이 바뀌었으면 409 다. */
