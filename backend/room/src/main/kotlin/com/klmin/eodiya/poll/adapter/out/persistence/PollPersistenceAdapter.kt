@@ -10,15 +10,17 @@ import java.util.UUID
 @Component
 internal class PollPersistenceAdapter(private val polls: PollJpaRepository, private val votes: PollVoteJpaRepository) : PollPort {
 
-    override fun find(roomId: UUID): Poll? = polls.findByIdOrNull(roomId)?.run { Poll.restore(id, roomId, question, options, openedBy, closesAt) }
+    override fun find(roomId: UUID): Poll? = polls.findByIdOrNull(roomId)?.run { Poll.restore(id, roomId, question, options, openedBy, closesAt, closedAt) }
 
     override fun findRoomDue(now: Instant): UUID? = polls.findRoomDue(now)
 
     override fun save(poll: Poll) {
-        polls.save(with(poll) { PollJpaEntity(roomId, id, question, options, openedBy, closesAt) })
+        polls.save(with(poll) { PollJpaEntity(roomId, id, question, options, openedBy, closesAt, closedAt) })
     }
 
     override fun delete(roomId: UUID) = polls.deleteByRoom(roomId)
+
+    override fun deleteClosedBefore(time: Instant) = polls.deleteClosedBefore(time)
 
     override fun findVotes(pollId: UUID): Map<UUID, Set<Int>> = votes.findAllByPoll(pollId).associate { it.id.memberId to it.choices.toSet() }
 

@@ -44,6 +44,15 @@ class PollTest {
     }
 
     @Test
+    fun keepsTheResultForADay() {
+        val closed = open("어디서 볼까", listOf("강남", "홍대"), NOW.plusSeconds(60)).close(NOW)
+        assertThat(closed.isClosed).isTrue()
+        assertThat(closed.isDue(NOW.plusSeconds(60))).isFalse()
+        assertThat(listOf(Duration.ofDays(1).minusSeconds(1), Duration.ofDays(1)).map { closed.isOver(NOW + it) }).containsExactly(false, true)
+        assertThat(open().isOver(Instant.MAX)).isFalse()
+    }
+
+    @Test
     fun describesTheMostChosenFirst() {
         val poll = open(options = listOf("강남", "홍대", "잠실"))
         assertThat(poll.describeResult(listOf(setOf(1, 2), setOf(1)))).isEqualTo("🗳️ 투표를 마쳤어요: 어디서 볼까\n· 홍대 2명\n· 잠실 1명\n· 강남 0명")

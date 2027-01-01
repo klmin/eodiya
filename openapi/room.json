@@ -1881,16 +1881,20 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "마감을 정하지 않았으면 없다"
+          },
+          "closed" : {
+            "type" : "boolean",
+            "description" : "마쳐서 더 고를 수 없다"
           }
         },
-        "required" : [ "id", "options", "question" ]
+        "required" : [ "closed", "id", "options", "question" ]
       },
       "RoomPollResponse" : {
         "type" : "object",
         "properties" : {
           "poll" : {
             "$ref" : "#/components/schemas/PollResponse",
-            "description" : "하고 있는 투표가 없으면 없다"
+            "description" : "하고 있거나 마친 지 하루가 안 된 투표가 없으면 없다"
           }
         }
       },

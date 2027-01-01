@@ -35,29 +35,30 @@ class PollService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun get(roomId: UUID, memberId: UUID): PollResult? {
         val participants = participantsOf(roomId, memberId)
-        return pollPort.find(roomId)?.let { PollResult(it, votesBy(participants, it.id)) }
+        return pollPort.find(roomId)?.takeUnless { it.isOver(clock.instant()) }?.let { PollResult(it, votesBy(participants, it.id)) }
     }
 
     override fun open(command: OpenPollCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
-        if (pollPort.find(roomId) != null) throw ConflictException("이미 하고 있는 투표가 있어요. 마친 뒤에 새로 열어 주세요.")
+        if (findOpen(roomId) != null) throw ConflictException("이미 하고 있는 투표가 있어요. 마친 뒤에 새로 열어 주세요.")
         val poll = Poll.open(newId(), roomId, question, options, memberId, closesAt, clock.instant())
+        pollPort.delete(roomId)
         pollPort.save(poll)
         say(roomId, memberId, "🗳️ 투표를 열었어요: ${poll.question}")
     }
 
     override fun vote(command: VoteCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
-        val poll = pollPort.find(roomId)?.takeIf { it.id == pollId && !it.isDue(clock.instant()) } ?: throw ConflictException("이미 마친 투표예요.")
+        val poll = findOpen(roomId)?.takeIf { it.id == pollId && !it.isDue(clock.instant()) } ?: throw ConflictException("이미 마친 투표예요.")
         poll.validate(choices)
         pollPort.saveVote(pollId, memberId, choices)
     }
 
     override fun close(roomId: UUID, pollId: UUID, memberId: UUID) {
         messageSequenceUseCase.hold(roomId, memberId)
-        val poll = pollPort.find(roomId)?.takeIf { it.id == pollId } ?: return
+        val poll = findOpen(roomId)?.takeIf { it.id == pollId } ?: return
         val votes = votesBy(participantsOf(roomId, memberId), pollId)
-        pollPort.delete(roomId)
+        pollPort.save(poll.close(clock.instant()))
         say(roomId, memberId, poll.describeResult(votes.values))
     }
 
@@ -70,13 +71,17 @@ class PollService(
         val (participants, _, ownerId) = getPresenceUseCase.getPresence(roomId)
         val memberIds = participants.map { it.memberId }.toSet()
         val votes = votesBy(memberIds, poll.id)
-        pollPort.delete(roomId)
+        pollPort.save(poll.close(now))
         val speakerId = poll.openedBy?.takeIf(memberIds::contains) ?: checkNotNull(ownerId) { "no owner: $roomId" }
         sendMessageUseCase.send(SendMessageCommand(roomId, speakerId, poll.describeResult(votes.values, due = true), automatic = true))
         return true
     }
 
+    override fun forgetOver() = pollPort.deleteClosedBefore(clock.instant() - Poll.KEPT_AFTER_CLOSE)
+
     override fun roomClosed(roomId: UUID) = pollPort.delete(roomId)
+
+    private fun findOpen(roomId: UUID): Poll? = pollPort.find(roomId)?.takeUnless { it.isClosed }
 
     private fun participantsOf(roomId: UUID, memberId: UUID): Set<UUID> = getRoomUseCase.getRoom(roomId, memberId).room.participants.map { it.memberId }.toSet()
 

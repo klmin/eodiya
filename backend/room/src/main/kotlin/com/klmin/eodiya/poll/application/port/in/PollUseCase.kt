@@ -6,16 +6,16 @@ import java.util.UUID
 
 /** 방에 있는 사람이면 누구나 열고 고르고 마친다. 참여자가 아니면 RoomNotFoundException. */
 interface PollUseCase {
-    /** 하고 있는 투표가 없으면 null. */
+    /** 하고 있거나 마친 지 하루가 안 된 투표. 없으면 null. */
     fun get(roomId: UUID, memberId: UUID): PollResult?
 
-    /** 이미 하고 있는 투표가 있으면 ConflictException. */
+    /** 마친 투표의 결과는 지운다. 이미 하고 있는 투표가 있으면 ConflictException. */
     fun open(command: OpenPollCommand)
 
     /** 앞서 고른 것을 모두 바꾼다. 비어 있으면 거둔다. 그사이 마쳤거나 마감이 지났으면 ConflictException. */
     fun vote(command: VoteCommand)
 
-    /** 결과를 방에 메시지로 남기고 지운다. 그사이 마쳤으면 그대로 둔다. */
+    /** 결과를 방에 메시지로 남긴다. 그사이 마쳤으면 그대로 둔다. */
     fun close(roomId: UUID, pollId: UUID, memberId: UUID)
 
     /**
@@ -23,6 +23,9 @@ interface PollUseCase {
      * 더 없으면 false. 여러 서버가 같이 불러도 한 번만 마친다.
      */
     fun closeNextDue(): Boolean
+
+    /** 더 보여 주지 않을 결과를 지운다. */
+    fun forgetOver()
 
     /** 방이 없어졌다. */
     fun roomClosed(roomId: UUID)
