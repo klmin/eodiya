@@ -173,9 +173,9 @@ export interface components {
             longitude: number;
             /**
              * Format: int32
-             * @description 가운데 지점에서의 미터. 이름으로 찾았으면 없다
+             * @description 가운데 지점에서의 미터. 이름으로 찾았으면 null
              */
-            distance?: number;
+            distance?: number | null;
             url: string;
         };
         NearbyResponse: {
