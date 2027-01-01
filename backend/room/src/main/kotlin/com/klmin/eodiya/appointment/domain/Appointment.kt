@@ -33,8 +33,8 @@ class Appointment private constructor(
     val movedFrom: LocalDate? = null,
 ) {
 
-    /** 되풀이에서 이번 것의 날. */
-    private val day: LocalDate get() = movedFrom ?: startsAt.atZone(zone).toLocalDate()
+    /** 되풀이에서 이번 것의 날. 이번만 옮겼어도 원래 날이다. */
+    val day: LocalDate get() = movedFrom ?: startsAt.atZone(zone).toLocalDate()
 
     fun isSameAs(other: Appointment): Boolean = isSameMeeting(other) && repeat == other.repeat && until == other.until
 
@@ -55,12 +55,15 @@ class Appointment private constructor(
     fun at(now: Instant): Appointment? = if (isOver(now)) next(now) else this
 
     /** 이번 것을 건너뛴 다음 약속. 되풀이하지 않거나 마지막이었으면 null. */
-    fun next(now: Instant): Appointment? = repeat?.let { repeat ->
-        generateSequence(repeat.after(day), repeat::after)
-            .takeWhile { until == null || it <= until }
-            .map { Appointment(roomId, place, it.atTime(localTime).atZone(zone).toInstant(), reminded = false, repeat, zone, localTime, until) }
-            .firstOrNull { !it.isOver(now) }
-    }
+    fun next(now: Instant): Appointment? = following()
+        .map { Appointment(roomId, place, timeOn(it), reminded = false, repeat, zone, localTime, until) }
+        .firstOrNull { !it.isOver(now) }
+
+    /** 되풀이에서 이번 것 다음의 날들. 되풀이하지 않거나 마지막이면 비어 있고, 끝나는 날이 없으면 끝이 없다. */
+    fun following(): Sequence<LocalDate> = repeat?.let { generateSequence(it.after(day), it::after) }.orEmpty().takeWhile { until == null || it <= until }
+
+    /** 그날의 시각. 서머타임으로 없는 시각이면 밀린다. */
+    fun timeOn(date: LocalDate): Instant = date.atTime(localTime).atZone(zone).toInstant()
 
     /** 이번 것만 시각을 옮긴다. 다음 것은 원래 시각 그대로다. 되풀이하지 않으면 null. */
     fun move(to: Instant, now: Instant): Appointment? {

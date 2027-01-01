@@ -94,6 +94,11 @@ export function saveAppointment(
   );
 }
 
+/** 열면 기기의 캘린더가 받는 파일(.ics). */
+export function calendarUrl(id: string): string {
+  return `${roomPath(id)}/appointment/calendar.ics`;
+}
+
 /** 되풀이하는 약속의 이번 것만 건너뛴다. 그사이 바뀌었으면 409 로 실패한다. */
 export function skipAppointment(id: string, { startsAt }: Appointment): Promise<void> {
   return request<void>(`${roomPath(id)}/appointment/skip`, {
