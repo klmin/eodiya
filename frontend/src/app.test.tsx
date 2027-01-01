@@ -8,7 +8,12 @@ import { renderWithQuery } from "@/test/render";
 
 import { App } from "./app";
 
-const ME = { id: "019b0000-0000-7000-8000-000000000001", nickname: "민", agreedToTerms: true };
+const ME = {
+  id: "019b0000-0000-7000-8000-000000000001",
+  nickname: "민",
+  agreedToTerms: true,
+  suspended: false,
+};
 const FRIEND = "019b0000-0000-7000-8000-000000000002";
 const ROOM_ID = "019b0000-0000-7000-8000-0000000000aa";
 const CODE = "abcdefghijklmnopqrstuv";
@@ -609,6 +614,18 @@ describe("약속", () => {
     confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: "약속 취소" }));
     expect(await screen.findByRole("button", { name: "약속 정하기" })).toBeInTheDocument();
+  });
+});
+
+describe("이용 제한", () => {
+  it("막힌 사람은 이유를 물을 곳과 탈퇴만 본다", async () => {
+    const fetchMock = stubApi({ "GET /api/me": () => Response.json({ ...ME, suspended: true }) });
+    renderWithQuery(<App />, { route: "/account" });
+
+    expect(await screen.findByRole("heading", { name: "이용이 제한되었어요" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "help@klmin.dev" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "탈퇴하기" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([url]) => String(url) === "/api/me")).toBe(true);
   });
 });
 

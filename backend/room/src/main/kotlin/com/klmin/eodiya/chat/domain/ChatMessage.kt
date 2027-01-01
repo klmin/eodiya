@@ -28,8 +28,11 @@ class ChatMessage private constructor(
     /** 보낸 사람만 지운다. 내용은 남기지 않고 자리만 남긴다. 이미 지웠으면 그대로다. 늦게 온 다시 보내기가 되살리지 않게 requestId 는 남긴다. */
     fun delete(requesterId: UUID): ChatMessage {
         if (senderId != requesterId) throw ForbiddenException("내가 보낸 메시지만 지울 수 있습니다.")
-        return if (deleted) this else ChatMessage(id, roomId, seq, senderId, "", sentAt, deleted = true, requestId = requestId)
+        return remove()
     }
+
+    /** 운영자는 누구의 것이든 지운다. 보낸 사람이 지운 것과 똑같이 남는다. */
+    fun remove(): ChatMessage = if (deleted) this else ChatMessage(id, roomId, seq, senderId, "", sentAt, deleted = true, requestId = requestId)
 
     /** 보낸 사람만, 보낸 지 얼마 되지 않은 글만 고친다. 고치기 전의 글은 남기지 않는다. 같은 글이면 그대로다. */
     fun edit(requesterId: UUID, text: String, now: Instant): ChatMessage {

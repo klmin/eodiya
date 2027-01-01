@@ -9,6 +9,9 @@ interface MessageSequenceUseCase {
     /** getRange 와 같고, 부르는 쪽 트랜잭션이 끝날 때까지 방을 잠근다. */
     fun hold(roomId: UUID, memberId: UUID): MessageRangeResult
 
+    /** 참여자가 아니어도 방을 잠근다. 운영자의 일에만 쓴다. */
+    fun hold(roomId: UUID)
+
     /** 메시지 하나를 지웠다고 센다. hold 로 잠근 방에만 부른다. */
     fun countDeleted(roomId: UUID)
 

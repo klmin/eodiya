@@ -27,6 +27,7 @@ class ReportTest {
 
         assertThat(mail.subject).isEqualTo("[어디야] 신고: 욕설·괴롭힘")
         assertThat(mail.describe()).contains("자꾸 그래요", "신고한 사람: 민 (${me.memberId})", "신고당한 사람: 친구 (${other.memberId})", mail.roomId.toString(), "메시지 7번", "사진은 붙임", "나쁜 말")
+        assertThat(mail.describe().lines().take(3)).anyMatch { it.endsWith("operator.sh delete-message ${mail.roomId} 7") }.anyMatch { it.endsWith("operator.sh suspend ${other.memberId}") }
         assertThat(report().describe()).doesNotContain("설명", "메시지")
         assertThat("$mail").doesNotContain("나쁜 말", "자꾸", "민")
     }

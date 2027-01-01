@@ -5,6 +5,7 @@ import com.klmin.eodiya.member.application.MemberNotFoundException
 import com.klmin.eodiya.member.application.port.out.LoadMemberPort
 import com.klmin.eodiya.member.application.port.out.PublishMemberEventPort
 import com.klmin.eodiya.member.application.port.out.SaveMemberPort
+import com.klmin.eodiya.member.application.port.out.SuspensionPort
 import com.klmin.eodiya.member.domain.Account
 import com.klmin.eodiya.member.domain.Member
 import org.assertj.core.api.Assertions.assertThat
@@ -19,7 +20,7 @@ class MemberServiceTest {
 
     private val members = InMemoryMembers()
     private val events = mutableListOf<String>()
-    private val service = MemberService(members, members, RecordedEvents(), Clock.fixed(NOW, ZoneOffset.UTC))
+    private val service = MemberService(members, members, NoSuspensions, RecordedEvents(), Clock.fixed(NOW, ZoneOffset.UTC))
 
     @Test
     fun joinsOnTheFirstSignInOnly() {
@@ -74,6 +75,12 @@ class MemberServiceTest {
         override fun withdrawn(memberId: UUID) {
             events += "withdrawn:$memberId"
         }
+    }
+
+    private object NoSuspensions : SuspensionPort {
+        override fun save(account: Account, suspendedAt: Instant) = Unit
+        override fun delete(account: Account) = Unit
+        override fun exists(memberId: UUID) = false
     }
 
     private class InMemoryMembers :

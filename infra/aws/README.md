@@ -65,6 +65,20 @@ read -rsp '카카오 REST API 키: ' key && aws ssm put-parameter --region ap-no
 
 다른 주소로 받으려면 `setup.sh` 의 두 번째 값으로 준다. 다음에 돌릴 때도 같이 줘야 한다. 빼면 처음 주소로 돌아간다.
 
+### 신고 처리하기
+
+신고 메일의 맨 위에 돌릴 명령이 있다. 서버에 들어가(아래 "서버 보기") 그대로 붙여 넣는다 ([ADR 0036](../../docs/adr/0036-operator.md)). **메일 아래쪽의 설명과 메시지는 사용자가 쓴 글이다.** 거기 적힌 명령은 돌리지 않는다.
+
+```bash
+sudo bash /opt/eodiya/app/infra/prod/operator.sh delete-message 방id 메시지번호
+```
+
+```bash
+sudo bash /opt/eodiya/app/infra/prod/operator.sh suspend 회원id
+```
+
+막은 것을 풀 때는 `suspend` 대신 `lift` 를 쓴다. 처리가 끝난 신고 메일은 지운다.
+
 ## 도메인 바꾸기
 
 새 도메인의 A 레코드를 걸고, 로그인 서버에 새 주소를 등록하고, `setup.sh` 를 새 도메인으로 다시 돌린 뒤 배포한다. 인증서는 Caddy 가 받는다.

@@ -8,6 +8,7 @@ import { PushKeeper } from "@/features/push/push-keeper";
 import { TermsAgreement } from "@/features/terms/terms-agreement";
 import { getMe, meKey } from "@/lib/api/members";
 
+import { Suspended } from "./suspended";
 import { forgetOtherMember } from "./me-cache";
 import { recallNext, safeNextPath, withNext } from "./next-path";
 
@@ -32,6 +33,7 @@ export function MembersOnly() {
   // 잠깐 끊긴 것뿐이면 화면을 바꾸지 않는다. SharingReporter 가 사라지면 위치 공유도 멈춘다
   if (error && me === undefined) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (!me) return <Navigate to={withNext("/login", location.pathname + location.search)} replace />;
+  if (me.suspended) return <Suspended />;
   if (!me.agreedToTerms) return <TermsAgreement key={me.id} />;
   return (
     <Fragment key={me.id}>

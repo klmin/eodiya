@@ -9,8 +9,10 @@ data class MemberResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val nickname: String,
     /** 지금 판의 약관에 동의했는지. 아니면 동의를 받기 전까지 다른 서비스의 API 는 403 이다. */
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val agreedToTerms: Boolean,
+    /** 운영자가 이용을 막았는지. 그러면 로그아웃과 탈퇴만 할 수 있다. */
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val suspended: Boolean,
 ) {
     companion object {
-        fun from(member: Member, agreedToTerms: Boolean) = MemberResponse(member.id, member.nickname, agreedToTerms)
+        fun from(member: Member, agreedToTerms: Boolean, suspended: Boolean) = MemberResponse(member.id, member.nickname, agreedToTerms, suspended)
     }
 }
