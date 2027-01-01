@@ -14,6 +14,8 @@ import { PollForm } from "./poll-form";
 
 // 고르는 것은 방에 말하지 않아 신호가 없다. 투표하는 동안에만 다시 읽는다
 const REFRESH_MS = 10_000;
+// 마친 투표는 하루 뒤 사라지는데 방에 메시지가 남지 않는다 (ADR 0044)
+const CLOSED_REFRESH_MS = 600_000;
 
 /** 방에서 하고 있는 투표. 마치면 결과가 대화에 남고, 여기에도 하루 동안 보인다. */
 export function PollCard({
@@ -33,7 +35,8 @@ export function PollCard({
   const { data, error } = useQuery({
     queryKey: roomKeys.poll(room.id),
     queryFn: ({ signal }) => getPoll(room.id, signal),
-    refetchInterval: ({ state }) => (state.data && !state.data.closed ? REFRESH_MS : false),
+    refetchInterval: ({ state }) =>
+      state.data ? (state.data.closed ? CLOSED_REFRESH_MS : REFRESH_MS) : false,
   });
 
   const latestMessageSeq = live?.latestMessageSeq;
