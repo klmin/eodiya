@@ -95,7 +95,7 @@ export function AppointmentForm({ roomId, appointment, onClose }: Props) {
         </label>
       )}
       <p className="text-xs text-muted-foreground">
-        방에 있는 모두에게 보여요. 시작 30분 전에 알려 드려요.
+        방에 있는 모두에게 보여요. 각자 고른 때에 알려 드려요. 처음에는 30분 전이에요.
       </p>
       {changed && !isPending && (
         <p role="status">

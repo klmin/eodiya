@@ -360,6 +360,29 @@ class AppointmentFlowTests {
     }
 
     @Test
+    fun remindsEachPersonWhenTheyChose() {
+        val late = testMembers.signUp()
+        joinRoomUseCase.join(room.inviteCode.value, late)
+        set(owner, "강남역", after(Duration.ofDays(1)))
+        assertThat(chooseReminder(friend, "HOURS_2")).isEqualTo(204)
+        assertThat(chooseReminder(late, "MINUTES_10")).isEqualTo(204)
+        assertThat(chooseReminder(testMembers.signUp(), "MINUTES_10")).isEqualTo(404)
+        fun sentTo() = reminders().map { sent -> sent["recipientIds"].joinToString { it.asString() } }
+
+        startAt(after(Duration.ofMinutes(100)))
+        remindAll()
+        assertThat(sentTo()).containsExactly("$friend")
+        remindAll()
+        assertThat(sentTo()).isEmpty()
+
+        // 30분 전이 되면 그때를 고른 사람에게만 간다. 앞에서 알린 사람에게 또 가지 않는다
+        val startsAt = after(Duration.ofMinutes(25))
+        jdbcClient.sql("update appointments set starts_at = ?, remind_at = ? where room_id = ?").param(Timestamp.from(startsAt)).param(Timestamp.from(startsAt - Duration.ofHours(1))).param(room.id).update()
+        remindAll()
+        assertThat(sentTo()).containsExactly("$owner")
+    }
+
+    @Test
     fun givesACalendarFileToWhoIsInTheRoom() {
         assertThat(call(HttpMethod.GET, owner, path = "/calendar.ics").first).isEqualTo(404)
         set(owner, "강남역", after(Duration.ofDays(1)), repeat = "WEEKLY")
@@ -376,7 +399,7 @@ class AppointmentFlowTests {
 
     /** 시간이 흐른 것처럼 시작을 당긴다. */
     private fun startAt(startsAt: Instant): Instant {
-        jdbcClient.sql("update appointments set starts_at = ?, local_time = ? where room_id = ?").param(Timestamp.from(startsAt)).param(startsAt.atZone(ZoneId.of("Asia/Seoul")).toLocalTime()).param(room.id).update()
+        jdbcClient.sql("update appointments set starts_at = ?, remind_at = ?, local_time = ? where room_id = ?").param(Timestamp.from(startsAt)).param(Timestamp.from(startsAt - Duration.ofHours(2))).param(startsAt.atZone(ZoneId.of("Asia/Seoul")).toLocalTime()).param(room.id).update()
         return startsAt
     }
 
@@ -402,6 +425,12 @@ class AppointmentFlowTests {
     private fun skip(member: UUID, startsAt: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt"}""", path = "/skip").first
 
     private fun move(member: UUID, startsAt: Instant, to: Instant): Int = call(HttpMethod.POST, member, """{"startsAt":"$startsAt","to":"$to"}""", path = "/move").first
+
+    private fun chooseReminder(member: UUID, reminder: String): Int = mockMvc.request(HttpMethod.PUT, "/api/rooms/${room.id}/reminder") {
+        with(authentication(UsernamePasswordAuthenticationToken.authenticated(member, null, emptyList())))
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"reminder":"$reminder"}"""
+    }.andReturn().response.status
 
     private fun startsAt(): Instant = Instant.parse(appointment(owner)!!["startsAt"].asString())
 

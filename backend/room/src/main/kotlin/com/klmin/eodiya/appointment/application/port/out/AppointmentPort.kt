@@ -13,8 +13,8 @@ interface AppointmentPort {
     /** 이 시각까지 시작한 되풀이하는 것 하나를 잠그고 읽는다. 다른 서버가 잡은 것은 건너뛴다. */
     fun findToRepeatForUpdate(startsUntil: Instant): Appointment?
 
-    /** 이 시각까지 시작하고 아직 알리지 않은 것 하나를 잠그고 읽는다. 다른 서버가 잡은 것은 건너뛴다. */
-    fun findToRemindForUpdate(startsUntil: Instant): Appointment?
+    /** 알릴 때가 된 것 하나를 잠그고 읽는다. 다른 서버가 잡은 것은 건너뛴다. */
+    fun findToRemindForUpdate(now: Instant): Appointment?
 
     /** 방에 이미 있으면 바꾼다. */
     fun save(appointment: Appointment)

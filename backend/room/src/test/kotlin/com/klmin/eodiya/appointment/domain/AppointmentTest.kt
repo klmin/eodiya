@@ -1,6 +1,7 @@
 package com.klmin.eodiya.appointment.domain
 
 import com.klmin.eodiya.common.error.DomainValidationException
+import com.klmin.eodiya.room.domain.Reminder
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -24,9 +25,22 @@ class AppointmentTest {
     }
 
     @Test
-    fun remindsOnlyWhenThereIsTimeLeftToRemind() {
-        assertThat(set(after = Duration.ofMinutes(31)).reminded).isFalse()
-        assertThat(set(after = Duration.ofMinutes(30)).reminded).isTrue()
+    fun remindsAtEachTimeThatIsStillAhead() {
+        val appointment = set(after = Duration.ofMinutes(60))
+        fun before(minutes: Long) = appointment.startsAt - Duration.ofMinutes(minutes)
+        // 한 시간 전은 이미 지났다
+        assertThat(appointment.remindAt).isEqualTo(before(30))
+        assertThat(appointment.dueReminders(before(31))).isEmpty()
+        assertThat(appointment.dueReminders(before(30))).containsExactly(Reminder.MINUTES_30)
+        // 멈춰 있었으면 지나친 것도 같이 알린다
+        assertThat(appointment.dueReminders(before(5))).containsExactlyInAnyOrder(Reminder.MINUTES_30, Reminder.MINUTES_10)
+
+        val once = appointment.remind(before(30))
+        assertThat(once.remindAt).isEqualTo(before(10))
+        assertThat(once.dueReminders(before(10))).containsExactly(Reminder.MINUTES_10)
+        assertThat(once.remind(before(10)).remindAt).isNull()
+        assertThat(once.remind(before(10)).dueReminders(before(1))).isEmpty()
+        assertThat(set(after = Duration.ofMinutes(10)).remindAt).isNull()
     }
 
     @Test
@@ -65,9 +79,10 @@ class AppointmentTest {
         val next = weekly.at(weekly.startsAt + Appointment.KEPT_AFTER_START)!!
         assertThat(next.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(7))
         assertThat(next.place).isEqualTo(weekly.place)
-        assertThat(next.reminded).isFalse()
+        assertThat(next.remindAt).isEqualTo(next.startsAt - Duration.ofHours(2))
         // 시작 직전에 넘어가도 아직 알리지 않은 것이다. 넘어간 것은 방에 말하지 않아 알림이 처음이다
-        assertThat(weekly.at(next.startsAt - Duration.ofMinutes(5))!!.reminded).isFalse()
+        val late = next.startsAt - Duration.ofMinutes(5)
+        assertThat(weekly.at(late)!!.dueReminders(late)).containsExactlyInAnyOrder(*Reminder.entries.toTypedArray())
         // 오래 멈춰 있었으면 지나간 것은 건너뛴다
         assertThat(weekly.at(weekly.startsAt + Duration.ofDays(20))!!.startsAt).isEqualTo(weekly.startsAt + Duration.ofDays(21))
     }
@@ -81,8 +96,8 @@ class AppointmentTest {
         val moved = weekly.move(weekly.startsAt + Duration.ofHours(50), NOW)!!
         val again = moved.move(NOW + Duration.ofMinutes(20), NOW)!!
         val elsewhere = Appointment.set(again.roomId, "공원", again.startsAt, Repeat.WEEKLY, SEOUL, NOW, again)
-        assertThat(listOf(moved, again, again.remind(), elsewhere).map { it.next(NOW)!!.startsAt }).containsOnly(original)
-        assertThat(listOf(moved.reminded, again.reminded)).containsExactly(false, true)
+        assertThat(listOf(moved, again, again.remind(NOW), elsewhere).map { it.next(NOW)!!.startsAt }).containsOnly(original)
+        assertThat(listOf(moved.remindAt, again.remindAt)).containsExactly(moved.startsAt - Duration.ofHours(2), again.startsAt - Duration.ofMinutes(10))
         assertThat(moved.next(NOW)!!.movedFrom).isNull()
         // 약속 자체를 다른 시각으로 바꾸면 그 시각부터 새로 센다
         val changed = Appointment.set(moved.roomId, "역", moved.startsAt.plusSeconds(60), Repeat.WEEKLY, SEOUL, NOW, moved)
@@ -100,9 +115,9 @@ class AppointmentTest {
     fun movesOnlyAsFarAsTheNextReminder() {
         val daily = set(after = Duration.ofDays(1), repeat = Repeat.DAILY)
         val next = daily.next(NOW)!!
-        val latest = next.startsAt - Appointment.REMIND_BEFORE - Appointment.KEPT_AFTER_START
+        val latest = next.startsAt - Reminder.EARLIEST.before - Appointment.KEPT_AFTER_START
 
-        assertThat(daily.move(latest, NOW)!!.at(next.startsAt - Appointment.REMIND_BEFORE)!!.startsAt).isEqualTo(next.startsAt)
+        assertThat(daily.move(latest, NOW)!!.at(next.startsAt - Reminder.EARLIEST.before)!!.startsAt).isEqualTo(next.startsAt)
         assertThatThrownBy { daily.move(latest.plusSeconds(1), NOW) }.isInstanceOf(DomainValidationException::class.java)
     }
 

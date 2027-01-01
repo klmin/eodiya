@@ -15,10 +15,10 @@ internal interface AppointmentJpaRepository : JpaRepository<AppointmentJpaEntity
     fun findByRoomForUpdate(roomId: UUID): AppointmentJpaEntity?
 
     @Query(
-        "select * from appointments where not reminded and starts_at <= :startsUntil order by starts_at limit 1 for update skip locked",
+        "select * from appointments where remind_at <= :now order by remind_at limit 1 for update skip locked",
         nativeQuery = true,
     )
-    fun findToRemindForUpdate(startsUntil: Instant): AppointmentJpaEntity?
+    fun findToRemindForUpdate(now: Instant): AppointmentJpaEntity?
 
     @Query(
         "select * from appointments where repeats is not null and starts_at <= :startsUntil order by starts_at limit 1 for update skip locked",

@@ -26,6 +26,7 @@ const ROOM = {
     { memberId: FRIEND, nickname: "친구" },
     { memberId: ME.id, nickname: "민" },
   ],
+  reminder: "MINUTES_30",
 };
 
 // "메서드 경로" -> 응답. 없는 경로는 404
@@ -468,6 +469,24 @@ describe("약속", () => {
     await screen.findByRole("region", { name: "약속" });
     return fetchMock;
   };
+
+  it("알릴 때를 고르면, 그때부터 위치를 공유할지 묻는다", async () => {
+    let reminder = "MINUTES_30";
+    const fetchMock = await openWith(() => ({ place: "강남역", startsAt: inMinutes(100) }), {
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json({ ...ROOM, reminder }),
+      [`PUT /api/rooms/${ROOM_ID}/reminder`]: () => {
+        reminder = "HOURS_2";
+        return new Response(null, { status: 204 });
+      },
+    });
+    FakeSocket.last.push(LIVE);
+    const choice = await screen.findByRole("button", { name: "2시간 전" });
+    expect(screen.queryByText(/위치를 공유할까요/)).toBeNull();
+
+    await userEvent.click(choice);
+    expect(await screen.findByText(/곧 약속이에요. 위치를 공유할까요/)).toBeInTheDocument();
+    expect(bodies(fetchMock, "PUT")).toEqual([{ reminder: "HOURS_2" }]);
+  });
 
   it("캘린더에 넣을 파일을 받는다", async () => {
     await openWith(() => ({ place: "강남역", startsAt: inMinutes(600) }));

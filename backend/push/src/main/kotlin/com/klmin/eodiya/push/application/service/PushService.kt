@@ -17,6 +17,7 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 @Service
 class PushService(
@@ -53,8 +54,11 @@ class PushService(
     // 공유를 켜지는 않는다. 알림을 누르면 열리는 방에서 켤지 묻는다
     override fun remind(command: RemindAppointmentCommand) = with(command) {
         val left = Duration.between(clock.instant(), startsAt)
-        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 곧 약속이에요: $place", validFor = left, topic = topicOf("appointment", roomId)).let { push -> recipientIds.associateWith { push } })
+        if (left.isPositive) send(PushMessage(roomId, roomName, "📅 ${soonText(left)}: $place", validFor = left, topic = topicOf("appointment", roomId)).let { push -> recipientIds.associateWith { push } })
     }
+
+    // 사람마다 고른 때가 달라 한두 시간 전에도 온다
+    private fun soonText(left: Duration) = if (left > Duration.ofMinutes(45)) "약 ${(left.toMinutes() / 60.0).roundToInt()}시간 뒤 약속이에요" else "곧 약속이에요"
 
     // 같은 방의 새 메시지 알림이 약속과 부른 알림을 덮지 않게 따로 둔다
     private fun topicOf(kind: String, roomId: UUID) = UUID.nameUUIDFromBytes("$kind:$roomId".toByteArray())

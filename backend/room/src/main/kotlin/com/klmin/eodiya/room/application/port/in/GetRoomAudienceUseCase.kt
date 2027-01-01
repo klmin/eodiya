@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.application.port.`in`
 
+import com.klmin.eodiya.room.domain.Reminder
 import java.util.UUID
 
 interface GetRoomAudienceUseCase {
@@ -7,4 +8,5 @@ interface GetRoomAudienceUseCase {
     fun getAudience(roomId: UUID): RoomAudienceResult
 }
 
-data class RoomAudienceResult(val roomName: String, val memberIds: List<UUID>)
+/** members 는 받을 사람마다 약속을 얼마 전에 알릴지. */
+data class RoomAudienceResult(val roomName: String, val members: Map<UUID, Reminder>)

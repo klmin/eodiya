@@ -4,7 +4,7 @@ import java.util.UUID
 
 /** 사람이 시키지 않아도 하는 일. */
 interface FollowAppointmentsUseCase {
-    /** 곧 시작하는 약속 하나를 알린다. 알릴 것이 없으면 false. 여러 서버가 같이 불러도 한 번만 알린다. */
+    /** 알릴 때가 된 약속 하나를 그때를 고른 사람에게 알린다. 알릴 것이 없으면 false. 여러 서버가 같이 불러도 한 번만 알린다. */
     fun remindNext(): Boolean
 
     /** 끝난 되풀이 약속 하나를 다음 것으로 넘긴다. 마지막이었으면 지운다. 넘길 것이 없으면 false. */

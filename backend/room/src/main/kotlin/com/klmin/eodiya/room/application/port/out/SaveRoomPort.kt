@@ -1,5 +1,6 @@
 package com.klmin.eodiya.room.application.port.out
 
+import com.klmin.eodiya.room.domain.Reminder
 import com.klmin.eodiya.room.domain.Room
 import java.util.UUID
 
@@ -16,4 +17,7 @@ interface SaveRoomPort {
 
     /** 참여자가 아니면 false. */
     fun setMuted(roomId: UUID, memberId: UUID, muted: Boolean): Boolean
+
+    /** 참여자가 아니면 false. */
+    fun setReminder(roomId: UUID, memberId: UUID, reminder: Reminder): Boolean
 }

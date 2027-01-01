@@ -382,6 +382,36 @@
         }
       }
     },
+    "/api/rooms/{id}/reminder" : {
+      "put" : {
+        "tags" : [ "room-controller" ],
+        "operationId" : "setReminder",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChooseReminderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/rooms/{id}/owner" : {
       "put" : {
         "tags" : [ "room-controller" ],
@@ -1521,6 +1551,16 @@
         },
         "required" : [ "going", "place", "startsAt" ]
       },
+      "ChooseReminderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reminder" : {
+            "type" : "string",
+            "enum" : [ "MINUTES_10", "MINUTES_30", "HOUR_1", "HOURS_2" ]
+          }
+        },
+        "required" : [ "reminder" ]
+      },
       "HandOverRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -1574,9 +1614,14 @@
           "muted" : {
             "type" : "boolean",
             "description" : "내가 이 방의 알림을 껐는지"
+          },
+          "reminder" : {
+            "type" : "string",
+            "description" : "이 방의 약속을 나에게 얼마 전에 알릴지",
+            "enum" : [ "MINUTES_10", "MINUTES_30", "HOUR_1", "HOURS_2" ]
           }
         },
-        "required" : [ "id", "inviteCode", "muted", "name", "ownerId", "participants" ]
+        "required" : [ "id", "inviteCode", "muted", "name", "ownerId", "participants", "reminder" ]
       },
       "MuteRoomRequest" : {
         "type" : "object",
