@@ -1,10 +1,14 @@
 package com.klmin.eodiya.poll.application.port.out
 
 import com.klmin.eodiya.poll.domain.Poll
+import java.time.Instant
 import java.util.UUID
 
 interface PollPort {
     fun find(roomId: UUID): Poll?
+
+    /** 마감이 가장 오래 지난 투표의 방. 잠그지 않는다. */
+    fun findRoomDue(now: Instant): UUID?
 
     fun save(poll: Poll)
 

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 import java.util.UUID
 
 @RestController
@@ -38,7 +39,7 @@ class PollController(private val pollUseCase: PollUseCase) {
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun openPoll(@CurrentMemberId memberId: UUID, @PathVariable roomId: UUID, @Valid @RequestBody request: OpenPollRequest) {
-        pollUseCase.open(OpenPollCommand(roomId, memberId, request.question!!, request.options!!.map { it.orEmpty() }))
+        pollUseCase.open(OpenPollCommand(roomId, memberId, request.question!!, request.options!!.map { it.orEmpty() }, request.closesAt))
     }
 
     /** 보고 있던 투표를 그사이 마쳤으면 409 다. */
@@ -63,6 +64,8 @@ data class OpenPollRequest(
     val question: String?,
     @field:NotNull @field:Size(min = Poll.MIN_OPTIONS, max = Poll.MAX_OPTIONS)
     val options: List<String?>?,
+    @field:Schema(types = ["string", "null"], format = "date-time", description = "이때 저절로 마친다. 없으면 누군가 마칠 때까지 이어진다")
+    val closesAt: Instant? = null,
 ) {
     override fun toString() = "OpenPollRequest(****)"
 }
@@ -83,12 +86,14 @@ data class PollResponse(
     @field:Schema(requiredMode = REQUIRED) val id: UUID,
     @field:Schema(requiredMode = REQUIRED) val question: String,
     @field:Schema(requiredMode = REQUIRED) val options: List<PollOptionResponse>,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "마감을 정하지 않았으면 없다") val closesAt: Instant?,
 ) {
     override fun toString() = "PollResponse(****)"
 
     companion object {
         fun from(result: PollResult) = with(result) {
-            PollResponse(poll.id, poll.question, poll.options.mapIndexed { index, text -> PollOptionResponse(text, votes.filterValues { index in it }.keys) })
+            PollResponse(poll.id, poll.question, poll.options.mapIndexed { index, text -> PollOptionResponse(text, votes.filterValues { index in it }.keys) }, poll.closesAt)
         }
     }
 }

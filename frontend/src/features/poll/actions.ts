@@ -5,8 +5,16 @@ export function submitPoll(
   roomId: string,
   question: string,
   options: string[],
+  /** 이 기기 시간대의 값(datetime-local). 비어 있으면 마감이 없다. */
+  closesAt: string,
 ): Promise<ActionState> {
-  return toState(openPoll(roomId, { question, options }));
+  return toState(
+    openPoll(roomId, {
+      question,
+      options,
+      closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
+    }),
+  );
 }
 
 /** 열려 있는 투표에 하는 일 */

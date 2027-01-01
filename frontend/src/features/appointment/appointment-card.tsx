@@ -16,7 +16,7 @@ import {
 
 import { AppointmentAnswers } from "./appointment-answers";
 import { AppointmentForm } from "./appointment-form";
-import { timeText } from "./local-time";
+import { timeText } from "@/lib/local-time";
 import { MoveForm } from "./move-form";
 import { repeatText } from "./repeat";
 

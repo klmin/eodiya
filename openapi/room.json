@@ -1549,6 +1549,11 @@
             },
             "maxItems" : 10,
             "minItems" : 2
+          },
+          "closesAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "이때 저절로 마친다. 없으면 누군가 마칠 때까지 이어진다"
           }
         },
         "required" : [ "options", "question" ]
@@ -1753,6 +1758,11 @@
             "items" : {
               "$ref" : "#/components/schemas/PollOptionResponse"
             }
+          },
+          "closesAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "마감을 정하지 않았으면 없다"
           }
         },
         "required" : [ "id", "options", "question" ]

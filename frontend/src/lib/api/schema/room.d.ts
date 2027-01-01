@@ -588,6 +588,11 @@ export interface components {
         OpenPollRequest: {
             question: string;
             options: string[];
+            /**
+             * Format: date-time
+             * @description 이때 저절로 마친다. 없으면 누군가 마칠 때까지 이어진다
+             */
+            closesAt?: string | null;
         };
         ReportRequest: {
             /** @enum {string} */
@@ -680,6 +685,11 @@ export interface components {
             id: string;
             question: string;
             options: components["schemas"]["PollOptionResponse"][];
+            /**
+             * Format: date-time
+             * @description 마감을 정하지 않았으면 없다
+             */
+            closesAt?: string;
         };
         RoomPollResponse: {
             /** @description 하고 있는 투표가 없으면 없다 */
