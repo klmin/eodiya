@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { NotFoundMessage } from "@/components/not-found-message";
 import { LoadError, Loading } from "@/components/query-state";
+import { Button } from "@/components/ui/button";
 import { AppointmentCard } from "@/features/appointment/appointment-card";
 import { useMe } from "@/features/auth/use-me";
 import { BlockButton } from "@/features/blocks/block-button";
@@ -10,6 +12,7 @@ import { ChatSection } from "@/features/chat/chat-section";
 import { LiveSection } from "@/features/location/live-section";
 import { useLiveRoom } from "@/features/location/use-live-room";
 import { PollCard } from "@/features/poll/poll-card";
+import { ReportForm } from "@/features/report/report-form";
 import { HandOver } from "@/features/rooms/hand-over";
 import { InviteLink } from "@/features/rooms/invite-link";
 import { LeaveRoom } from "@/features/rooms/leave-room";
@@ -56,6 +59,7 @@ function RoomDetail({ id }: { id: string }) {
 // 위치와 대화가 연결 하나를 같이 쓴다
 function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
   const { live, connected } = useLiveRoom(room.id);
+  const [reported, setReported] = useState<{ memberId: string; nickname: string } | null>(null);
   // 차단이 바뀌면 이미 읽은 대화에서도 가리거나 다시 보여야 하므로 처음부터 읽는다
   const blockedIds = room.participants.filter((p) => p.blocked).map((p) => p.memberId);
   // 차단한 사람은 답을 볼 수 없으니 부를 사람으로 권하지 않는다
@@ -79,6 +83,14 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
           participant.memberId !== myId && (
             <>
               <BlockButton {...participant} />
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`${participant.nickname} 신고`}
+                onClick={() => setReported(participant)}
+              >
+                신고
+              </Button>
               {room.ownerId === myId && (
                 <>
                   <HandOver roomId={room.id} participant={participant} />
@@ -89,6 +101,15 @@ function LiveRoomContent({ room, myId }: { room: Room; myId: string }) {
           )
         }
       />
+      {reported && (
+        <ReportForm
+          key={reported.memberId}
+          roomId={room.id}
+          target={{ memberId: reported.memberId }}
+          nickname={reported.nickname}
+          onClose={() => setReported(null)}
+        />
+      )}
       <ChatSection
         key={blockedIds.join()}
         roomId={room.id}

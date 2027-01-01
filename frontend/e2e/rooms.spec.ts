@@ -2,6 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { signUp } from "./sign-up";
 
+// 루트 compose 의 Mailpit. 신고 메일이 밖으로 나가지 않고 여기에 모인다
+const MAILPIT = `http://localhost:${process.env.MAILPIT_PORT ?? 8025}`;
+
 test("방을 만들고 초대 링크로 친구가 들어온다", async ({ page, browser }) => {
   await page.goto("/");
   await signUp(page, "방장");
@@ -333,6 +336,22 @@ test("차단하면 메시지가 가려지고, 계정 화면에서 풀 수 있다
   await friend.getByLabel("메시지").press("Enter");
   const log = page.getByRole("log");
   await expect(log).toContainText("안녕하세요");
+
+  // 신고하면 운영자의 메일로 내용이 간다. 상대에게는 아무것도 보이지 않는다
+  await log.getByRole("button", { name: "신고" }).click();
+  await page.getByRole("button", { name: "광고·도배" }).click();
+  await page.getByRole("button", { name: "신고하기" }).click();
+  await expect(page.getByText("신고를 보냈어요.")).toBeVisible();
+  const roomId = new URL(page.url()).pathname.split("/").at(-1);
+  await expect
+    .poll(
+      async () => {
+        const found = await page.request.get(`${MAILPIT}/api/v1/search?query=${roomId}`);
+        return (await found.json()).messages.map((mail: { Subject: string }) => mail.Subject);
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual(["[어디야] 신고: 광고·도배"]);
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "친구 차단" }).click();

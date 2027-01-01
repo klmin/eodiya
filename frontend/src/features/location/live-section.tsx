@@ -78,7 +78,10 @@ export function LiveSection({
         )}
         <ul className="flex flex-col divide-y rounded-lg border" aria-label="참여자">
           {room.participants.map((p) => (
-            <li key={p.memberId} className="flex items-center justify-between gap-4 p-3">
+            <li
+              key={p.memberId}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
+            >
               <span>
                 {p.nickname}
                 {p.memberId === myId && " (나)"}
@@ -86,8 +89,10 @@ export function LiveSection({
                   <span className="ml-2 text-xs text-muted-foreground">방장</span>
                 )}
               </span>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                {p.blocked ? "차단함" : statusText(states.get(p.memberId), sharing, now)}
+              <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>
+                  {p.blocked ? "차단함" : statusText(states.get(p.memberId), sharing, now)}
+                </span>
                 {renderAction?.(p)}
               </span>
             </li>

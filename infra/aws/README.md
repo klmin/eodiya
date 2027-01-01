@@ -4,7 +4,7 @@ EC2 한 대(서울)에 전체 스택을 띄운다. 이유와 한계는 [ADR 0021
 
 | 파일 | 하는 일 |
 |---|---|
-| `stack.yaml` | 서버, 고정 IP, S3, ECR, GitHub Actions 가 맡을 역할 (CloudFormation) |
+| `stack.yaml` | 서버, 고정 IP, S3, ECR, 신고 메일(SES), GitHub Actions 가 맡을 역할 (CloudFormation) |
 | `setup.sh` | 위의 것을 만들고 비밀값을 만들어 SSM Parameter Store 에 넣는다 |
 | `../prod/` | 서버에서 도는 compose, Caddy, 배포와 백업 스크립트 |
 | `../../.github/workflows/deploy.yml` | 이미지를 만들어 서버에 배포한다. 사람이 누를 때만 돈다 |
@@ -47,6 +47,12 @@ read -rsp '카카오 REST API 키: ' key && aws ssm put-parameter --region ap-no
 ```
 
 `POSTGRES_PASSWORD` 는 이것만으로 바뀌지 않는다. 데이터베이스 안의 비밀번호를 먼저 바꿔야 한다.
+
+## 신고 받기
+
+신고는 `help@klmin.dev` 로 온다 ([ADR 0032](../../docs/adr/0032-report.md)). 이 주소로 메일을 받을 수 있어야 하고, `setup.sh` 를 돌린 뒤 AWS 가 보낸 메일의 링크를 24시간 안에 눌러야 한다. 놓쳤으면 SES 콘솔에서 확인 메일을 다시 보낸다. 누르기 전의 신고는 쌓여 있다가 간다.
+
+다른 주소로 받으려면 `setup.sh` 의 두 번째 값으로 준다. 다음에 돌릴 때도 같이 줘야 한다. 빼면 처음 주소로 돌아간다.
 
 ## 도메인 바꾸기
 

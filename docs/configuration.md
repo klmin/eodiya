@@ -84,7 +84,9 @@ Spring이 `backend/.env`를 properties 파일로 읽는다 (`application.yml`의
 | `INTERNAL_API_KEY` | local-only | - | **필수 (비밀)** | member, location 과 같은 값 |
 | `PHOTO_BUCKET` | photos | 불필요 | 권장 | 사진을 둘 S3 버킷. 이미지에서는 비어 있고, 비우면 사진 보내기만 꺼진다. 공개하지 않고 버전 관리를 끈다. 권한은 키 대신 EC2 의 IAM 역할(`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, 버킷의 `s3:ListBucket`)로 준다 |
 | `PHOTO_ENDPOINT` | http://localhost:19090 | 불필요 | 비워 둔다 | 로컬의 S3 흉내 주소. 넣으면 가짜 자격 증명을 쓴다. 이미지에서는 비어 있다 |
-| `AWS_REGION` | (없음) | - | 필요할 수 있음 | 버킷의 리전. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
+| `REPORT_EMAIL` | help@klmin.dev | - | 권장 | 신고를 메일로 받을 주소. 이미지에서는 비어 있고, 비우면 신고만 꺼진다. SES 에서 이 주소를 인증해야 한다. 권한은 키 대신 EC2 의 IAM 역할(`ses:SendEmail`)로 준다 |
+| `MAILPIT_URL` | http://localhost:8025 | - | 비워 둔다 | 신고 메일을 밖으로 보내지 않고 모아 보여 주는 곳. 이미지에서는 비어 있고, 비우면 SES 로 보낸다 |
+| `AWS_REGION` | (없음) | - | 필요할 수 있음 | 버킷과 SES 의 리전. EC2 에서는 인스턴스 리전을 자동으로 쓴다 |
 | `RATE_LIMIT_ENABLED` | true | - | true 유지 | member 와 같다 |
 | `SERVER_PORT` | 8120 | - | 선택 | API 포트. gateway 와 location 만 붙는다. 외부에 열지 않는다 |
 | `MANAGEMENT_PORT` | 8121 | - | 선택 | Actuator. 외부에 열지 않는다 |
@@ -158,6 +160,7 @@ Docker 이미지는 3000 포트로 연다(`frontend/nginx/default.conf.template`
 |---|---|---|
 | `BACKEND_PORT` | 8080 | 호스트에 여는 gateway 포트 |
 | `FRONTEND_PORT` | 3000 | 호스트에 여는 프론트 포트 |
+| `MAILPIT_PORT` | 8025 | 호스트에 여는 Mailpit(신고 메일 확인) 포트 |
 | `KAKAO_REST_API_KEY` | (없음) | 주변 장소 검색 (비밀) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | (없음) | 새 메시지 푸시 알림 (개인키는 비밀) |
 | `POSTGRES_DB` | app | 이 스택 안 PostgreSQL 의 관리용 데이터베이스. 서비스의 것은 따로 만든다 |

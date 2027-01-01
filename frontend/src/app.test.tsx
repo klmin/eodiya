@@ -1078,6 +1078,44 @@ describe("대화", () => {
     expect(bodies(fetchMock, "PUT")).toContainEqual({ text: "7시에 봐요" });
   });
 
+  it("메시지나 사람을 이유와 함께 신고한다", async () => {
+    let fail = true;
+    const fetchMock = stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${MESSAGES}`]: () =>
+        Response.json({ messages: [message(1, FRIEND, "나쁜 말"), message(2, ME.id, "내 글")] }),
+      [`POST ${MESSAGES}/1/report`]: () =>
+        fail
+          ? Response.json({ detail: "지금은 신고를 받을 수 없습니다." }, { status: 503 })
+          : new Response(null, { status: 204 }),
+      [`POST /api/rooms/${ROOM_ID}/participants/${FRIEND}/report`]: () =>
+        new Response(null, { status: 204 }),
+    });
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+
+    // 내 메시지에는 없다
+    await userEvent.click(await screen.findByRole("button", { name: "신고" }));
+    const submit = () => screen.getByRole("button", { name: "신고하기" });
+    expect(submit()).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "기타" }));
+    expect(submit()).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("무슨 일인지"), "이상해요");
+    await userEvent.click(submit());
+    expect(await screen.findByText("지금은 신고를 받을 수 없습니다.")).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(submit());
+    expect(await screen.findByText(/신고를 보냈어요/)).toBeInTheDocument();
+    expect(bodies(fetchMock, "POST").at(-1)).toEqual({ reason: "OTHER", detail: "이상해요" });
+    await userEvent.click(screen.getByRole("button", { name: "닫기" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "친구 신고" }));
+    await userEvent.click(screen.getByRole("button", { name: "스토킹·협박" }));
+    await userEvent.click(submit());
+    expect(await screen.findByText(/신고를 보냈어요/)).toBeInTheDocument();
+    expect(bodies(fetchMock, "POST").at(-1)).toEqual({ reason: "STALKING", detail: "" });
+  });
+
   it("내가 보낸 메시지에만 몇 명이 읽었는지 보이고, 읽으면 바로 바뀐다", async () => {
     stubApi({
       ...loggedIn,

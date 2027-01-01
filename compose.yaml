@@ -69,6 +69,12 @@ services:
       timeout: 3s
       retries: 40
 
+  # 신고 메일을 밖으로 보내지 않고 모아 둔다
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
   # 가짜 로그인 서버. 이름만 적으면 누구로든 로그인된다. 브라우저와 member 가 같은 주소(localhost:8099)로 보도록 member 의 네트워크를 같이 쓴다
   sso:
     image: ghcr.io/navikt/mock-oauth2-server:8.1.0
@@ -151,6 +157,8 @@ services:
       INTERNAL_API_KEY: local-only
       PHOTO_BUCKET: photos
       PHOTO_ENDPOINT: http://s3:9090
+      REPORT_EMAIL: help@klmin.dev
+      MAILPIT_URL: http://mailpit:8025
       SPRING_DATA_REDIS_HOST: redis
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
@@ -163,6 +171,8 @@ services:
         condition: service_healthy
       s3:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8121/actuator/health | grep -q UP"]
       interval: 3s
