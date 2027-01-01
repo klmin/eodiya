@@ -28,7 +28,7 @@ export function AccountPage() {
         <h2 className="font-semibold">회원 탈퇴</h2>
         <WithdrawForm />
       </section>
-      <TermsLinks />
+      <TermsLinks base="/account/terms" />
     </main>
   );
 }

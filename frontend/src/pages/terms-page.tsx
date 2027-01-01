@@ -4,14 +4,14 @@ import { findTerms, TERMS_VERSION } from "@/features/terms/documents";
 import { NotFoundPage } from "@/pages/not-found-page";
 
 /** 로그인하지 않아도 본다. */
-export function TermsPage() {
+export function TermsPage({ back }: { back: { to: string; label: string } }) {
   const terms = findTerms(useParams().name);
   if (!terms) return <NotFoundPage />;
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-8">
       <header className="flex flex-col gap-1">
-        <Link className="text-sm text-muted-foreground underline" to="/">
-          어디야?
+        <Link className="text-sm text-muted-foreground underline" to={back.to}>
+          {back.label}
         </Link>
         <h1 className="text-2xl font-semibold">{terms.title}</h1>
         <p className="text-sm text-muted-foreground">{TERMS_VERSION}부터</p>

@@ -19,10 +19,15 @@ export function App() {
       <Route element={<MembersOnly />}>
         <Route index element={<HomePage />} />
         <Route path="account" element={<AccountPage />} />
+        {/* 읽는 동안에도 켜 둔 위치 공유가 이어지게 로그인한 화면 안에 하나 더 둔다 */}
+        <Route
+          path="account/terms/:name"
+          element={<TermsPage back={{ to: "/account", label: "내 계정으로" }} />}
+        />
         <Route path="rooms/:id" element={<RoomPage />} />
         <Route path="join/:code" element={<JoinPage />} />
       </Route>
-      <Route path="terms/:name" element={<TermsPage />} />
+      <Route path="terms/:name" element={<TermsPage back={{ to: "/", label: "어디야?" }} />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

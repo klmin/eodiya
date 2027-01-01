@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { WithdrawForm } from "@/features/account/withdraw-form";
 import { LogoutButton } from "@/features/auth/logout-button";
 import type { ActionState } from "@/lib/action-state";
 import { meKey } from "@/lib/api/members";
@@ -78,6 +79,14 @@ export function TermsAgreement() {
       <div className="flex justify-center">
         <LogoutButton />
       </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-center text-muted-foreground">
+          동의하지 않고 탈퇴하기
+        </summary>
+        <div className="mt-4">
+          <WithdrawForm />
+        </div>
+      </details>
     </main>
   );
 }
