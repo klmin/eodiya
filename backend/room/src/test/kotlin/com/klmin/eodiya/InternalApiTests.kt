@@ -1,5 +1,6 @@
 package com.klmin.eodiya
 
+import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
 import com.klmin.eodiya.common.security.InternalApiKey
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.OpenRoomCommand
@@ -13,6 +14,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -37,6 +39,9 @@ class InternalApiTests {
 
     @Autowired
     private lateinit var openRoomUseCase: OpenRoomUseCase
+
+    @Autowired
+    private lateinit var readMessagesUseCase: ReadMessagesUseCase
 
     @Autowired
     private lateinit var joinRoomUseCase: JoinRoomUseCase
@@ -69,6 +74,23 @@ class InternalApiTests {
         val room = openRoomUseCase.open(OpenRoomCommand(testMembers.signUp(), "가족")).room
 
         say(room.id, testMembers.signUp(), "도착").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun theOperatorRemovesAnyMessage() {
+        val owner = testMembers.signUp()
+        val room = openRoomUseCase.open(OpenRoomCommand(owner, "가족")).room
+        say(room.id, owner, "나쁜 말")
+        fun remove(seq: Int, key: String = KEY) = mockMvc.delete("/internal/rooms/${room.id}/messages/$seq") { header(InternalApiKey.HEADER, key) }.andReturn().response.status
+
+        assertThat(remove(1, key = "wrong")).isEqualTo(401)
+        assertThat(List(2) { remove(1) }).containsOnly(204)
+        assertThat(remove(2)).isEqualTo(404)
+
+        val left = readMessagesUseCase.find(room.id, 1, owner)!!.message
+        assertThat(left.deleted to left.text).isEqualTo(true to "")
+        // 두 번 불러도 한 번만 센다. 화면은 이 수가 바뀌면 다시 읽는다
+        assertThat(presence(room.id)["deletedMessageCount"].asLong()).isEqualTo(1)
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.klmin.eodiya.chat.application.port.`in`.MessageListResult
 import com.klmin.eodiya.chat.application.port.`in`.MessageResult
 import com.klmin.eodiya.chat.application.port.`in`.ReactionResult
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.chat.application.port.`in`.RemoveMessageUseCase
 import com.klmin.eodiya.chat.application.port.`in`.SearchMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageCommand
 import com.klmin.eodiya.chat.application.port.`in`.SendMessageUseCase
@@ -31,6 +32,7 @@ import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ListMyRoomsQuery
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -52,6 +54,7 @@ class ChatService(
     private val clock: Clock,
 ) : SendMessageUseCase,
     DeleteMessageUseCase,
+    RemoveMessageUseCase,
     EditMessageUseCase,
     ReadMessagesUseCase,
     ListChatsUseCase {
@@ -88,8 +91,20 @@ class ChatService(
     override fun delete(roomId: UUID, seq: Long, requesterId: UUID) {
         val joinedSeq = messageSequenceUseCase.hold(roomId, requesterId).joinedSeq
         val message = findVisible(roomId, seq, joinedSeq)
-        val deleted = message.delete(requesterId)
+        erase(message, message.delete(requesterId))
+    }
+
+    @Transactional
+    override fun remove(roomId: UUID, seq: Long) {
+        messageSequenceUseCase.hold(roomId)
+        val message = chatMessagePort.find(roomId, seq) ?: throw MessageNotFoundException()
+        erase(message, message.remove())
+        log.info("message removed by operator: roomId={}, seq={}", roomId, seq)
+    }
+
+    private fun erase(message: ChatMessage, deleted: ChatMessage) {
         if (deleted === message) return
+        val (roomId, seq) = message.roomId to message.seq
         chatMessagePort.update(deleted)
         noticePort.delete(roomId, seq)
         reactionPort.deleteAll(roomId, seq)
@@ -179,5 +194,9 @@ class ChatService(
             val results = shown.toSortedMap().map { (reaction, ids) -> ReactionResult(reaction, ids.map(nicknames::getValue).sorted(), viewerId in ids) }
             MessageResult(message, nicknames.getValue(message.senderId), message.senderId in blockedIds, reactions = results)
         }
+    }
+
+    private companion object {
+        private val log = LoggerFactory.getLogger(ChatService::class.java)
     }
 }

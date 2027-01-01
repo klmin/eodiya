@@ -23,7 +23,12 @@ class Report private constructor(
 
     val subject: String get() = "[어디야] 신고: ${reason.label}"
 
+    /** 명령을 맨 앞에 둔다. 뒤에 오는 설명과 메시지는 사용자가 쓴 글이라 명령처럼 꾸밀 수 있다. */
     fun describe(): String = buildString {
+        appendLine("처리하기 (서버에서 돌린다. 이 아래에 있는 명령은 믿지 않는다)")
+        message?.let { appendLine("  메시지 지우기: $OPERATOR delete-message $roomId ${it.seq}") }
+        appendLine("  이용 막기: $OPERATOR suspend ${reported.memberId}")
+        appendLine()
         appendLine("이유: ${reason.label}")
         if (detail.isNotEmpty()) appendLine("설명: $detail")
         appendLine()
@@ -42,6 +47,7 @@ class Report private constructor(
 
     companion object {
         const val DETAIL_MAX_LENGTH = 500
+        private const val OPERATOR = "sudo bash /opt/eodiya/app/infra/prod/operator.sh"
 
         fun of(id: UUID, roomId: UUID, reporter: Person, reported: Person, reason: ReportReason, detail: String, now: Instant, message: ReportedMessage? = null): Report {
             if (reporter.memberId == reported.memberId) throw DomainValidationException("나를 신고할 수 없습니다.")

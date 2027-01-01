@@ -115,6 +115,7 @@ export interface components {
             id: string;
             nickname: string;
             agreedToTerms: boolean;
+            suspended: boolean;
         };
         NextPageResponse: {
             url: string;

@@ -1,6 +1,7 @@
 package com.klmin.eodiya
 
 import com.klmin.eodiya.common.security.Identity
+import com.klmin.eodiya.common.security.InternalApiKey
 import com.klmin.eodiya.common.security.SsoClient
 import com.klmin.eodiya.member.domain.Terms
 import com.klmin.eodiya.testing.EventExamples
@@ -15,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
@@ -116,6 +119,42 @@ class IdentityTests {
         expectAgreed(false)
         assertThat(List(2) { agree(Terms.VERSION) }).containsOnly(204)
         expectAgreed(true)
+    }
+
+    @Test
+    fun suspendsTheAccountEvenAfterItJoinsAgain() {
+        val memberId = testMembers.signUp(subject = subject)
+        val before = login()
+        val loginId = identityOf(before).loginId
+        fun suspension(method: HttpMethod, id: UUID = memberId) = mockMvc.request(method, "/internal/members/$id/suspension") { header(InternalApiKey.HEADER, "local-only") }.andReturn().response.status
+        fun statusOf(session: Cookie, path: String) = mockMvc.get(path) { cookie(session) }.andReturn().response.status
+
+        assertThat(List(2) { suspension(HttpMethod.PUT) }).containsOnly(204)
+        assertThat(statusOf(before, "/api/me")).isEqualTo(401)
+        assertThat(events.take("login-ended.v1")).containsExactly(jsonMapper.readTree(EventExamples.loginEnded(memberId, listOf(loginId))))
+
+        // 다시 로그인하면 왜 막혔는지 보고 탈퇴할 수 있지만, 그 밖에는 아무것도 못 한다
+        val again = login()
+        mockMvc.get("/api/me") { cookie(again) }.andExpect { jsonPath("$.suspended") { value(true) } }
+        assertThat(statusOf(again, "/internal/identity")).isEqualTo(403)
+        mockMvc.put("/api/me/nickname") {
+            cookie(again)
+            with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"nickname":"새 이름"}"""
+        }.andExpect { status { isForbidden() } }
+        mockMvc.post("/api/me/withdrawal") {
+            cookie(again)
+            with(csrf())
+        }.andExpect { status { isNoContent() } }
+
+        val rejoinedId = testMembers.signUp(subject = subject)
+        val rejoined = login()
+        assertThat(rejoinedId).isNotEqualTo(memberId)
+        assertThat(statusOf(rejoined, "/internal/identity")).isEqualTo(403)
+        assertThat(suspension(HttpMethod.DELETE, memberId)).isEqualTo(404)
+        assertThat(suspension(HttpMethod.DELETE, rejoinedId)).isEqualTo(204)
+        assertThat(statusOf(rejoined, "/internal/identity")).isEqualTo(200)
     }
 
     @Test

@@ -197,6 +197,11 @@ class RoomService(
     override fun getRange(roomId: UUID, memberId: UUID): MessageRangeResult = loadRoomPort.findById(roomId).visibleTo(memberId).rangeFor(memberId)
 
     @Transactional(propagation = Propagation.MANDATORY)
+    override fun hold(roomId: UUID) {
+        loadRoomPort.findByIdForUpdate(roomId) ?: throw RoomNotFoundException()
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun hold(roomId: UUID, memberId: UUID): MessageRangeResult = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).rangeFor(memberId)
 
     @Transactional(propagation = Propagation.MANDATORY)

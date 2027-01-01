@@ -168,9 +168,12 @@
           },
           "agreedToTerms" : {
             "type" : "boolean"
+          },
+          "suspended" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "agreedToTerms", "id", "nickname" ]
+        "required" : [ "agreedToTerms", "id", "nickname", "suspended" ]
       },
       "NextPageResponse" : {
         "type" : "object",

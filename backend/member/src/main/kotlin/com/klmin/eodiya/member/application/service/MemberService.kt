@@ -2,12 +2,14 @@ package com.klmin.eodiya.member.application.service
 
 import com.klmin.eodiya.common.id.newId
 import com.klmin.eodiya.member.application.MemberNotFoundException
+import com.klmin.eodiya.member.application.MemberSuspendedException
 import com.klmin.eodiya.member.application.port.`in`.GetMembersUseCase
 import com.klmin.eodiya.member.application.port.`in`.ManageAccountUseCase
 import com.klmin.eodiya.member.application.port.`in`.SignInUseCase
 import com.klmin.eodiya.member.application.port.out.LoadMemberPort
 import com.klmin.eodiya.member.application.port.out.PublishMemberEventPort
 import com.klmin.eodiya.member.application.port.out.SaveMemberPort
+import com.klmin.eodiya.member.application.port.out.SuspensionPort
 import com.klmin.eodiya.member.domain.Account
 import com.klmin.eodiya.member.domain.Member
 import org.slf4j.LoggerFactory
@@ -21,6 +23,7 @@ import java.util.UUID
 class MemberService(
     private val loadMemberPort: LoadMemberPort,
     private val saveMemberPort: SaveMemberPort,
+    private val suspensionPort: SuspensionPort,
     private val events: PublishMemberEventPort,
     private val clock: Clock,
 ) : SignInUseCase,
@@ -40,9 +43,14 @@ class MemberService(
     }
 
     @Transactional
-    override fun rename(memberId: UUID, nickname: String): Member = activeForUpdate(memberId).rename(nickname).also {
-        saveMemberPort.update(it)
-        events.saved(it)
+    override fun rename(memberId: UUID, nickname: String): Member {
+        val member = activeForUpdate(memberId)
+        // 닉네임은 방에 그대로 보인다. 막힌 뒤에 이름으로 말을 걸지 못하게 한다
+        if (suspensionPort.exists(memberId)) throw MemberSuspendedException()
+        return member.rename(nickname).also {
+            saveMemberPort.update(it)
+            events.saved(it)
+        }
     }
 
     @Transactional
