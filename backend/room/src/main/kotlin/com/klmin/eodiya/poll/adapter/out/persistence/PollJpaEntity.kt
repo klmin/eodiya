@@ -7,11 +7,12 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.io.Serializable
+import java.time.Instant
 import java.util.UUID
 
 @Entity
 @Table(name = "polls")
-internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: List<String>) {
+internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: List<String>, openedBy: UUID?, closesAt: Instant?) {
 
     @Id
     @Column(name = "room_id")
@@ -28,6 +29,14 @@ internal class PollJpaEntity(roomId: UUID, id: UUID, question: String, options: 
 
     @Column(nullable = false, length = 50)
     var options: List<String> = options
+        protected set
+
+    @Column(name = "opened_by")
+    var openedBy: UUID? = openedBy
+        protected set
+
+    @Column(name = "closes_at")
+    var closesAt: Instant? = closesAt
         protected set
 }
 

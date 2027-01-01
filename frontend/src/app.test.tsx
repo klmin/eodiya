@@ -844,6 +844,30 @@ describe("투표", () => {
     expect(screen.getByLabelText("고를 것 2")).toHaveValue("홍대");
   });
 
+  it("마감이 지나면 결과가 나올 때까지 고를 수 없다", async () => {
+    const poll = (closesAt: string) => ({
+      id: POLL_ID,
+      question: "어디서 볼까",
+      options: [{ text: "강남", memberIds: [] }],
+      closesAt,
+    });
+    let closesAt = new Date(Date.now() + 3_600_000).toISOString();
+    stubApi({
+      ...loggedIn,
+      [`GET /api/rooms/${ROOM_ID}`]: () => Response.json(ROOM),
+      [`GET ${POLL}`]: () => Response.json({ poll: poll(closesAt) }),
+    });
+    const { unmount } = renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    expect(await screen.findByRole("checkbox", { name: /강남/ })).toBeEnabled();
+    expect(screen.getByText(/마감$/)).toBeInTheDocument();
+    unmount();
+
+    closesAt = new Date(Date.now() - 1000).toISOString();
+    renderWithQuery(<App />, { route: `/rooms/${ROOM_ID}` });
+    expect(await screen.findByRole("checkbox", { name: /강남/ })).toBeDisabled();
+    expect(screen.getByText(/곧 결과가 나와요/)).toBeInTheDocument();
+  });
+
   it("빈칸은 빼고 연다", async () => {
     const fetchMock = stubApi({
       ...loggedIn,
@@ -859,6 +883,7 @@ describe("투표", () => {
     expect(screen.getByRole("button", { name: "열기" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "고를 것 더하기" }));
     await userEvent.type(screen.getByLabelText("고를 것 3"), "홍대");
+    fireEvent.change(screen.getByLabelText(/마감 시각/), { target: { value: "2030-01-02T19:30" } });
     await userEvent.click(screen.getByRole("button", { name: "열기" }));
 
     expect(await screen.findByRole("button", { name: "투표 열기" })).toBeInTheDocument();
@@ -868,6 +893,7 @@ describe("투표", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
       question: "어디서 볼까",
       options: ["강남", "홍대"],
+      closesAt: new Date("2030-01-02T19:30").toISOString(),
     });
   });
 });

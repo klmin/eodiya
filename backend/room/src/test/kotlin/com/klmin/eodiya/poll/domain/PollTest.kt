@@ -4,6 +4,8 @@ import com.klmin.eodiya.common.error.DomainValidationException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class PollTest {
@@ -30,10 +32,28 @@ class PollTest {
     }
 
     @Test
+    fun closesAtTheDeadline() {
+        fun until(closesAt: Instant?) = open("어디서 볼까", listOf("강남", "홍대"), closesAt)
+        listOf(NOW, NOW + Duration.ofDays(366)).forEach {
+            assertThatThrownBy { until(it) }.isInstanceOf(DomainValidationException::class.java)
+        }
+        val poll = until(NOW.plusSeconds(60))
+        assertThat(listOf(59L, 60L).map { poll.isDue(NOW.plusSeconds(it)) }).containsExactly(false, true)
+        assertThat(until(null).isDue(Instant.MAX)).isFalse()
+        assertThat(poll.describeResult(emptyList(), due = true)).startsWith("🗳️ 투표가 마감됐어요: 어디서 볼까\n")
+    }
+
+    @Test
     fun describesTheMostChosenFirst() {
         val poll = open(options = listOf("강남", "홍대", "잠실"))
         assertThat(poll.describeResult(listOf(setOf(1, 2), setOf(1)))).isEqualTo("🗳️ 투표를 마쳤어요: 어디서 볼까\n· 홍대 2명\n· 잠실 1명\n· 강남 0명")
     }
 
-    private fun open(question: String = "어디서 볼까", options: List<String> = listOf("강남", "홍대")) = Poll.open(UUID.randomUUID(), UUID.randomUUID(), question, options)
+    private fun open(question: String = "어디서 볼까", options: List<String> = listOf("강남", "홍대")) = open(question, options, closesAt = null)
+
+    private fun open(question: String, options: List<String>, closesAt: Instant?) = Poll.open(UUID.randomUUID(), UUID.randomUUID(), question, options, UUID.randomUUID(), closesAt, NOW)
+
+    private companion object {
+        val NOW: Instant = Instant.EPOCH
+    }
 }

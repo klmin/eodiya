@@ -215,11 +215,12 @@ class RoomService(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun next(roomId: UUID, memberId: UUID): NextMessageResult {
+    override fun next(roomId: UUID, memberId: UUID, automatic: Boolean): NextMessageResult {
         val room = loadRoomPort.findByIdForUpdate(roomId).visibleTo(memberId).nextMessage(clock.instant())
         saveRoomPort.update(room)
-        saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
-        return NextMessageResult(room.lastMessageSeq, room.rangeFor(memberId).joinedSeq, room.name, room.participants.map { it.memberId } - memberId, room.audience() - memberId)
+        if (!automatic) saveRoomPort.raiseReadSeq(roomId, memberId, room.lastMessageSeq)
+        val recipientIds = if (automatic) room.audience() else room.audience() - memberId
+        return NextMessageResult(room.lastMessageSeq, room.rangeFor(memberId).joinedSeq, room.name, room.participants.map { it.memberId } - memberId, recipientIds)
     }
 
     @Transactional

@@ -3,6 +3,8 @@ package com.klmin.eodiya
 import com.klmin.eodiya.chat.application.port.`in`.ListMessagesQuery
 import com.klmin.eodiya.chat.application.port.`in`.MessageCursor
 import com.klmin.eodiya.chat.application.port.`in`.ReadMessagesUseCase
+import com.klmin.eodiya.poll.application.port.`in`.PollUseCase
+import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.JoinRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.LeaveRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.ManageRoomUseCase
@@ -25,6 +27,9 @@ import org.springframework.test.web.servlet.request
 import org.testcontainers.junit.jupiter.Testcontainers
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -58,6 +63,12 @@ class PollFlowTests {
 
     @Autowired
     private lateinit var manageRoomUseCase: ManageRoomUseCase
+
+    @Autowired
+    private lateinit var pollUseCase: PollUseCase
+
+    @Autowired
+    private lateinit var getPresenceUseCase: GetPresenceUseCase
 
     @Autowired
     private lateinit var readMessagesUseCase: ReadMessagesUseCase
@@ -114,6 +125,42 @@ class PollFlowTests {
         assertThat(messages()).hasSize(1)
     }
 
+    // 스케줄러가 뒤에서 같이 돌 수 있어, 누가 마쳤는지가 아니라 한 번만 마쳤는지를 본다
+    @Test
+    fun closesItselfAtTheDeadline() {
+        openUntilJustNow(friend)
+        val id = UUID.fromString(poll(owner)!!["id"].asString())
+        assertThat(vote(owner, "$id", 0)).isEqualTo(409)
+        val readBefore = readSeq(friend)
+        Executors.newFixedThreadPool(4).use { pool -> pool.invokeAll(List(4) { Callable { closeAllDue() } }).forEach { it.get() } }
+
+        assertThat(poll(owner)).isNull()
+        val result = lastMessage()
+        assertThat(messages()).hasSize(2)
+        assertThat(result.message.text).isEqualTo("🗳️ 투표가 마감됐어요: 어디서 볼까\n· 강남 0명\n· 홍대 0명")
+        assertThat(result.message.senderId).isEqualTo(friend)
+        // 연 사람이 지금 한 말이 아니라, 그 사람에게도 안 읽은 메시지다
+        assertThat(readSeq(friend)).isEqualTo(readBefore)
+
+        // 연 사람이 나갔으면 방장이 말한다
+        openUntilJustNow(friend)
+        leaveRoomUseCase.leave(room.id, friend)
+        closeAllDue()
+        assertThat(lastMessage().message.senderId).isEqualTo(owner)
+    }
+
+    @Test
+    fun staysOpenUntilTheDeadline() {
+        val closesAt = Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.SECONDS)
+        assertThat(open(owner, Instant.EPOCH)).isEqualTo(400)
+        assertThat(open(owner, closesAt)).isEqualTo(204)
+        closeAllDue()
+
+        val poll = poll(friend)!!
+        assertThat(Instant.parse(poll["closesAt"].asString())).isEqualTo(closesAt)
+        assertThat(vote(friend, poll["id"].asString(), 0)).isEqualTo(204)
+    }
+
     @Test
     fun outsidersNeitherSeeNorVote() {
         open(owner)
@@ -168,7 +215,23 @@ class PollFlowTests {
 
     private fun votes(): List<Set<UUID>> = poll(owner)!!["options"].toList().map { option -> option["memberIds"].toList().map { UUID.fromString(it.asString()) }.toSet() }
 
-    private fun open(member: UUID) = call(HttpMethod.POST, member, """{"question":"어디서 볼까","options":["강남","홍대"]}""").first
+    private fun open(member: UUID, closesAt: Instant? = null) = call(HttpMethod.POST, member, """{"question":"어디서 볼까","options":["강남","홍대"],"closesAt":${closesAt?.let { "\"$it\"" }}}""").first
+
+    /** 열고 나서 시간이 흐른 것처럼 마감을 당긴다. */
+    private fun openUntilJustNow(member: UUID) {
+        assertThat(open(member, Instant.now().plusSeconds(3600))).isEqualTo(204)
+        jdbcClient.sql("update polls set closes_at = now() - interval '1 second' where room_id = ?").param(room.id).update()
+    }
+
+    private fun closeAllDue() {
+        do {
+            val more = pollUseCase.closeNextDue()
+        } while (more)
+    }
+
+    private fun readSeq(member: UUID) = getPresenceUseCase.getPresence(room.id).reads.single { it.memberId == member }.upTo
+
+    private fun lastMessage() = readMessagesUseCase.list(ListMessagesQuery(room.id, owner, MessageCursor.Before(null), 1)).messages.single()
 
     private fun vote(member: UUID, pollId: String, vararg choices: Int) = call(HttpMethod.PUT, member, """{"choices":${choices.toList()}}""", "/$pollId/vote").first
 

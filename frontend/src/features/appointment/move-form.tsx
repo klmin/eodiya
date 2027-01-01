@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/action-state";
 import { type Appointment, roomKeys } from "@/lib/api/rooms";
 
 import { submitMove } from "./actions";
-import { toLocalInput } from "./local-time";
+import { toLocalInput } from "@/lib/local-time";
 
 type Props = { roomId: string; appointment: Appointment; onClose: () => void };
 

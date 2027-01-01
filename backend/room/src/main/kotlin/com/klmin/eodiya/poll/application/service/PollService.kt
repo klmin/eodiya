@@ -10,11 +10,13 @@ import com.klmin.eodiya.poll.application.port.`in`.PollUseCase
 import com.klmin.eodiya.poll.application.port.`in`.VoteCommand
 import com.klmin.eodiya.poll.application.port.out.PollPort
 import com.klmin.eodiya.poll.domain.Poll
+import com.klmin.eodiya.room.application.port.`in`.GetPresenceUseCase
 import com.klmin.eodiya.room.application.port.`in`.GetRoomUseCase
 import com.klmin.eodiya.room.application.port.`in`.MessageSequenceUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.util.UUID
 
 /** 바꿀 때는 방을 먼저 잠가 참여자인지 보고, 겹친 변경과 방 없애기를 기다리게 한다. */
@@ -25,6 +27,8 @@ class PollService(
     private val getRoomUseCase: GetRoomUseCase,
     private val messageSequenceUseCase: MessageSequenceUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
+    private val getPresenceUseCase: GetPresenceUseCase,
+    private val clock: Clock,
 ) : PollUseCase {
 
     // 참여자인지와 투표, 고른 것을 한 시점에서 읽는다
@@ -37,14 +41,14 @@ class PollService(
     override fun open(command: OpenPollCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
         if (pollPort.find(roomId) != null) throw ConflictException("이미 하고 있는 투표가 있어요. 마친 뒤에 새로 열어 주세요.")
-        val poll = Poll.open(newId(), roomId, question, options)
+        val poll = Poll.open(newId(), roomId, question, options, memberId, closesAt, clock.instant())
         pollPort.save(poll)
         say(roomId, memberId, "🗳️ 투표를 열었어요: ${poll.question}")
     }
 
     override fun vote(command: VoteCommand) = with(command) {
         messageSequenceUseCase.hold(roomId, memberId)
-        val poll = pollPort.find(roomId)?.takeIf { it.id == pollId } ?: throw ConflictException("이미 마친 투표예요.")
+        val poll = pollPort.find(roomId)?.takeIf { it.id == pollId && !it.isDue(clock.instant()) } ?: throw ConflictException("이미 마친 투표예요.")
         poll.validate(choices)
         pollPort.saveVote(pollId, memberId, choices)
     }
@@ -55,6 +59,21 @@ class PollService(
         val votes = votesBy(participantsOf(roomId, memberId), pollId)
         pollPort.delete(roomId)
         say(roomId, memberId, poll.describeResult(votes.values))
+    }
+
+    // 방을 잠그기 전에 찾은 것이라 잠근 뒤에 다시 본다. 그사이 누가 마치고 새로 열었을 수 있다
+    override fun closeNextDue(): Boolean {
+        val now = clock.instant()
+        val roomId = pollPort.findRoomDue(now) ?: return false
+        messageSequenceUseCase.hold(roomId)
+        val poll = pollPort.find(roomId)?.takeIf { it.isDue(now) } ?: return true
+        val (participants, _, ownerId) = getPresenceUseCase.getPresence(roomId)
+        val memberIds = participants.map { it.memberId }.toSet()
+        val votes = votesBy(memberIds, poll.id)
+        pollPort.delete(roomId)
+        val speakerId = poll.openedBy?.takeIf(memberIds::contains) ?: checkNotNull(ownerId) { "no owner: $roomId" }
+        sendMessageUseCase.send(SendMessageCommand(roomId, speakerId, poll.describeResult(votes.values, due = true), automatic = true))
+        return true
     }
 
     override fun roomClosed(roomId: UUID) = pollPort.delete(roomId)

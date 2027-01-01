@@ -15,10 +15,11 @@ export function PollForm({ roomId, onClose }: { roomId: string; onClose: () => v
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState<string[]>(Array(MIN_OPTIONS).fill(""));
+  const [closesAt, setClosesAt] = useState("");
   const filled = options.map((option) => option.trim()).filter(Boolean);
   const ready = question.trim() !== "" && filled.length >= MIN_OPTIONS;
   const [state, formAction, pending] = useActionState(async (): Promise<ActionState> => {
-    const result = await submitPoll(roomId, question.trim(), filled);
+    const result = await submitPoll(roomId, question.trim(), filled, closesAt);
     if (result.done) {
       await queryClient.invalidateQueries({ queryKey: roomKeys.poll(roomId) });
       onClose();
@@ -57,6 +58,17 @@ export function PollForm({ roomId, onClose }: { roomId: string; onClose: () => v
           고를 것 더하기
         </Button>
       )}
+      <label className="flex flex-col gap-1">
+        <span>마감 시각</span>
+        <Input
+          type="datetime-local"
+          value={closesAt}
+          onChange={(event) => setClosesAt(event.target.value)}
+        />
+        <span className="text-xs text-muted-foreground">
+          때가 되면 결과가 대화에 남아요. 비워 두면 누군가 마칠 때까지 이어져요.
+        </span>
+      </label>
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pending || !ready}>
           열기

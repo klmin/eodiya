@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/client";
 import { type Appointment, roomKeys, saveAppointment } from "@/lib/api/rooms";
 
-import { timeText, toLocalInput } from "./local-time";
+import { timeText, toLocalInput } from "@/lib/local-time";
 import { type Repeat, REPEAT_LABELS, repeatText } from "./repeat";
 
 type Props = { roomId: string; appointment: Appointment | null; onClose: () => void };

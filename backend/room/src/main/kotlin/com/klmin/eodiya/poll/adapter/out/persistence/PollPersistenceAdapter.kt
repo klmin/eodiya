@@ -4,15 +4,18 @@ import com.klmin.eodiya.poll.application.port.out.PollPort
 import com.klmin.eodiya.poll.domain.Poll
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Component
+import java.time.Instant
 import java.util.UUID
 
 @Component
 internal class PollPersistenceAdapter(private val polls: PollJpaRepository, private val votes: PollVoteJpaRepository) : PollPort {
 
-    override fun find(roomId: UUID): Poll? = polls.findByIdOrNull(roomId)?.run { Poll.restore(id, roomId, question, options) }
+    override fun find(roomId: UUID): Poll? = polls.findByIdOrNull(roomId)?.run { Poll.restore(id, roomId, question, options, openedBy, closesAt) }
+
+    override fun findRoomDue(now: Instant): UUID? = polls.findRoomDue(now)
 
     override fun save(poll: Poll) {
-        polls.save(with(poll) { PollJpaEntity(roomId, id, question, options) })
+        polls.save(with(poll) { PollJpaEntity(roomId, id, question, options, openedBy, closesAt) })
     }
 
     override fun delete(roomId: UUID) = polls.deleteByRoom(roomId)

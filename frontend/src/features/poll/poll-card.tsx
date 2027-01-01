@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/action-state";
 import { errorMessage } from "@/lib/api/client";
 import type { LiveRoom } from "@/lib/api/live";
+import { useNow } from "@/features/location/use-now";
+import { timeText } from "@/lib/local-time";
 import { getPoll, type Poll, type Room, roomKeys } from "@/lib/api/rooms";
 
 import { type BallotChange, submitBallot } from "./actions";
@@ -74,6 +76,8 @@ function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) 
     },
     {},
   );
+  const now = useNow();
+  const due = poll.closesAt !== undefined && Date.parse(poll.closesAt) <= now;
   const change = (change: BallotChange) => startTransition(() => dispatch(change));
   const mine = poll.options.flatMap(({ memberIds }, index) =>
     memberIds.includes(myId) ? [index] : [],
@@ -84,7 +88,11 @@ function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) 
   return (
     <>
       <p className="font-medium wrap-anywhere">🗳️ {poll.question}</p>
-      <p className="text-xs text-muted-foreground">여러 개를 골라도 돼요.</p>
+      <p className="text-xs text-muted-foreground">
+        여러 개를 골라도 돼요.
+        {poll.closesAt &&
+          (due ? " 마감됐어요. 곧 결과가 나와요." : ` ${timeText(poll.closesAt)} 마감`)}
+      </p>
       <ul className="flex flex-col gap-2">
         {poll.options.map(({ text, memberIds }, index) => (
           <li key={text}>
@@ -93,7 +101,7 @@ function Ballot({ room, myId, poll }: { room: Room; myId: string; poll: Poll }) 
                 type="checkbox"
                 className="mt-1 accent-primary"
                 checked={mine.includes(index)}
-                disabled={busy}
+                disabled={busy || due}
                 onChange={() => change({ type: "vote", choices: toggle(index) })}
               />
               <span className="min-w-0 flex-1 wrap-anywhere">

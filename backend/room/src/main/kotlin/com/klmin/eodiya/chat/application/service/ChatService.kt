@@ -62,7 +62,7 @@ class ChatService(
     @Transactional
     override fun send(command: SendMessageCommand): MessageResult {
         command.requestId?.let { findSent(command.roomId, command.senderId, it) }?.let { return it }
-        val next = messageSequenceUseCase.next(command.roomId, command.senderId)
+        val next = messageSequenceUseCase.next(command.roomId, command.senderId, command.automatic)
         val replyTo = command.replyToSeq?.let { findVisible(command.roomId, it, next.joinedSeq) }
         val message = ChatMessage.send(newId(), command.roomId, next.seq, command.senderId, command.text, clock.instant(), command.photoId, replyTo?.seq, command.requestId)
         // 너무 늦어 이미 지웠으면 없는 사진을 가리키지 않게 보내지 않는다
